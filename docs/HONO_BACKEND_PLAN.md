@@ -52,62 +52,21 @@ Things that are already good and should be kept:
 
 ---
 
-## 2. Data-source strategy for Aragon
+## 2. Data-source strategy
 
-Facts that drive the design (details in the research docs):
+**See [DATA_INGESTION.md](DATA_INGESTION.md) for the full design and measurements.** Summary:
 
-- The OSx **subgraph and `@aragon/sdk-client` do not support OSx 1.4**, and our DAO is 1.4.0.
-- Aragon's backend (`backend.aragonservices.in`) needs an API key. The App proxies it keylessly at `https://app.aragon.org/api/backend/v2/...`. That route is **undocumented**, and the backend is slated for retirement (Aragon ADR, 2026-10-06), moving to a private Envio indexer.
-- Our DAO is small: 4 plugins, about 61 addresses, and a handful of proposals. A self-run indexer is cheap.
-
-**Decision: a hybrid approach. The chain is the source of truth, and the Aragon proxy is optional enrichment.**
-
-```
-            ┌───────────────────────── cron (every 5 min) ─────────────────────────┐
-            │                                                                      │
- RPC (viem, fallback transports)                          Aragon proxy (feature-flagged)
-  • getLogs in chunks from cursor                           • process names/keys, numbering cross-check
-  • readContract for touched proposals / settings           • decoded actions (until we decode ourselves)
-            │                                                         │
-            ▼                                                         ▼
-   D1: plugins, proposals, votes, memberships, permissions, cursors  ◄─┘ (merge; chain wins on conflict)
-            │
-   IPFS metadata (CID-validated, size-capped, sanitised) → R2 / D1
-```
-
-### 2.1 On-chain indexer (Workers cron + D1)
-
-- **Client:** `viem` with `fallback([http(env.ETH_RPC_URL /* keyed provider, secret */), http('https://ethereum-rpc.publicnode.com')])`. Every call gets `AbortSignal.timeout(10_000)`.
-- **ABIs and addresses:** vendored from `aragon/artifacts-hub` (pinned commit) into `src/sources/aragon/abis/` as `as const` exports.
-- **Cursor:** stored per contract in D1 (`chain_cursors`). Logs are fetched in chunks of about 2–5k blocks with a confirmation lag of about 12 blocks, starting from DAO creation block **26329757**.
-- **Events to ingest.** Confirm the exact v1.4 signatures from the artifacts-hub ABIs.
-  - DAO: `Granted`, `Revoked` (the permission graph, including the condition address), `MetadataSet`, `Executed`.
-  - Admin, Multisig and TokenVoting: `ProposalCreated` (id hash, creator, start, end, metadata bytes, actions) and `ProposalExecuted`.
-  - TokenVoting: `VoteCast`, `VotingSettingsUpdated`.
-  - Multisig: `Approved`, `MembersAdded`, `MembersRemoved`, `MultisigSettingsUpdated`.
-  - SPRB (GovernanceERC20): `Transfer`, `DelegateVotesChanged`, `DelegateChanged`.
-- **Reconcile.** For every touched proposal, call `getProposal(id)` to get authoritative tallies and executed flags. Refresh settings via `getVotingSettings` / `multisigSettings`.
-- **Numbering.** Assign `number` per plugin in `ProposalCreated` order, giving the slug `${processKey}-${n}`. This reproduces Aragon's `GCP-1` style. Verify against the proxy, and alert if they diverge.
-- **Process metadata.** Each plugin's name and key (`General Circle` / `gcp`) are expected to come from plugin metadata (OSx 1.4 plugin metadata URI; **verify** the getter). Fall back to a static config map in `wrangler.jsonc` vars.
-- **Fast path.** `POST /internal/reindex?proposal=…` (secret-protected) or an RPC method lets the site's phase-3 voting UI request an immediate refresh after a transaction.
-
-### 2.2 Aragon proxy adapter (optional)
-
-- `src/sources/aragon/proxy.ts` targets `https://app.aragon.org/api/backend/v2`. It is used **only from cron, never on the request path**.
-- Every response is parsed with Zod. Any failure means "skip enrichment" and never breaks indexing.
-- It is gated by `ARAGON_PROXY_ENABLED` and sends an identifying `User-Agent` (generic, no personal data). Its uses are:
-  1. Backfilling and cross-checking.
-  2. Decoded actions. Long term, decode ourselves with artifacts-hub ABIs plus Sourcify, and fall back to raw calldata.
-- If Aragon publishes a supported API, or opens `aragon-domain` / Envio access, swap it in behind the same adapter interface.
-
-### 2.3 Other sources
-
-- **Snapshot:** keep the GraphQL client. Closed proposals are immutable, so store them in D1 once and only poll `state: active/pending`. Votes go to the `votes` table with `source='snapshot'`.
-- **ENS:** use viem's `getEnsName` / `getEnsAvatar` (universal resolver). Store one KV key per address (`ens:<addr>`, 24 h TTL) instead of one blob, and refresh only for addresses that appear in the member set. This also replaces the placeholder keccak code.
-- **Hats:** keep the existing subgraph source, but set `HATS_TREE_ID` and cache it in D1/KV via cron.
-- **Governance docs:** keep the existing workflow. Fix B5, and add frontmatter fields such as `governs` and `enactedBy` that link docs to bodies and proposals.
-
----
+- **The chain is canonical.** A small incremental indexer runs in this Worker:
+  - It polls `eth_getLogs` for the 6 governance contracts at the **finalized** block, so it needs no reorg handling.
+  - It uses a multi-provider RPC pool with per-provider range limits and cross-provider block-hash checks.
+  - It does a nightly full rebuild and diff. The whole history is about 207k blocks, or about 21 calls.
+- **Live tallies** for open proposals are read separately at `latest` into KV, as a display overlay only.
+- **IPFS metadata** (proposal texts, plugin names/process keys via `getMetadata()`) is fetched from a gateway pool, hash-verified, archived to R2 and re-pinned by us. Public IPFS gateways are themselves degrading.
+- **The Aragon proxy is optional enrichment only.** It is used for decoded action labels and cross-checks, sits behind a circuit breaker, and writes to its own table. Losing it degrades action labels to our own ABI or Sourcify decoding, then to raw calldata. Nothing else depends on it.
+- **Snapshot:** closed proposals are immutable, so store them once in D1 and only poll active/pending ones.
+- **ENS:** one KV key per address via viem's ENS helpers, replacing the placeholder keccak code.
+- **Hats:** set `HATS_TREE_ID` and cache via cron.
+- **Governance docs:** keep the existing workflow. Fix B5, and add `governs` / `enactedBy` frontmatter.
 
 ## 3. Normalised domain model (shared with the site)
 
