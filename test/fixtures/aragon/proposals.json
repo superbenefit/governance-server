@@ -1,0 +1,271 @@
+{
+    "metadata": {
+        "page": 1,
+        "pageSize": 50,
+        "totalPages": 1,
+        "totalRecords": 5
+    },
+    "data": [
+        {
+            "id": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7-0x2333d0fFd18B4672418b2649753CF04c11E7c6d2-3656584516969066688741903460926059690476026283516469220957350894199951221236",
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "blockNumber": 26530794,
+            "blockTimestamp": 1796074199,
+            "network": "ethereum-mainnet",
+            "pluginAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "pluginSubdomain": "admin",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "proposalIndex": "3656584516969066688741903460926059690476026283516469220957350894199951221236",
+            "incrementalId": 4,
+            "startDate": 1796074199,
+            "endDate": 1796074199,
+            "metadataUri": "ipfs://QmQMpwFgwHbFMgtYqm2UWZ3EcatwcRAtkDBgDRxY44NEu5",
+            "title": "Apply plugin installation",
+            "description": null,
+            "summary": "This proposal applies the plugin installation to create the new process",
+            "resources": [],
+            "executed": {
+                "status": true,
+                "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+                "blockNumber": 26530794,
+                "blockTimestamp": 1796074199
+            },
+            "decoding": false,
+            "media": {
+                "header": null,
+                "logo": null
+            },
+            "metrics": {
+                "totalVotes": 0,
+                "missingVotes": 0,
+                "votesByOption": []
+            },
+            "isSubProposal": false,
+            "subProposals": [],
+            "stageExecutions": [],
+            "results": [],
+            "creator": {
+                "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7"
+            },
+            "pluginInterfaceType": "admin",
+            "hasActions": true,
+            "hasSimulation": false,
+            "settings": {
+                "token": null,
+                "stages": [],
+                "historicalMembersCount": 2
+            }
+        },
+        {
+            "id": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2-0x2333d0fFd18B4672418b2649753CF04c11E7c6d2-82926977648477999001196001886798852021885032933719845249530486350863713092086",
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "blockNumber": 26438012,
+            "blockTimestamp": 1794957587,
+            "network": "ethereum-mainnet",
+            "pluginAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "pluginSubdomain": "admin",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "proposalIndex": "82926977648477999001196001886798852021885032933719845249530486350863713092086",
+            "incrementalId": 3,
+            "startDate": 1794957587,
+            "endDate": 1794957587,
+            "metadataUri": "ipfs://QmQMpwFgwHbFMgtYqm2UWZ3EcatwcRAtkDBgDRxY44NEu5",
+            "title": "Apply plugin installation",
+            "description": null,
+            "summary": "This proposal applies the plugin installation to create the new process",
+            "resources": [],
+            "executed": {
+                "status": true,
+                "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+                "blockNumber": 26438012,
+                "blockTimestamp": 1794957587
+            },
+            "decoding": false,
+            "media": {
+                "header": null,
+                "logo": null
+            },
+            "metrics": {
+                "totalVotes": 0,
+                "missingVotes": 0,
+                "votesByOption": []
+            },
+            "isSubProposal": false,
+            "subProposals": [],
+            "stageExecutions": [],
+            "results": [],
+            "creator": {
+                "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7"
+            },
+            "pluginInterfaceType": "admin",
+            "hasActions": true,
+            "hasSimulation": false,
+            "settings": {
+                "token": null,
+                "stages": [],
+                "historicalMembersCount": 2
+            }
+        },
+        {
+            "id": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef-0x2333d0fFd18B4672418b2649753CF04c11E7c6d2-84811028922621851577115734841141715651352041219419620083161877616046077315485",
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "blockNumber": 26330065,
+            "blockTimestamp": 1793658287,
+            "network": "ethereum-mainnet",
+            "pluginAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "pluginSubdomain": "admin",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "proposalIndex": "84811028922621851577115734841141715651352041219419620083161877616046077315485",
+            "incrementalId": 2,
+            "startDate": 1793658287,
+            "endDate": 1793658287,
+            "metadataUri": "ipfs://QmQMpwFgwHbFMgtYqm2UWZ3EcatwcRAtkDBgDRxY44NEu5",
+            "title": "Apply plugin installation",
+            "description": null,
+            "summary": "This proposal applies the plugin installation to create the new process",
+            "resources": [],
+            "executed": {
+                "status": true,
+                "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+                "blockNumber": 26330065,
+                "blockTimestamp": 1793658287
+            },
+            "decoding": false,
+            "media": {
+                "header": null,
+                "logo": null
+            },
+            "metrics": {
+                "totalVotes": 0,
+                "missingVotes": 0,
+                "votesByOption": []
+            },
+            "isSubProposal": false,
+            "subProposals": [],
+            "stageExecutions": [],
+            "results": [],
+            "creator": {
+                "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7"
+            },
+            "pluginInterfaceType": "admin",
+            "hasActions": true,
+            "hasSimulation": false,
+            "settings": {
+                "token": null,
+                "stages": [],
+                "historicalMembersCount": 2
+            }
+        },
+        {
+            "id": "0x51cfb993d905cd1ba95a57179a8bce673ab0d8bf723cbc6bd9eb9718e83a774a-0x05e781bDa6365D97bF80bF053E39d9490D1e6020-18005928798377252356951019107051611489759338259466307947202368285118319571122",
+            "transactionHash": "0x51cfb993d905cd1ba95a57179a8bce673ab0d8bf723cbc6bd9eb9718e83a774a",
+            "blockNumber": 26530481,
+            "blockTimestamp": 1796070443,
+            "network": "ethereum-mainnet",
+            "pluginAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "pluginSubdomain": "multisig",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "proposalIndex": "18005928798377252356951019107051611489759338259466307947202368285118319571122",
+            "incrementalId": 1,
+            "startDate": 1796070443,
+            "endDate": 1796848004,
+            "metadataUri": "ipfs://QmfT22eQJHTukxjrsK4cKmwhXiMsy1ijXKcbG1oLBpd8g3",
+            "title": "Switch rather's GC signer addresses",
+            "description": "<p>Proposal to remove rathermercurial's secondary signer (signer.agoraea.eth) from the General Circle multisig, to be replaced with their primary signer (rathermercurial.eth)</p>",
+            "summary": "Swap signer.agoraea.eth for rathermercurial.eth",
+            "resources": [],
+            "executed": {
+                "status": false,
+                "transactionHash": null,
+                "blockNumber": null,
+                "blockTimestamp": null
+            },
+            "decoding": false,
+            "media": {
+                "header": null,
+                "logo": null
+            },
+            "metrics": {
+                "totalVotes": 1,
+                "missingVotes": 2,
+                "votesByOption": []
+            },
+            "isSubProposal": false,
+            "subProposals": [],
+            "stageExecutions": [],
+            "results": [],
+            "creator": {
+                "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7"
+            },
+            "pluginInterfaceType": "multisig",
+            "hasActions": true,
+            "hasSimulation": false,
+            "settings": {
+                "id": "0x4d2f30f73ec865bd22573dadc46dd60f0985d409e63f92ebf201968a85da5d31-0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "transactionHash": "0x4d2f30f73ec865bd22573dadc46dd60f0985d409e63f92ebf201968a85da5d31",
+                "blockNumber": 26330057,
+                "blockTimestamp": 1793658191,
+                "network": "ethereum-mainnet",
+                "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "pluginAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "pluginSubdomain": "multisig",
+                "tokenAddress": null,
+                "onlyListed": true,
+                "minApprovals": 3,
+                "stages": [],
+                "token": null,
+                "historicalMembersCount": 6
+            }
+        },
+        {
+            "id": "0x1a931751f2e7477b651377140ccf75afe0afc917730ea193dd755c86d7b69970-0x2333d0fFd18B4672418b2649753CF04c11E7c6d2-52431532506914813404017441398480219233745584163573552168087418299770505476222",
+            "transactionHash": "0x1a931751f2e7477b651377140ccf75afe0afc917730ea193dd755c86d7b69970",
+            "blockNumber": 26329768,
+            "blockTimestamp": 1793654723,
+            "network": "ethereum-mainnet",
+            "pluginAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "pluginSubdomain": "admin",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "proposalIndex": "52431532506914813404017441398480219233745584163573552168087418299770505476222",
+            "incrementalId": 1,
+            "startDate": 1793654723,
+            "endDate": 1793654723,
+            "metadataUri": "ipfs://QmPp5PmAiT81F5TXesJQzH5gCS29becUHHD2LAy5dqH7SJ",
+            "title": "Update admins",
+            "description": null,
+            "summary": "One or more changes have been made to who has permission to execute proposals via the admin plugin.",
+            "resources": [],
+            "executed": {
+                "status": true,
+                "transactionHash": "0x1a931751f2e7477b651377140ccf75afe0afc917730ea193dd755c86d7b69970",
+                "blockNumber": 26329768,
+                "blockTimestamp": 1793654723
+            },
+            "decoding": false,
+            "media": {
+                "header": null,
+                "logo": null
+            },
+            "metrics": {
+                "totalVotes": 0,
+                "missingVotes": 0,
+                "votesByOption": []
+            },
+            "isSubProposal": false,
+            "subProposals": [],
+            "stageExecutions": [],
+            "results": [],
+            "creator": {
+                "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7"
+            },
+            "pluginInterfaceType": "admin",
+            "hasActions": true,
+            "hasSimulation": false,
+            "settings": {
+                "token": null,
+                "stages": [],
+                "historicalMembersCount": 2
+            }
+        }
+    ]
+}

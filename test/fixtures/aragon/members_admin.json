@@ -1,0 +1,29 @@
+{
+    "metadata": {
+        "page": 1,
+        "pageSize": 50,
+        "totalPages": 1,
+        "totalRecords": 2
+    },
+    "data": [
+        {
+            "address": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+            "metrics": null,
+            "firstActivity": 137565845,
+            "lastActivity": 26530790
+        },
+        {
+            "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7",
+            "metrics": {
+                "_id": "6ae8ffd176914ef6364b19a4",
+                "voteCount": 0,
+                "proposalCount": 4,
+                "lastActivity": 26530794,
+                "firstActivity": 26329768,
+                "delegationCount": 0
+            },
+            "firstActivity": 26329768,
+            "lastActivity": 26530794
+        }
+    ]
+}
