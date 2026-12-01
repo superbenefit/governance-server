@@ -21,7 +21,7 @@ The deployed Worker (`governance-server.superbenefit.dev`) is up, and `/api/v1/p
 
 | # | Finding | Evidence |
 |---|---|---|
-| B1 | `ETH_RPC_URL=https://cloudflare-eth.com` is the **legacy public** endpoint, which Cloudflare has deprecated. It answers `{"code":-32046,"message":"Cannot fulfill request"}`. Cloudflare's Web3 gateway product is closed to new sign-ups and not enabled on this account (DATA_INGESTION.md §1). | Cloudflare docs, plus the error body returned by the server. The live `/members` returning `[]` is caused by B2, not B1. |
+| B1 | `ETH_RPC_URL=https://cloudflare-eth.com` is the **legacy public** endpoint, which Cloudflare has deprecated. It answers `{"code":-32046,"message":"Cannot fulfill request"}`. Cloudflare's Web3 gateway product is closed to new sign-ups and not enabled on this account (GOVERNANCE_LEDGER.md §1). | Cloudflare docs, plus the error body returned by the server. The live `/members` returning `[]` is caused by B2, not B1. |
 | B2 | `SPRB_CONTRACT_ADDRESS` is unset. It should be SPRB **v2** `0x55f4a38deB10823eBcd01433df4ed037733C2268`. Membership is no longer "SPRB holders" anyway; it is spread across 4 Aragon bodies. | `wrangler.jsonc` |
 | B3 | `eth_getLogs` runs from block `0x0` to `latest` in a single call, which every real RPC rejects. | `src/data/sources/sprb.ts` |
 | B4 | `npx tsc --noEmit` reports **26 type errors**: `sync/parser.ts` (10), the MCP tools (13), and `index.ts` (2). | Ran locally. |
@@ -57,24 +57,15 @@ What we keep:
 
 ## 2. Data-source strategy
 
-**See [DATA_INGESTION.md](DATA_INGESTION.md) for the full design.** Summary:
+**See [GOVERNANCE_LEDGER.md](GOVERNANCE_LEDGER.md).** Summary:
 
-- **D1 (`governance-db`) is the system of record.** It exists but is still empty, because no migration has been applied. All serving reads come from D1, or from static builds, caches and exports derived from it.
-- **Multiple ingestors write into it**, each optional:
-  - the chain indexer (finalized blocks; records are born `verified`)
-  - the Aragon API (records start `unverified`)
-  - IPFS (hash-verified, archived to R2)
-  - Snapshot (archive)
-  - the governance repo
-  - later, manual admin entry
-- **An independent verifier** proves *correctness* (field-by-field against contract reads) and *completeness* (gap-free block-range `coverage` per contract), using at least two independent RPC providers.
-  - On-chain fields: the chain wins, and every correction is logged in `discrepancies`.
-  - Weekly: full rebuild and diff.
-- **Call budget:** every upstream call must be caused by something: a new finalized epoch, an on-chain event, a new CID, a viewer, or a scheduled integrity check. Expect roughly 1.5k–9k RPC calls/month in total (DATA_INGESTION.md §8).
-- **Verification evidence is stored and displayed** on every record: block, block hash, tx and log index, and the providers that agreed. There is also a dataset banner ("verified through block N") and a `/governance/verification` page.
-- **When a source fails, verification or freshness lags visibly.** Serving never stops (degradation matrix in DATA_INGESTION.md §2).
-- **Providers:** two keyed RPC providers from different companies (primary + verification partner), keyless fallbacks, and Etherscan for the weekly rebuild. Cloudflare's Web3 gateways are **not available** on this account and are closed to new sign-ups. IPFS: R2 archive first, then our own dedicated Pinata gateway, then public Pinata gateways.
-- **ENS:** one KV key per address. **Hats:** cached via cron. **Governance docs:** the existing workflow (fix B5).
+- **Ledger data is a separate concern.** It lives in its own Worker (`governance-ledger`) and its own D1 database. That Worker alone holds the chain and IPFS credentials and write access. This server reads ledger data through a service binding and has no chain credentials.
+- **Two rulesets:**
+  - **Live** (open proposals): contract state at `latest`, refreshed only on events, viewers or contract-reported time transitions, and shown as *provisional, as of block N*.
+  - **Archive** (settled proposals): frozen at a finalized block, hashed, validated once against an independent source (Blockscout), and append-only. No network calls after settlement, apart from a weekly completeness check.
+- **Status comes from the contract** (`open`, `executed`, `canExecute`/`hasSucceeded`), never from our clock or threshold maths. That covers early execution, vote replacement and plugin-version differences.
+- **Ingestion is one batched JSON-RPC request per run** (finalized head + latest head + `getLogs` over all 6 contracts). Confirmed and provisional logs are split by the finalized number, so reorgs resolve themselves.
+- **This server** keeps `governance-db` for documents (the docs-sync workflow) and curated editorial data, joined with ledger data at read time.
 
 ## 3. Normalised domain model (shared with the site)
 
@@ -92,7 +83,7 @@ Proposal    { slug /* 'gcp-1', 'snapshot-16' */, id /* chain hash or snapshot id
               actions: DecodedAction[], executed: { at?, tx? }, links }
 
 ProposalStatus = 'pending'|'active'|'accepted'|'rejected'|'executable'|'executed'|'expired'|'vetoed'
-                 // computed server-side per kind (status.ts); the vocabulary matches gov-ui-kit's
+                 // from the ledger's contract-derived lifecycle class; the vocabulary matches gov-ui-kit's
 
 Vote        { proposal, voter, choice, weight, at, tx?, source }
 Member      { address, ens?, avatar?, memberships: [{ body, role: 'admin'|'signer'|'holder', votingPower? }],
@@ -100,12 +91,11 @@ Member      { address, ens?, avatar?, memberships: [{ body, role: 'admin'|'signe
 Permission  { where, who, permissionId, permissionName, condition?, grantedAt, tx }
 ```
 
-Status rules live in `src/domain/status.ts` and are unit-tested with fixtures:
+Status is **not computed here**. The ledger classifies each proposal from contract-reported facts (`open`, `executed`, `canExecute`/`hasSucceeded`) into `live:open`, `live:awaiting_execution`, `settled:executed` or `settled:not_executed`, and maps that to the display vocabulary (GOVERNANCE_LEDGER.md §2).
 
-- **Token voting:** support = yes / (yes + no) > `supportThreshold`; participation = (yes + no + abstain) / totalVotingPower at the snapshot block ≥ `minParticipation`; early execution is allowed when `earlyExecution` is on. Then apply `executed` and the end date.
-- **Multisig:** approvals ≥ `minApprovals` and still within the window → `executable`; then `executed`.
-- **Admin:** executes at creation → `executed`.
-- **Snapshot:** map `state` plus the winning choice (the logic in today's site loader moves here).
+- Threshold arithmetic is used only to *explain* a result, never to decide it.
+- Every proposal response carries its class, so the site can render live and archived records differently.
+- Snapshot (archive only): its final `state` and scores are taken as recorded, and their signatures are validated on import.
 
 ---
 
@@ -205,7 +195,6 @@ src/
     webhook.ts
   domain/
     schemas.ts             # exported to governance-site
-    status.ts              # per-kind status computation
     slugs.ts
   sources/
     aragon/{client.ts, abis/, indexer.ts, proxy.ts, metadata.ts, decode.ts}
@@ -249,11 +238,13 @@ Develop the new server on a branch, in a fresh `src/` tree (the old `src/` and `
 - `net/`: provider pool, per-provider token buckets and circuit breakers, multicall/batch transport, timeouts, size caps, and call metrics.
 - Then a probe Worker run from a preview deployment to confirm the provider choices from Cloudflare's network.
 
-**Step 4: ingestors and verifier** (DATA_INGESTION.md)
+**Step 4: governance-ledger Worker** (GOVERNANCE_LEDGER.md §11)
 
-- Chain indexer, IPFS archiver, Aragon enrichment, Snapshot archive import, and the governance-repo Workflow.
-- Incremental and weekly verification.
+- A separate Worker and D1 database.
+- Tail scan, lifecycle classifier, the live and archive rulesets, the IPFS archiver, and Aragon enrichment.
+- One-time Snapshot import with signature validation.
 - Backfill from block 26329757, then check against `test/fixtures/aragon/`.
+- Expose the service-binding RPC surface the server reads through.
 
 **Step 5: /v1 API + MCP**
 
