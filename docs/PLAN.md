@@ -88,6 +88,14 @@ All checked on 2026-12-01.
 - **Blockscout API v2 is a usable independent source.** It is keyless, sends `access-control-allow-origin: *`, allows about 180 requests per minute, and returns full decoded log history per address.
 - **Free RPC endpoints vary widely.** Most cap `eth_getLogs` at 10–5,000 blocks. Two passed our whole workload (§12): PublicNode for steady state and Pocket Network for everything including backfill.
 - **Public IPFS gateways are unreliable.** `ipfs.io`, `dweb.link` and `w3s.link` refuse server-side fetches; the Pinata gateways answer.
+- **The whole history is 256 events in 10 transactions.** Backfilling it took 23 `eth_getLogs` calls (17 s) on Pocket.
+- **Provider limits vary from one request to the next.** Pocket accepted 10k-block ranges twice, then a different backend refused anything over 1,000 blocks. PublicNode refuses history more than about 10–40k blocks back, and the cutoff varies.
+- **`proposalCount()` reverts on all three plugins** (OSx 1.4 proposal ids are hashes). Proposals can only be enumerated from events.
+- **On-chain totals exist for cross-checking:** `addresslistLength()` on each multisig (GCP 6, Operational 2), `totalSupply()` and `getVotes(addr)` on the token, and `hasPermission(where, who, id, data)` on the DAO.
+- **Installed plugin builds** (from `implementation()`, matched against the artifacts-hub address book): Multisig release 1 build 3 and TokenVoting release 1 build 5. Admin is not a proxy; its ABI version still needs confirming.
+- **Both providers support** `eth_getLogs` by `blockHash`, `eth_getBlockReceipts`, and `eth_call` with state overrides.
+- **`eth_getProof` only works at `latest`** on both providers ("maximum proof window"). Historical state can't be proven through these RPCs; historical **events** can (next point).
+- **The receipts-root check works.** Rebuilding a block's receipts trie from `eth_getBlockReceipts` (205 receipts) reproduced the header's `receiptsRoot` exactly, on both providers (400 ms and 1.3 s). That proves an event is genuine *and* that the block's event list is complete.
 - **D1 `governance-db` exists and is empty.**
 
 ---
@@ -122,12 +130,15 @@ If either is wrong, the rule changes; the principle doesn't.
 
 ### At settlement
 
-1. Freeze the record: proposal, metadata, votes or approvals, final flags and tally, actions, execution, and evidence.
-2. Hash it with **RFC 8785 (JCS) + SHA-256**.
-3. Validate it once against **Blockscout**. Two checks:
-   - the proposal's events match ours (correctness);
-   - every `ProposalCreated` for that plugin is in our store (completeness).
-4. Archive rows are never updated. If Blockscout is unavailable, the record shows "validation pending" and validation is retried on the next A1 run.
+1. **Build the record from events only**, so that every fact in it can be proven from the chain's history (§13):
+   - proposal fields, metadata CID and actions come from `ProposalCreated`;
+   - the tally is the sum of `VoteCast.votingPower` by option, or the count of `Approved`;
+   - execution comes from `ProposalExecuted`.
+   - The getter reads at the finalized block (`getProposal`) are only a consistency check: they must agree with the event-derived values, or the proposal doesn't settle.
+2. **Prove the blocks.** For each block holding one of the proposal's events, rebuild the receipts root from `eth_getBlockReceipts` and compare it with the header. Do this on both providers.
+3. **Hash** the record with **RFC 8785 (JCS) + SHA-256**.
+4. **Check completeness against Blockscout:** every `ProposalCreated` for that plugin must be in our store, and the proposal's events must match.
+5. **Never update** archive rows. If a check can't run (a source is down), the record shows "validation pending" and is retried on the next A1 run.
 
 ---
 
@@ -139,22 +150,25 @@ Sync A is the only code that calls outside services. It lives in `ledger/` and i
 
 This picks up everything that isn't an active tally.
 
-1. **One batched JSON-RPC request:**
-   - `eth_getBlockByNumber('finalized')`
-   - `eth_getLogs({ address: [watched contracts], fromBlock: cursor+1, toBlock: 'finalized' })`
-   - Multicall3 at `finalized`: lifecycle reads (`getProposal`, `canExecute`, `hasSucceeded`) for every active proposal
-   - Drop any log above the returned finalized number; it is re-read on the next run.
-2. **Apply events in block order:**
+1. **Pin the run to one block:** `eth_getBlockByNumber('finalized')` gives `F` (number and hash). Every read in the run uses `F`, so the run sees one consistent state.
+2. **One batched request to the primary provider:**
+   - `eth_getLogs({ address: [watched contracts], topics: [[topic0 of each event we decode]], fromBlock: cursor+1, toBlock: F })`
+   - Multicall3 at `F`:
+     - lifecycle reads (`getProposal`, `canExecute`, `hasSucceeded`) for every active proposal
+     - **cross-checks** of the stored projections: `addresslistLength()` per multisig, `totalSupply()` and `getVotes(holder)` for every holder, and `hasPermission(...)` for every stored permission
+3. **The same `eth_getLogs` on the secondary provider.** Both must return the same set of `(blockHash, txHash, logIndex)`. Nodes have been documented silently dropping logs, so a mismatch means **don't apply and don't advance**: record the error and retry next run.
+4. **Apply events in block order:**
    - `ProposalCreated` → new active proposal (and queue its metadata CID)
    - `Granted` / `Revoked` → permissions (a new plugin gaining EXECUTE is added to the watched contracts and rescanned from its install block)
    - members (`MembersAdded` / `MembersRemoved`, `Transfer`, `DelegateVotesChanged`)
    - settings and metadata events
    - `Upgraded` → flag the plugin
-3. **Settle** any active proposal that now meets the §3 rule, then validate it with Blockscout.
-4. **Fetch** pending IPFS CIDs (verified against the hash), resolve ENS names for new addresses (one multicall), and retry pending validations.
-5. **Advance** the cursor and record `synced_at` and any `last_error`.
+5. **Check the projections** against the step-2 cross-check results. Any disagreement (for example, a signer set whose size isn't `addresslistLength()`) marks the run failed and doesn't advance the cursor.
+6. **Settle** any active proposal that now meets the §3 rule (receipts-root proof + Blockscout completeness).
+7. **Fetch** pending IPFS CIDs (verified against the hash), resolve ENS names for new addresses (one multicall), and retry pending validations.
+8. **Advance** the cursor to `F` (store its hash), and record `synced_at` and any `last_error`.
 
-A 12 h window is about 3,600 blocks, which fits in one `eth_getLogs` call on both chosen providers. The first run (backfill from block 26,329,757, about 207k blocks), or a run after a long outage, is chunked to each provider's limit (see §12).
+A 12 h window is about 3,600 blocks. The log fetch uses **adaptive chunking**: try the whole range, halve it on a range error, and grow it back after successes. Limits differ between backends of the same provider, so no fixed chunk size is safe. The one-time backfill (block 26,329,757 onwards, about 208k blocks) uses Pocket, because PublicNode doesn't serve that much history.
 
 ### A2. Active watch: active proposals only, only while someone is looking
 
@@ -181,7 +195,7 @@ A2 doesn't scan for new proposals; that is A1's job. A vote cast a minute ago sh
 
 | Activity | Upstream requests |
 |---|---|
-| A1 discovery | 2/day (1 batched request each) + ~2 per settlement + 1 per new CID |
+| A1 discovery | 2 runs/day × 3 requests (finalized header; primary logs + multicall batch; secondary logs) + per settlement ~4 (block header + receipts on 2 providers) + 1 Blockscout + 1 per new CID |
 | A2 active watch | at most 1/min, and only while an active proposal is being viewed; 0 otherwise |
 | Snapshot | once, at import |
 
@@ -235,7 +249,7 @@ src/
     snapshot.ts   legacy import
 ```
 
-**Runtime dependencies:** `hono`, `zod`, `@hono/zod-openapi`, `viem`, and an RFC 8785 implementation.
+**Runtime dependencies:** `hono`, `zod`, `@hono/zod-openapi`, `viem`, an RFC 8785 implementation, and `@ethereumjs/mpt` + `@ethereumjs/rlp` (receipts-root proofs; also used by the site's validator).
 
 ### Schema (D1 `governance-db`)
 
@@ -243,7 +257,7 @@ src/
 |---|---|
 | `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `active_lease_until` |
 | `contracts` | `address`, `kind`, `body_slug`, `name`, `process_key`, `metadata_cid`, `settings` (JSON), `installed_block`, `flagged` |
-| `events` | the finalized ledger: `block`, `block_hash`, `tx`, `log_index`, `address`, `name`, `args` (JSON). PK `(tx, log_index)` |
+| `events` | the finalized ledger, stored **raw** (`block`, `block_hash`, `tx`, `tx_index`, `log_index`, `address`, `topics`, `data`) plus the decoded `name` and `args`. PK `(block_hash, log_index)`. Raw fields let anyone re-verify without trusting our decoding. |
 | `proposals` | `source`, `plugin`, `proposal_id`, `number`, `slug`, `metadata` (JSON), `metadata_cid`, `stage` (active/settled), `observation` (JSON), `observed_block`, `observed_at`, `settled_block`, `record` (JSON), `record_hash`, `validated_at` |
 | `members` | `body_slug`, `address`, `role`, `weight`, `since_block` |
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr`, `granted_block` |
@@ -301,9 +315,15 @@ Every response includes `dataAsOf`. Active proposals also carry `observedAt` and
   - contract, event, block, tx, log index, IPFS CID
   - links to Blockscout (tx, address, logs) and Etherscan (tx `#eventlog`, address)
   - "Download record" (JSON)
-- **Validator island.** Loaded on click and run in the reader's browser (viem only). The reader picks the source: Blockscout (the default), their wallet (EIP-1193, read-only), or a custom RPC URL.
-  - **Settled record:** fetch the tx receipt, decode the log and compare fields; recompute the JCS + SHA-256 hash; re-read the flags at the settlement block.
-  - **Active record:** read `getProposal` / `canExecute` at `latest` and compare with what's displayed.
+- **Validator island.** Loaded on click and run in the reader's browser (viem + `@ethereumjs/mpt`/`rlp`). The reader picks the sources: two or more of Blockscout (the default), their wallet (EIP-1193, read-only), or a custom RPC URL.
+  - **Settled record:** for each block in the record's evidence:
+    1. Fetch the header by hash from at least two sources, and require them to agree.
+    2. Fetch `eth_getBlockReceipts`, rebuild the receipts root, and require it to match the header.
+    3. Find each event by `logIndex`, decode it and compare it with the displayed fields.
+    - Then recompute the tally from the events, and recompute the JCS + SHA-256 record hash.
+    - No historical state reads are needed, because every archived fact comes from an event.
+  - **Active record:** read `getProposal` / `canExecute` at `latest` and compare with what's displayed. This is provisional by definition.
+  - **Optional "trustless" mode** (later): verify the headers with the Colibri stateless client (§13) instead of relying on agreement between sources.
   - **Completeness:** list the plugin's `ProposalCreated` logs on Blockscout and compare the count and ids.
   - **IPFS:** hash the fetched bytes and compare with the CID.
 - **UI components:**
@@ -400,10 +420,58 @@ Every response includes `dataAsOf`. Active proposals also carry `observedAt` and
 
 - **Primary: PublicNode.** It passed the whole steady-state workload (A1 + A2) on both runs, has the lowest latency, comes from an established operator, and has no tracking.
 - **Secondary: Pocket Network.** It passed everything, including historic logs, on both runs. It is run by a different organisation on decentralised infrastructure, so its failures shouldn't correlate with PublicNode's.
-- **Backfill** (one-time, about 207k blocks): Pocket in 10k-block chunks (about 21 calls), with Blockscout's per-address log API as a fallback. PublicNode can't serve it (archive token required).
+- **Backfill** (one-time, about 208k blocks): Pocket with adaptive chunking. A test backfill took 23 calls and 17 s, including one 1,000-block limit from a different Pocket backend. Blockscout's per-address log API is the fallback. PublicNode can't serve it (archive token required beyond roughly 10–40k blocks).
+- **Steady state** (A1 every 12 h, about 3,600 blocks): both providers, with logs compared between them (§13 rule 5).
 
 **Caveats:**
 
+- Limits vary between requests to the same provider (Pocket routes each request to a different backend), so the code never relies on a fixed chunk size.
 - Public endpoints have no SLA, and limits can change without notice. That's why there are two providers, Blockscout as a log fallback, and clear "data as of" display when both fail.
 - These results come from one sandbox IP, so they say nothing about long-term uptime. Re-run the same probe from a preview Worker before the cut-over (build step 6), and log per-provider failures in `sync_state.last_error`.
 - If a provider tightens its limits, swap the URL in `RPC_URLS` (a config var, no code change). BlockPI and MEV Blocker are tested alternates.
+
+---
+
+## 13. How we query the chain
+
+These rules are derived from the measurements in §2 and §12, and from a survey of light clients and indexer practice (2026-12-01).
+
+### Rules
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | **Use events to enumerate, getters for current values, and on-chain totals to cross-check.** | Proposal ids, members, permissions and holders can't be listed through getters (`proposalCount()` reverts, and address lists aren't enumerable). Current values (lifecycle flags, tallies) come from getters. Event-derived sets are checked every run against `addresslistLength()`, `totalSupply()`, `getVotes()` and `hasPermission()`. This catches dropped or extra events with no extra request. |
+| 2 | **Use one filter for everything:** the watched contract addresses plus a topic0 OR-list of exactly the events we decode, from the cursor up to the finalized block. | One `eth_getLogs` call per range. Unknown events are ignored, except `Upgraded`, which is in the list and flags the plugin. |
+| 3 | **Pin every run to a block:** fetch `F = finalized` first, then read everything at `F` by number. | Logs and state reads then describe the same chain state. Below `F` there are no reorgs, so there is no reorg logic. |
+| 4 | **Chunk adaptively:** start with the whole range, halve on range errors, grow back after successes. | Limits differ between backends of the same provider (Pocket: 10k on one request, 1k on the next; PublicNode's history cutoff moves). |
+| 5 | **Fetch logs from two providers and require identical sets.** | Nodes have been documented silently dropping logs. The second provider costs one request per run. |
+| 6 | **Store logs raw,** keyed by `(blockHash, logIndex)`, along with the decoded form. | Writes are idempotent, and anyone can re-verify the raw data without trusting our ABI decoding. |
+| 7 | **Archive only event-provable facts.** The tally is summed from `VoteCast.votingPower` or counted from `Approved`; execution comes from `ProposalExecuted`. | Public RPCs can't prove historical state (`eth_getProof` works only at `latest`), but they can prove historical events through the receipts root. Getter reads are kept only as a consistency check. |
+| 8 | **Prove each settled block with its receipts root:** rebuild the receipt trie from `eth_getBlockReceipts` and compare it with the header's `receiptsRoot`. | Tested and working on both providers. It proves the event is genuine and that the block's event list is complete. The same code runs in the browser validator. |
+| 9 | **Anchor block hashes by agreement:** the header must match from at least two independent sources (two RPCs, or RPC + Blockscout, or the reader's wallet). | This is trust-minimised and costs nothing. Fully trustless anchoring needs a light client (below). |
+| 10 | **Pin ABIs to the installed build:** read `implementation()`, look it up in the artifacts-hub address book, and use that version's ABI folder at a pinned commit. Re-check on `Upgraded`. | The latest ABI isn't always the installed one. Our plugins are Multisig 1.3 and TokenVoting 1.5. |
+| 11 | **Batch and multicall:** JSON-RPC batching, and Multicall3 (`0xcA11bde05977b3631167028862bE2a173976CA11`) with `allowFailure`. | One HTTP request carries all the getter reads of a run. |
+
+Considered and **not used**:
+
+- deployless "lens" contracts via `eth_call` state override (both providers support them, but Multicall3 already covers our reads);
+- `eth_getProof` (historical proofs aren't available on public RPCs);
+- logs-bloom absence proofs (only useful with a verified header chain, which is a light client's job).
+
+### Light clients for trust-minimised validation (survey)
+
+| Client | Fit for us |
+|---|---|
+| **Colibri** (`@corpus-core/colibri-stateless` 3.2.1) | Best fit for an optional "fully trustless" browser mode. It exposes an EIP-1193 provider, so viem uses it via `custom()`. It verifies receipts, logs (including a range-completeness proof) and `eth_call`, and covers **historical** blocks through beacon `historical_summaries`. Costs: a 1.45 MB WASM, and a dependency on a prover service (`mainnet.colibri-proof.tech`, or self-hosted). The prover isn't trusted, but it must be up. Gap: `logIndex` is not yet verified. |
+| **Helios** (`@a16z/helios` 0.12.1) | Not suitable. It verifies only about the last 8,191 blocks (~27 h), logs are checked for soundness but not completeness, it needs `eth_getProof` behind the head (unavailable on our RPCs), and it ships a 3.6 MB bundle that probably won't load in Workers. |
+| **Lodestar prover** (1.43.0) | Not suitable. `eth_getLogs` and receipts aren't verified yet, and it covers only about the last 32 blocks. |
+| Nimbus verified proxy, Kevlar, Portal | No usable JS client. |
+
+**Decision:**
+
+- **v1:** rules 1–11, so validation is trust-minimised: the receipts-root proof, header agreement between independent sources, and on-chain total cross-checks.
+- **Later, in the browser validator only:** Colibri as an opt-in "trustless" mode.
+- The server doesn't need a light client: it publishes evidence, and readers are the ones who shouldn't have to trust it.
+
+Full survey and sources: `governance-site/.docs/research/chain-queries.md`.
+
