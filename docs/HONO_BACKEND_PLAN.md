@@ -21,7 +21,7 @@ The deployed Worker (`governance-server.superbenefit.dev`) is up, and `/api/v1/p
 
 | # | Finding | Evidence |
 |---|---|---|
-| B1 | `ETH_RPC_URL=https://cloudflare-eth.com` is dead. It answers `{"code":-32046,"message":"Cannot fulfill request"}`. | Tested live. `/api/v1/members` returns `[]`. |
+| B1 | `ETH_RPC_URL=https://cloudflare-eth.com` is the **legacy public** endpoint, which Cloudflare has deprecated. It answers `{"code":-32046,"message":"Cannot fulfill request"}`. Cloudflare's Ethereum Gateway product still exists as a paid add-on on a custom hostname (see DATA_INGESTION.md §7). | Cloudflare docs, plus the error body returned by the server. The live `/members` returning `[]` is caused by B2, not B1. |
 | B2 | `SPRB_CONTRACT_ADDRESS` is unset. It should be SPRB **v2** `0x55f4a38deB10823eBcd01433df4ed037733C2268`. Membership is no longer "SPRB holders" anyway; it is spread across 4 Aragon bodies. | `wrangler.jsonc` |
 | B3 | `eth_getLogs` runs from block `0x0` to `latest` in a single call, which every real RPC rejects. | `src/data/sources/sprb.ts` |
 | B4 | `npx tsc --noEmit` reports **26 type errors**: `sync/parser.ts` (10), the MCP tools (13), and `index.ts` (2). | Ran locally. |
@@ -54,19 +54,23 @@ Things that are already good and should be kept:
 
 ## 2. Data-source strategy
 
-**See [DATA_INGESTION.md](DATA_INGESTION.md) for the full design and measurements.** Summary:
+**See [DATA_INGESTION.md](DATA_INGESTION.md) for the full design.** Summary:
 
-- **The chain is canonical.** A small incremental indexer runs in this Worker:
-  - It polls `eth_getLogs` for the 6 governance contracts at the **finalized** block, so it needs no reorg handling.
-  - It uses a multi-provider RPC pool with per-provider range limits and cross-provider block-hash checks.
-  - It does a nightly full rebuild and diff. The whole history is about 207k blocks, or about 21 calls.
-- **Live tallies** for open proposals are read separately at `latest` into KV, as a display overlay only.
-- **IPFS metadata** (proposal texts, plugin names/process keys via `getMetadata()`) is fetched from a gateway pool, hash-verified, archived to R2 and re-pinned by us. Public IPFS gateways are themselves degrading.
-- **The Aragon proxy is optional enrichment only.** It is used for decoded action labels and cross-checks, sits behind a circuit breaker, and writes to its own table. Losing it degrades action labels to our own ABI or Sourcify decoding, then to raw calldata. Nothing else depends on it.
-- **Snapshot:** closed proposals are immutable, so store them once in D1 and only poll active/pending ones.
-- **ENS:** one KV key per address via viem's ENS helpers, replacing the placeholder keccak code.
-- **Hats:** set `HATS_TREE_ID` and cache via cron.
-- **Governance docs:** keep the existing workflow. Fix B5, and add `governs` / `enactedBy` frontmatter.
+- **D1 (`governance-db`) is the system of record.** It exists but is still empty, because no migration has been applied. All serving reads come from D1, or from static builds, caches and exports derived from it.
+- **Multiple ingestors write into it**, each optional:
+  - the chain indexer (finalized blocks; records are born `verified`)
+  - the Aragon API (records start `unverified`)
+  - IPFS (hash-verified, archived to R2)
+  - Snapshot (archive)
+  - the governance repo
+  - later, manual admin entry
+- **An independent verifier** proves *correctness* (field-by-field against contract reads) and *completeness* (gap-free block-range `coverage` per contract), using at least two independent RPC providers.
+  - On-chain fields: the chain wins, and every correction is logged in `discrepancies`.
+  - Nightly: full rebuild and diff.
+- **Verification evidence is stored and displayed** on every record: block, block hash, tx and log index, and the providers that agreed. There is also a dataset banner ("verified through block N") and a `/governance/verification` page.
+- **When a source fails, verification or freshness lags visibly.** Serving never stops (degradation matrix in DATA_INGESTION.md §2).
+- **Providers:** the Cloudflare Web3 Ethereum Gateway (custom hostname, first-party) as primary, one keyed provider from another company as the verification partner, and keyless fallbacks.
+- **ENS:** one KV key per address. **Hats:** cached via cron. **Governance docs:** the existing workflow (fix B5).
 
 ## 3. Normalised domain model (shared with the site)
 
