@@ -2,7 +2,7 @@
 
 Status: **proposal**, researched 2026-12-01.
 
-Goal: turn `governance-server` into a proper, secure Hono app on Cloudflare Workers that is **the single backend for governance-site**. It aggregates and normalises:
+Goal: **rewrite** `governance-server` as a proper, secure Hono app on Cloudflare Workers that is **the single backend for governance-site**. It aggregates and normalises:
 
 - **Aragon OSx** (`sb.dao.eth`), the new primary governance system
 - **Snapshot** (`superbenefit.eth`), the legacy proposals
@@ -21,7 +21,7 @@ The deployed Worker (`governance-server.superbenefit.dev`) is up, and `/api/v1/p
 
 | # | Finding | Evidence |
 |---|---|---|
-| B1 | `ETH_RPC_URL=https://cloudflare-eth.com` is the **legacy public** endpoint, which Cloudflare has deprecated. It answers `{"code":-32046,"message":"Cannot fulfill request"}`. Cloudflare's Ethereum Gateway product still exists as a paid add-on on a custom hostname (see DATA_INGESTION.md §7). | Cloudflare docs, plus the error body returned by the server. The live `/members` returning `[]` is caused by B2, not B1. |
+| B1 | `ETH_RPC_URL=https://cloudflare-eth.com` is the **legacy public** endpoint, which Cloudflare has deprecated. It answers `{"code":-32046,"message":"Cannot fulfill request"}`. Cloudflare's Web3 gateway product is closed to new sign-ups and not enabled on this account (DATA_INGESTION.md §1). | Cloudflare docs, plus the error body returned by the server. The live `/members` returning `[]` is caused by B2, not B1. |
 | B2 | `SPRB_CONTRACT_ADDRESS` is unset. It should be SPRB **v2** `0x55f4a38deB10823eBcd01433df4ed037733C2268`. Membership is no longer "SPRB holders" anyway; it is spread across 4 Aragon bodies. | `wrangler.jsonc` |
 | B3 | `eth_getLogs` runs from block `0x0` to `latest` in a single call, which every real RPC rejects. | `src/data/sources/sprb.ts` |
 | B4 | `npx tsc --noEmit` reports **26 type errors**: `sync/parser.ts` (10), the MCP tools (13), and `index.ts` (2). | Ran locally. |
@@ -41,14 +41,17 @@ The deployed Worker (`governance-server.superbenefit.dev`) is up, and `/api/v1/p
 | S7 | `ens:profiles` is a single ever-growing KV blob with read-modify-write races. | Lost updates; 25 MiB value limit eventually. |
 | S8 | `env.d.ts` is hand-written, and `compatibility_date` is `2025-03-10`. | Bindings drift; missing runtime fixes. |
 
-Things that are already good and should be kept:
+**Decision: rewrite from scratch.** The existing server was a proof of concept. None of its source code is carried over; the audit above is kept only as a list of mistakes not to repeat.
 
-- GitHub webhook HMAC verification with delivery-id replay protection
-- A stateless per-request MCP server
-- The Workers rate-limit binding
-- The workflow-based GitHub → R2/D1 sync
-- The parameterised D1 queries
-- The tiered auth *design* (`auth/`)
+What we keep:
+
+- **Infrastructure:** the Cloudflare resources (D1 `governance-db`, KV namespaces, R2 bucket, the `governance-server` Worker name and its custom domains).
+- **Ideas, reimplemented:**
+  - HMAC-verified GitHub webhooks with delivery-id replay protection
+  - a stateless per-request MCP server
+  - Workflow-based sync of the governance repo
+  - parameterised D1 access
+  - the tiered auth model
 
 ---
 
@@ -66,10 +69,11 @@ Things that are already good and should be kept:
   - later, manual admin entry
 - **An independent verifier** proves *correctness* (field-by-field against contract reads) and *completeness* (gap-free block-range `coverage` per contract), using at least two independent RPC providers.
   - On-chain fields: the chain wins, and every correction is logged in `discrepancies`.
-  - Nightly: full rebuild and diff.
+  - Weekly: full rebuild and diff.
+- **Call budget:** every upstream call must be caused by something: a new finalized epoch, an on-chain event, a new CID, a viewer, or a scheduled integrity check. Expect roughly 1.5k–9k RPC calls/month in total (DATA_INGESTION.md §8).
 - **Verification evidence is stored and displayed** on every record: block, block hash, tx and log index, and the providers that agreed. There is also a dataset banner ("verified through block N") and a `/governance/verification` page.
 - **When a source fails, verification or freshness lags visibly.** Serving never stops (degradation matrix in DATA_INGESTION.md §2).
-- **Providers:** the Cloudflare Web3 Ethereum Gateway (custom hostname, first-party) as primary, one keyed provider from another company as the verification partner, and keyless fallbacks.
+- **Providers:** two keyed RPC providers from different companies (primary + verification partner), keyless fallbacks, and Etherscan for the weekly rebuild. Cloudflare's Web3 gateways are **not available** on this account and are closed to new sign-ups. IPFS: R2 archive first, then our own dedicated Pinata gateway, then public Pinata gateways.
 - **ENS:** one KV key per address. **Hats:** cached via cron. **Governance docs:** the existing workflow (fix B5).
 
 ## 3. Normalised domain model (shared with the site)
@@ -224,41 +228,47 @@ Dependencies:
 
 ---
 
-## 7. Migration plan
+## 7. Rewrite plan
 
-**Phase A: stabilise (about 1–2 days)**
+Develop the new server on a branch, in a fresh `src/` tree (the old `src/` and `migrations/` are deleted in the first commit). The old Worker stays deployed until the new one reaches parity on the routes the site uses, then the same Worker name is deployed over it. There are no external consumers to break besides the current site, which only uses Snapshot proposals.
 
-- Fix the 26 type errors and add `type-check` to CI.
-- Set the compatibility date to current and generate `env.d.ts` with `wrangler types`.
-- Replace the RPC: keyed provider secret plus publicnode fallback. Set the SPRB v2 address.
-- Fix the members route so it reads from cache only (S2), and fix the GOVERNANCE.md key (B5).
-- Add the middleware stack (§5), `onError`, and the pinned Scalar docs.
+**Step 1: skeleton (about 1–2 days)**
 
-**Phase B: Aragon indexing**
+- Fresh `package.json`, current `compatibility_date`, `wrangler types`, strict TypeScript, ESLint, vitest + `@cloudflare/vitest-pool-workers`, and CI (type-check, test, `wrangler deploy --dry-run`).
+- `OpenAPIHono` app with the full middleware stack (§5), the error envelope, `/v1/health`, and pinned Scalar docs.
+- `env.ts` Zod validation of bindings and secrets.
 
-- `0002_aragon.sql`, the viem indexer, the status rules and the proxy adapter (flagged).
-- Backfill from block 26329757 and compare against the fixtures and the live proxy.
+**Step 2: data store**
 
-**Phase C: the /v1 API**
+- New migrations from `0001`. D1 is empty (the old migration was never applied), so there's nothing to migrate.
+- Records with provenance and verification columns, plus `observations`, `coverage`, `verification_runs`, `discrepancies`, and the document tables.
+- A `store/` repository layer, the only module that touches SQL.
 
-- `createRoute` definitions with request and response schemas, and a generated OpenAPI spec.
-- Unified proposals (Aragon + Snapshot), members aggregation, and the permissions graph.
-- DAOIP-2 views over the same data; `/api/v1` redirects.
+**Step 3: network layer**
+
+- `net/`: provider pool, per-provider token buckets and circuit breakers, multicall/batch transport, timeouts, size caps, and call metrics.
+- Then a probe Worker run from a preview deployment to confirm the provider choices from Cloudflare's network.
+
+**Step 4: ingestors and verifier** (DATA_INGESTION.md)
+
+- Chain indexer, IPFS archiver, Aragon enrichment, Snapshot archive import, and the governance-repo Workflow.
+- Incremental and weekly verification.
+- Backfill from block 26329757, then check against `test/fixtures/aragon/`.
+
+**Step 5: /v1 API + MCP**
+
+- `createRoute` definitions for §4.
+- DAOIP-2 views, if still wanted.
+- MCP tools over `store/`.
 - Export `./schema` for the site.
 
-**Phase D: site integration**
+**Step 6: cut-over**
 
-- Site build loaders switch to `/v1`.
-- Add a service binding from `governance-site`.
-- Add a deploy hook fired by the indexer when proposals change: GitHub `repository_dispatch`, using a token with `actions:write` on governance-site only.
+- Deploy over the old Worker.
+- Register the GitHub webhook.
+- Add the WAF rate-limit rule and alerts (indexer lag, discrepancies, breaker open, call-budget overrun).
 
-**Phase E: hardening and ops**
-
-- WAF rate-limit rule.
-- Alerts: indexer lag > N blocks, proxy divergence, cron failures (Workers Logs plus a health endpoint exposing `lastIndexedBlock`).
-- Load test a cache-miss storm.
-
-**Phase F (later): auth tiers and write-adjacent endpoints** for the interactive UI.
+**Later: auth tiers and write-adjacent endpoints** for the interactive UI.
 
 ### Testing
 

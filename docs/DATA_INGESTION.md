@@ -20,7 +20,7 @@ If an external service fails, the effect is that **verification (or freshness) l
 | D1 `governance-db` (`85babf79…`) | **Exists but is empty.** Only Cloudflare's internal `_cf_KV` table is present, so `migrations/0001_initial.sql` was never applied, and the docs-sync workflow has never written anything. |
 | KV `GOVERNANCE_CACHE` | In use by the deployed Worker (Snapshot proposals). |
 | R2 `superbenefit-governance` | Bound; contents not checked. |
-| Web3 gateways on the account's zones | None configured. |
+| Cloudflare Web3 (Ethereum/IPFS) gateways | **Not available.** Cloudflare is not accepting new sign-ups. The account has no Web3 hostnames on any zone, and none of its 125 account or 96 zone entitlements relate to Web3, IPFS or Ethereum. (The billing/subscription endpoints returned 403 for this API token, so entitlements are the available evidence.) |
 
 So yes: we use the existing D1 database. Its schema is extended below.
 
@@ -86,33 +86,33 @@ Conflict rules:
 
 | Ingestor | Trigger | Writes |
 |---|---|---|
-| **Chain indexer** | cron every 5 min | events at the `finalized` block. Records are born `verified`, because ingesting them *is* verifying them. |
-| **Aragon API** (`app.aragon.org/api/backend/v2`) | cron every 5 min, circuit breaker | new proposals or metadata not yet seen, as `unverified`; decoded action labels into `aragon_enrichment` |
+| **Chain indexer** | cron tick every 5 min, adaptive (§8) | events at the `finalized` block. Records are born `verified`, because ingesting them *is* verifying them. |
+| **Aragon API** (`app.aragon.org/api/backend/v2`) | per new on-chain proposal + daily; every 15 min only while the chain path is down (§8) | new proposals or metadata not yet seen, as `unverified`; decoded action labels into `aragon_enrichment` |
 | **IPFS archiver** | queue, on new CID | verified bytes to R2 at `ipfs/<cid>`; titles and descriptions |
 | **Snapshot** | daily (archive only) | legacy proposals and votes (`origin='snapshot'`) |
 | **Governance repo** | GitHub webhook → Workflow | documents (existing pipeline) |
 | **Manual** | members-tier admin route (later) | corrections and annotations, `unverified` until checked |
 
-**Live overlay (not a record).** For active proposals, a separate read at `latest` goes into KV (`live:<id>`). It is shown as "live, unconfirmed" next to the verified tally.
+**Live overlay (not a record).** For active proposals, an on-demand read at `latest` goes into KV (`live:<id>`), refreshed at most once a minute and only when someone is viewing (§8). It is shown as "live, unconfirmed" next to the verified tally.
 
 ---
 
 ## 5. Verifier
 
-### 5.1 Every 5 minutes (incremental)
+### 5.1 Incremental (each cron tick that has new finalized blocks; see §8)
 
-1. `head` = the finalized block, read from **two independent providers**. If their hashes disagree, stop and alert.
+1. `head` = the finalized block from provider A. If it hasn't advanced past the cursor, stop (1 call). Provider B confirms the hash of any block that contained our events, and the cursor hourly. On disagreement, stop and alert.
 2. Extend `coverage` from the last `to_block` to `head`. Fetch logs for the 6 contracts in chunks sized to the provider's limit.
 3. **Completeness:** every decoded event must map to a D1 record. Create it if it's missing; if an `unverified` record already exists for it, promote it to `verified`.
 4. **Correctness:** for each touched entity, multicall the authoritative getters (`getProposal`, settings, `isMember`, `getPastVotes` …) at `head`. Compare field by field and apply the conflict rules.
 5. Write the `verification_runs` row and update `/v1/verification`.
 
-### 5.2 Nightly (full rebuild)
+### 5.2 Weekly (full rebuild)
 
 Rescan from creation block 26,329,757 into shadow tables, diff against live tables, and record discrepancies. Our whole history is about 207k blocks, so this is cheap:
 
 - about 21 calls at a 10k-block range
-- about 260 calls at the Cloudflare gateway's 800-block range
+- about 42 calls at a 5k-block range
 
 It catches anything incremental runs missed, and any code changes.
 
@@ -125,7 +125,7 @@ It catches anything incremental runs missed, and any code changes.
 ### 5.4 Trust model
 
 - "Verified" means *at least two independent RPC providers returned the same block hash, and the record matches what the contracts report at that block*.
-- `eth_getProof` (Merkle proofs against the block state root) would remove even that assumption. Cloudflare's gateway supports it, but it is overkill for our needs. Note it as an option, not a requirement.
+- `eth_getProof` (Merkle proofs against the block state root) would remove even that assumption. Most keyed providers support it, but it is overkill for our needs. Note it as an option, not a requirement.
 
 ---
 
@@ -140,7 +140,7 @@ It catches anything incremental runs missed, and any code changes.
   "blockHash": "0x…",
   "verifiedAt": "2026-12-01T17:40:00Z",
   "evidence": { "tx": "0x…", "logIndex": 12, "explorer": "https://etherscan.io/tx/0x…#eventlog" },
-  "providers": ["cloudflare", "alchemy"]
+  "providers": ["alchemy", "infura"]
 }
 ```
 
@@ -157,40 +157,69 @@ It catches anything incremental runs missed, and any code changes.
 
 ---
 
-## 7. Ethereum access options (re-evaluated)
+## 7. Ethereum and IPFS access options
 
 ### Note on sandbox testing
 
-The earlier RPC and IPFS probes ran from a sandbox behind an egress proxy and firewall. Generic network failures there ("HTTP request failed", "fetch failed") are **inconclusive**. Only responses carrying a provider-generated error body count as evidence. The table below separates the two; anything inconclusive should be re-tested from a Worker.
+Probes ran from a sandbox behind an egress proxy and firewall. Generic network failures there are **inconclusive**. Only responses carrying a provider-generated error body count as evidence.
 
 | Option | Status | Notes |
 |---|---|---|
-| **Cloudflare Web3 Ethereum Gateway** (custom hostname, e.g. `eth.superbenefit.dev`) | **Available.** Only the legacy *public* `cloudflare-eth.com` endpoint is deprecated (Cloudflare docs, "Legacy gateway migration"). | Paid add-on with usage-based billing; 500k requests included on every plan; full + archive nodes. `eth_getLogs` ✅ (max **800 blocks**), `eth_call` ✅, `eth_getProof` ✅. Filters and subscriptions ❌. First-party: same account, no third-party keys. **Recommended primary**, subject to checking the add-on price. |
-| Cloudflare Web3 **IPFS** gateway (Universal Path) | Available (same add-on) | Gives us our own IPFS gateway hostname, in place of the degrading public ones. |
-| `cloudflare-eth.com` (legacy public) | Deprecated per Cloudflare docs; returned a JSON-RPC error (`-32046 Cannot fulfill request`) generated by the server itself | Don't use. |
-| Keyed providers (Alchemy, Infura, dRPC, QuickNode, Chainstack) | Not tested (need keys) | Free tiers far exceed our ~30k calls/month. Use one as the **independent second provider** for hash cross-checks. |
-| Keyless: MEV Blocker (10k-block logs), BlockPI (5k), Flashbots (~1k+), dRPC (100), 1rpc (50), publicnode (recent blocks only) | Responded from the sandbox with provider-generated limits | Fine as third-tier fallbacks. |
-| Keyless: llamarpc, merkle, ankr | **Inconclusive** (generic failures from the sandbox) | Re-test from a Worker. |
-| Etherscan API v2 (free key) | Not tested | Large log ranges; a fully independent trust domain for the nightly rebuild. |
-| IPFS: `ipfs.io`, `dweb.link`, `w3s.link` | 429 with a provider-generated "switching to service worker gateway only" message, so this is a real policy change | Avoid for server-side fetching. |
-| IPFS: `aragon-1.mypinata.cloud`, `gateway.pinata.cloud` | 200 from the sandbox (1.3 s and 7 s) | Fallback sources. Hash verification makes any gateway safe. |
-| IPFS: `cloudflare-ipfs.com` | Deprecated per Cloudflare docs (the sandbox failure alone was inconclusive) | Use a Cloudflare custom IPFS gateway instead. |
+| Cloudflare Web3 Ethereum / IPFS gateways | **Not available**, and new sign-ups are closed | Not on this account (see §1). Excluded. |
+| `cloudflare-eth.com`, `cloudflare-ipfs.com` (legacy public) | Deprecated per Cloudflare docs | Excluded. |
+| Keyed providers (Alchemy, Infura, dRPC, QuickNode, Chainstack) | Not tested (need keys) | **Primary + verification partner: two from different companies.** Free tiers exceed our budget (§8) by orders of magnitude. Each supports JSON-RPC batching and `eth_getLogs` over at least several thousand blocks. |
+| Etherscan API v2 (free key) | Not tested | Large log ranges, and an independent trust domain. Used only for the weekly full rebuild. |
+| Keyless: MEV Blocker (10k-block logs), BlockPI (5k), Flashbots (~1k+), dRPC (100), 1rpc (50), publicnode (recent only) | Responded from the sandbox with provider-generated limits | Emergency fallbacks only, at the lowest priority. |
+| Keyless: llamarpc, merkle, ankr | **Inconclusive** (generic failures from the sandbox) | Re-test from a Worker before relying on them. |
+| IPFS: `ipfs.io`, `dweb.link`, `w3s.link` | 429 with a provider-generated "switching to service worker gateway only" message | Avoid for server-side fetching. |
+| IPFS: a dedicated Pinata gateway (our own account), `aragon-1.mypinata.cloud`, `gateway.pinata.cloud` | Pinata gateways answered 200 from the sandbox | Primary: our own dedicated gateway. Every fetch is hash-verified, so third-party gateways are safe fallbacks. |
+| IPFS pinning: Pinata / Filebase / Storacha | n/a | Re-pin every CID we archive. KB-sized JSON fits free tiers. |
 
-**Recommended provider pool:**
+**Pool:**
 
-1. Cloudflare Ethereum Gateway (primary)
-2. One keyed provider from a different company (verification partner)
-3. Keyless fallbacks
+- Ethereum: keyed provider A (primary), keyed provider B (verification partner), keyless fallbacks, and Etherscan for the weekly rebuild.
+- IPFS: R2 archive (always tried first), then our dedicated Pinata gateway, then the public Pinata gateways.
 
-For IPFS: a Cloudflare custom IPFS gateway, then Pinata, with every fetch hash-verified and archived to R2. Then re-pin every CID with a pinning service we control.
+**Before committing**, run a probe Worker (preview deployment) against every candidate **from Cloudflare's network**, to replace the sandbox results.
 
-**Volume** (steady state, every 5 min): about 25 new blocks per run, so 1 `getLogs` call plus a handful of reads. That is about 30–40k requests/month, well inside the gateway's 500k included. The nightly rebuild adds about 260 calls/day at the 800-block limit.
+## 8. Call budget: don't hammer anyone
 
-**Before committing**, run a probe Worker (or a temporary `/internal/probe` route on a preview deployment) that exercises each provider and gateway **from Cloudflare's network**. That replaces the sandbox results with production-network ones.
+Principle: **every upstream call must be caused by something.** That means a new finalized epoch, an on-chain event, a new CID, a page view of a live proposal, or a scheduled integrity check. Never poll blindly at a fixed rate for data that can't have changed.
 
----
+### Ethereum
 
-## 8. Alternatives considered
+| Technique | Effect |
+|---|---|
+| **Head check first.** One `eth_getBlockByNumber('finalized', false)` per run. If it hasn't advanced past our cursor, stop. Finality advances once per epoch (~6.4 min). | Idle runs cost **1 call** |
+| **One `getLogs` for all 6 contracts** (address array), with no per-contract calls | 1 call per run that has new blocks |
+| **Event-driven reads.** Aragon contracts emit an event for every state change we display (votes, approvals, settings, membership, permissions, token transfers, execution). We only call getters for entities touched by new events. Status changes caused by *time passing* (a vote closing) are computed from stored dates with no call. | Usually **0 reads** per run |
+| **Multicall3 + JSON-RPC batching** (viem `multicall`, `http({ batch: true })`) | All reads for a run become 1 HTTP request |
+| **Partner cross-check only when it matters.** Provider B confirms the block hash only for blocks that contained our events, plus the cursor once per hour. | About 30 calls/day for provider B |
+| **Adaptive cadence.** Cron every 5 min, but the run exits early unless: an active proposal exists (check every run), or 30 min have passed since the last scan (idle DAO). | About 48–288 head checks/day |
+| **Live overlay on demand.** Open-proposal tallies refresh only when someone views the page: the server serves from KV and revalidates in `waitUntil` when older than 60 s, with a single-flight lock. | 0 calls when nobody's watching; at most 1/min per active proposal |
+| **Weekly full rebuild** (not nightly), on the provider with the largest log range (Etherscan or 10k-block keyless) | About 21 calls/week, growing slowly |
+| **Politeness.** Per-provider token bucket (KV), honour `Retry-After`, exponential backoff, a circuit breaker per provider, and no retries on 4xx | No bursts, ever |
+
+**Estimate:** about 1.5k–9k calls/month to provider A, about 1k to provider B, and about 100 to Etherscan. That's well under 1% of free tiers, versus about 30–40k in the previous draft.
+
+### Other sources
+
+| Source | Rule |
+|---|---|
+| **IPFS** | Content-addressed and immutable, so each CID is fetched **once, ever** and served from R2 afterwards. Failed fetches retry with backoff (1 min → 24 h). |
+| **Aragon API** | **Not polled on a timer while the chain path is healthy.** It is called (a) once per new `ProposalCreated`, for decoded actions, and (b) once a day as a cross-check (one `pageSize=50` request per body). It is only polled every 15 min while the chain verifier's breaker is open, to keep ingesting unverified records during an RPC outage. That's about 5–10 calls/day normally. |
+| **Snapshot** | It's an archive: ingest once. Then one request per day to detect any new proposal; turn this off entirely if the space is formally retired. |
+| **ENS** | Resolve only new addresses, and refresh each address weekly. Batch all lookups through the Universal Resolver in one multicall. |
+| **Hats** | One subgraph query per day. On-chain Hats events can't be filtered by tree, so log-scanning would be wasteful. |
+| **GitHub** | Webhook-driven only, with no polling. One "catch-up" diff per day guards against missed webhooks. |
+
+### Our own API and the site
+
+- Responses carry `ETag` + `Cache-Control` and are cached at the Cloudflare edge (Cache API on the custom domain). Repeated reads never reach D1.
+- **Site builds pull data once per build.** Rebuilds are only triggered when the dataset's content hash changes, debounced to 10 min.
+- Server islands are edge-cached for 60 s, and browsers never call upstream services.
+
+## 9. Alternatives considered
 
 | Option | Verdict |
 |---|---|
@@ -202,17 +231,18 @@ For IPFS: a Cloudflare custom IPFS gateway, then Pinata, with every fetch hash-v
 
 ---
 
-## 9. Implementation checklist
+## 10. Implementation checklist
 
 - [ ] Apply `0001_initial.sql` to `governance-db` (it has never been applied). Register the GitHub webhook so the docs sync actually runs.
 - [ ] `0002_governance_records.sql`:
   - entity tables with provenance and verification columns
   - `observations`, `coverage`, `verification_runs`, `discrepancies`
   - `aragon_enrichment`, `ipfs_objects`, `locks`
-- [ ] Decide on and enable the Cloudflare Web3 Ethereum (+ IPFS) gateway on `superbenefit.dev`; add one keyed provider secret
+- [ ] Pick two keyed RPC providers from different companies, plus a Pinata (or similar) account for a dedicated gateway and pinning; store all keys as secrets
 - [ ] Probe Worker: test all providers and gateways from Cloudflare's network
 - [ ] `src/ingest/{chain,aragon,ipfs,snapshot}.ts`, each writing through one `store/records.ts` upsert that enforces the provenance rules
-- [ ] `src/verify/{incremental,nightly}.ts`, plus discrepancy resolution
+- [ ] `src/verify/{incremental,weekly}.ts`, plus discrepancy resolution
+- [ ] `src/net/`: per-provider token buckets, circuit breakers, multicall/batch transport, call metrics exposed on `/v1/verification`
 - [ ] `/v1/verification` and per-entity `verification` objects; nightly JSON export to R2
 - [ ] Site: verification banner, record badges, `/governance/verification` page
 - [ ] Tests: fixture replay; simulated outages (each source throwing) to assert the degradation matrix in §2
