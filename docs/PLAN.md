@@ -11,10 +11,10 @@ Background research (Aragon tooling, on-chain structure of `sb.dao.eth`) lives i
 There are two syncs, and they have different jobs:
 
 ```
-  Ethereum · IPFS · Blockscout · Snapshot
+  Ethereum · IPFS · Blockscout   (Snapshot: imported once)
           │
           │  SYNC A: sources → server  (writes our database)
-          │    A1. Discovery poll  every 8 h        new proposals, structure, members, settlements
+          │    A1. Discovery poll  every 12 h       new proposals, structure, members, settlements
           │    A2. Active watch    while viewed     tallies and state of active proposals only
           ▼
   governance-server  (Hono Worker + D1)     ← our own copy; all serving comes from here
@@ -25,7 +25,7 @@ There are two syncs, and they have different jobs:
   governance-site  (Astro Worker)           ← docs are static from the git submodule
 ```
 
-The only data that changes on a timescale anyone cares about is **active proposals**, so they are the only thing watched closely. Everything else (structure, members, new proposals, settlements) is picked up by a discovery poll every 8 hours.
+The only data that changes on a timescale anyone cares about is **active proposals**, so they are the only thing watched closely. Everything else (structure, members, new proposals, settlements) is picked up by a discovery poll every 12 hours. The legacy Snapshot space is retired, so it is imported once and never synced again.
 
 ---
 
@@ -58,7 +58,7 @@ The only data that changes on a timescale anyone cares about is **active proposa
 
 | Data | Required freshness |
 |---|---|
-| New proposals, structure, members | within **6–12 h**. Votes run for days, so a proposal appearing a few hours late costs nothing. |
+| New proposals, structure, members | within **12 h** (adjustable). Votes run for days, so a proposal appearing a few hours late costs nothing. |
 | Active proposal tallies and state | about **1 min** while someone is looking |
 | Settled proposals | never change after settlement |
 
@@ -86,7 +86,7 @@ All checked on 2026-12-01.
 - **Batched reads at the `finalized` tag work.** Multicall3 at `blockTag: 'finalized'` and `eth_getLogs` up to `'finalized'` both worked against publicnode, keyless.
 - **Body names and process keys are on-chain.** `getMetadata()` returns an IPFS link to the JSON. Admin has no metadata, so its name comes from config.
 - **Blockscout API v2 is a usable independent source.** It is keyless, sends `access-control-allow-origin: *`, allows about 180 requests per minute, and returns full decoded log history per address.
-- **Free RPC endpoints cap `eth_getLogs` ranges** (50 to 10k blocks), so a keyed provider is needed for backfill.
+- **Free RPC endpoints vary widely.** Most cap `eth_getLogs` at 10–5,000 blocks. Two passed our whole workload (§12): PublicNode for steady state and Pocket Network for everything including backfill.
 - **Public IPFS gateways are unreliable.** `ipfs.io`, `dweb.link` and `w3s.link` refuse server-side fetches; the Pinata gateways answer.
 - **D1 `governance-db` exists and is empty.**
 
@@ -135,7 +135,7 @@ If either is wrong, the rule changes; the principle doesn't.
 
 Sync A is the only code that calls outside services. It lives in `ledger/` and is the only writer to the database.
 
-### A1. Discovery poll: every 8 hours (cron `17 */8 * * *`)
+### A1. Discovery poll: every 12 hours (cron `17 */12 * * *`)
 
 This picks up everything that isn't an active tally.
 
@@ -153,9 +153,8 @@ This picks up everything that isn't an active tally.
 3. **Settle** any active proposal that now meets the §3 rule, then validate it with Blockscout.
 4. **Fetch** pending IPFS CIDs (verified against the hash), resolve ENS names for new addresses (one multicall), and retry pending validations.
 5. **Advance** the cursor and record `synced_at` and any `last_error`.
-6. **Snapshot:** one GraphQL request, only if the space is still in use (open question 1). Otherwise it's a one-time import.
 
-On the first run, or after a long outage, the log range is chunked to the provider's limit.
+A 12 h window is about 3,600 blocks, which fits in one `eth_getLogs` call on both chosen providers. The first run (backfill from block 26,329,757, about 207k blocks), or a run after a long outage, is chunked to each provider's limit (see §12).
 
 ### A2. Active watch: active proposals only, only while someone is looking
 
@@ -172,19 +171,19 @@ A2 doesn't scan for new proposals; that is A1's job. A vote cast a minute ago sh
 
 | Source | Used by | For |
 |---|---|---|
-| Ethereum RPC: one keyed provider + keyless fallbacks (publicnode verified for recent ranges) | A1, A2 | events, contract state, ENS |
+| Ethereum RPC: **PublicNode** (primary) and **Pocket Network** (secondary), both keyless (§12) | A1, A2 | events, contract state, ENS |
 | Blockscout API | A1 (settlement validation), backfill fallback | an independent check |
 | IPFS via the Pinata gateways | A1 | metadata. Each CID is fetched once and verified against its hash, so any gateway is safe. |
-| Snapshot GraphQL | one-time import (or A1 if still in use) | the legacy archive |
+| Snapshot GraphQL | one-time import (the space is retired) | the legacy archive |
 | **Aragon API** | **not used** | Names come from the chain and IPFS, numbering is derived, and actions are decoded with ABIs. |
 
 ### Call budget
 
 | Activity | Upstream requests |
 |---|---|
-| A1 discovery | 3/day (1 batched request each) + ~2 per settlement + 1 per new CID |
+| A1 discovery | 2/day (1 batched request each) + ~2 per settlement + 1 per new CID |
 | A2 active watch | at most 1/min, and only while an active proposal is being viewed; 0 otherwise |
-| Snapshot | once (or 3/day if still in use) |
+| Snapshot | once, at import |
 
 Site and API traffic can't raise these numbers: A1 is on a schedule, and A2 is single-flight with a 60 s floor.
 
@@ -205,7 +204,7 @@ The site **pulls**. The server never pushes, and there are no rebuilds or deploy
 | `/proposals/[slug]`, settled or Snapshot | archive | 1 day, `immutable` |
 | `/governance/ledger` | sync status | 5 min |
 
-Worst case for a new proposal to reach the site: the 8 h A1 interval plus the 1 h list cache. Active tallies are at most about 2 minutes old while being viewed (60 s cache plus 60 s A2 floor).
+Worst case for a new proposal to reach the site: the 12 h A1 interval plus the 1 h list cache. Active tallies are at most about 2 minutes old while being viewed (60 s cache plus 60 s A2 floor).
 
 Use Astro 7 route caching if the Cloudflare adapter supports it; otherwise use the Cache API in middleware.
 
@@ -278,7 +277,7 @@ Every response includes `dataAsOf`. Active proposals also carry `observedAt` and
 - **Abuse:** the Workers rate-limit binding, applied per IP, as a coarse guard.
 - **Errors:** a single JSON error envelope. Upstream errors and stack traces are never echoed.
 - **Content:** the API returns proposal text as markdown and never as HTML. The site renders it with a sanitising renderer.
-- **Secrets:** `RPC_URL` (plus an optional `RPC_URL_2`), stored with `wrangler secret` and validated at startup.
+- **Secrets:** none required in v1. The RPC URLs are keyless and are plain config vars (`RPC_URLS`), so a keyed provider can be swapped in later as a secret without code changes.
 - **Supply chain:** lockfile committed, ABIs vendored at a pinned commit, minimal dependencies.
 
 ---
@@ -317,7 +316,7 @@ Every response includes `dataAsOf`. Active proposals also carry `observedAt` and
 
 | Failure | Effect |
 |---|---|
-| RPC provider down | Fail over to the fallbacks. If all are down, data ages and `dataAsOf` and the site banner show it. A1 retries at its next run; A2 retries on the next view after 60 s. |
+| RPC provider down | Fail over to the other provider (Blockscout can also serve logs). If both are down, data ages and `dataAsOf` and the site banner show it. A1 retries at its next run; A2 retries on the next view after 60 s. |
 | Blockscout down | Settled records show "validation pending" until a later A1 run succeeds. The browser validator offers wallet or RPC sources instead. |
 | IPFS down | New proposals show "metadata pending" and are retried each A1 run. Metadata fetched earlier is already in D1. |
 | Snapshot down | No effect: it's an imported archive. |
@@ -347,16 +346,64 @@ Every response includes `dataAsOf`. Active proposals also carry `observedAt` and
    - backfill from block 26,329,757
    - a one-time manual comparison against Aragon's app for `sb.dao.eth`
 2. **Settlement and archive:** `archive.ts` (JCS hash, Blockscout check), then settle the 4 executed admin proposals.
-3. **Snapshot import.**
+3. **Snapshot import** (one-time; the space is retired).
 4. **Site rebuild:** docs pages, governance pages, receipts and links (Sync B).
 5. **Browser validator.**
 6. **Cut-over:** deploy the new server and site over the old Workers.
 
 ---
 
-## 11. Open questions
+## 11. Decisions made
 
-1. Is the Snapshot space `superbenefit.eth` retired (import once) or still in use (include in A1)?
-2. Is an 8 h discovery interval right? The requirement range is 6–12 h.
-3. Which keyed RPC provider? Any free tier from Alchemy, Infura, QuickNode, Chainstack or dRPC covers this load.
-4. Which license for the site repo? It only matters once gov-ui-kit is considered for interactive work.
+| Question | Decision |
+|---|---|
+| Snapshot space | Retired: import once, never sync. |
+| Discovery interval | 12 h to start (cron `17 */12 * * *`). |
+| RPC providers | Two keyless public RPCs: PublicNode (primary) and Pocket Network (secondary). Evidence in §12. |
+| Site license | No preference. Use **MIT** for the site code now. If gov-ui-kit (GPL-3.0) is later bundled for interactive work, the shipped bundle as a whole is GPL; MIT code is compatible with that, so nothing needs relicensing. |
+
+---
+
+## 12. RPC research
+
+**Method.** A probe ran our actual workload against 24 keyless mainnet endpoints, taken from the Chainlist registry plus known providers. Endpoints with embedded third-party API keys and endpoints flagged `tracking: yes` were excluded. It ran twice, on 2026-12-01, from this development sandbox. Tests per endpoint:
+
+1. **Batch:** a JSON-RPC batch of `[eth_getBlockByNumber('finalized'), eth_blockNumber]` (needed for one-request syncs).
+2. **12 h logs:** `eth_getLogs` for our 6 contracts over the last 3,700 blocks, up to `'finalized'` (one A1 run).
+3. **Historic logs:** `eth_getLogs` over blocks 26,329,757–26,339,757 (10k blocks of backfill; the right answer is 43 logs).
+4. **Multicall:** Multicall3 `canExecute` at `blockTag: 'finalized'` (A1/A2 lifecycle reads).
+
+**Results** (✓ = both runs; "1/2" = one run):
+
+| Endpoint | Batch | 12 h logs | Historic logs | Multicall | Latency | Notes |
+|---|---|---|---|---|---|---|
+| **ethereum-rpc.publicnode.com** | ✓ | ✓ | ✗ archive needs a token | ✓ | 235–303 ms | Allnodes; `tracking: none`. Fastest. Full steady-state support. |
+| **eth.api.pocket.network** | ✓ | ✓ | ✓ (43 logs) | ✓ | 608–1094 ms | POKT decentralised network; `tracking: none`. The only endpoint that passed everything both times. |
+| ethereum.public.blockpi.network | ✓ | ✓ | ✗ (5k-block limit; chunkable) | ✓ | 551–767 ms | `tracking: limited`. Good third option. |
+| rpc.mevblocker.io | ✓ | ✓ | ✓ | 1/2 | 292–475 ms | 10k-block limit. Its multicall failed on the rapid second run. |
+| rpc-eth.blockmachine.io | ✓ | ✓ | ✗ (10k max; chunkable) | ✓ | 236–723 ms | Unknown operator; passed, but no track record. |
+| xrpc.cl/eth | ✓ | ✓ | ✗ (backend syncing) | ✓ | 462–839 ms | Inconsistent backend. |
+| rpc.flashbots.net | ✓ | ✗ 2,000-block max | ✗ | ✗ | ~200–400 ms | Multicall failed. |
+| eth.blocktailor.com | ✓ | ✗ 1,000 max | ✗ | ✓ | | |
+| eth.drpc.org | ✓ | ✗ 100 max (free) | ✗ | 1/2 | | |
+| public.1rpc.io, ethereum-public.nodies.app | ✓ | ✗ 50 max | ✗ | 1/2 · ✓ | | |
+| eth.blockrazor.xyz, ethereum-json-rpc.stakely.io | ✓ | ✗ 25 max | ✗ | ✓ | | |
+| eth-mainnet.public.blastapi.io | ✓ | ✗ 10 max | ✗ | ✓ | | |
+| ethereum-mainnet.rpc.thyme.sh | ✓ | ✗ (128-block history, 5 units/s) | ✗ | ✓ | | |
+| eth.meowrpc.com | ✓ | ✗ `eth_getLogs` unsupported | | | | rate-limited (429) |
+| eth.merkle.io | 1/2 | ✗ rate limited | ✗ | ✗ | | |
+| api.zan.top | ✓ | ✗ | ✗ | ✗ | | errors without message |
+| eth.api.onfinality.io, rpc.ankr.com | ✗ | | | | | require an API key |
+| eth.llamarpc.com (HTTP 525), rpc.nodeflare.app (403), rpc.polysplit.cloud (HTML), 0xrpc.io (fetch failed) | ✗ | | | | | 525/403/HTML came from the servers; "fetch failed" is inconclusive from the sandbox |
+
+**Choice:**
+
+- **Primary: PublicNode.** It passed the whole steady-state workload (A1 + A2) on both runs, has the lowest latency, comes from an established operator, and has no tracking.
+- **Secondary: Pocket Network.** It passed everything, including historic logs, on both runs. It is run by a different organisation on decentralised infrastructure, so its failures shouldn't correlate with PublicNode's.
+- **Backfill** (one-time, about 207k blocks): Pocket in 10k-block chunks (about 21 calls), with Blockscout's per-address log API as a fallback. PublicNode can't serve it (archive token required).
+
+**Caveats:**
+
+- Public endpoints have no SLA, and limits can change without notice. That's why there are two providers, Blockscout as a log fallback, and clear "data as of" display when both fail.
+- These results come from one sandbox IP, so they say nothing about long-term uptime. Re-run the same probe from a preview Worker before the cut-over (build step 6), and log per-provider failures in `sync_state.last_error`.
+- If a provider tightens its limits, swap the URL in `RPC_URLS` (a config var, no code change). BlockPI and MEV Blocker are tested alternates.
