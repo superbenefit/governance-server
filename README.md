@@ -6,7 +6,7 @@ Part of the [MCPorch](https://github.com/superbenefit/mcporch) ecosystem.
 
 ## Architecture
 
-> **Roadmap:** see [docs/HONO_BACKEND_PLAN.md](docs/HONO_BACKEND_PLAN.md) for the plan to add Aragon OSx indexing, a versioned `/v1` API and security hardening.
+> **Roadmap:** see [docs/HONO_BACKEND_PLAN.md](docs/HONO_BACKEND_PLAN.md) and [docs/DATA_INGESTION.md](docs/DATA_INGESTION.md) for the plan to add Aragon OSx indexing, a versioned `/v1` API and security hardening.
 
 See `message.txt` (Architecture Proposal) for full design rationale. This server:
 - Exposes SuperBenefit's organisational state via a **DAOIP-2 REST API**
