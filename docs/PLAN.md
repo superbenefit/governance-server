@@ -10,7 +10,7 @@ Research behind it is in `superbenefit/governance-site/.docs/research/` (`aragon
 
 A public site that shows SuperBenefit's governance: its **structure**, **members** and **proposals**, next to the existing agreements and policies.
 
-The server owns the data and the site only renders it. The site talks to the server through one small client module, so the server's internals can change without touching the site.
+The server owns the data and the site only renders it. The site reads the server through Astro **live collections**: one loader module is the only site code that knows the server, so the server's internals can change without touching the pages.
 
 ### Requirements
 
@@ -37,10 +37,11 @@ The server owns the data and the site only renders it. The site talks to the ser
         │  cron every 15 min: sync()
         ▼
  governance-server   Worker: Hono + D1 · read-only JSON API /v1
-        │  service binding (HTTP), Workers Cache in front of the API
+        │  service binding (HTTP); Workers Cache, max-age 60 s + stale-if-error
         ▼
  governance-site     Worker: Astro 7 + Starlight
-                     governance pages rendered on request from the API
+                     live collections → governance pages rendered on request,
+                     cached by Astro route caching (Workers Cache, 5 min)
                      agreements/policies prerendered from the submodule
 ```
 
@@ -142,7 +143,7 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 - Every response has `asOf` (block and time).
 - Actions are decoded with the vendored ABIs (DAO, our plugins, ERC-20); anything else is returned as raw target, value and calldata.
 - Descriptions are returned as stored (the Aragon app writes HTML). The site sanitizes them.
-- `Cache-Control: public, max-age=300, stale-while-revalidate=600, stale-if-error=86400`, with Workers Cache enabled on the server, so the site's calls through the service binding are cached too.
+- `Cache-Control: public, max-age=60, stale-if-error=86400`, with Workers Cache enabled on the server. Workers Cache also covers the site's calls through the service binding. The short `max-age` keeps it from adding to the site's page cache; `stale-if-error` is what keeps the site working when the server or D1 is down.
 
 **Security:** `GET`/`HEAD` only; Zod on every parameter (addresses checksum-normalised, slugs pattern-matched); handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials; one JSON error shape with no upstream details; no secrets.
 
@@ -153,8 +154,19 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 ## 7. Site (`governance-site`)
 
 - **Rebuild on Astro 7 + Starlight + `@astrojs/cloudflare`.** Keep the submodule, the domain and the design tokens. Drop the Snapshot loader, the custom sidebar and page frame, and the debug pages.
-- **One client module**, `src/lib/governance.ts`, is the only code that knows the server. It calls the `GOVERNANCE` service binding (or `GOVERNANCE_URL` in local dev) and uses types generated from `/v1/openapi.json` (`npm run api:types`).
-- **Pages**, rendered on request: `/governance`, `/governance/[body]`, `/proposals`, `/proposals/[slug]`, `/members`, `/members/[address]`. Agreements and policies are prerendered.
+- **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies).
+- **Live collections** (`src/live.config.ts`): `bodies`, `proposals`, `members` and `status`, all backed by one live loader, `src/loaders/governance.ts`.
+  - The loader is the only code that knows the server. It calls the `GOVERNANCE` service binding (`import { env } from 'cloudflare:workers'`), or `GOVERNANCE_URL` in local dev.
+  - `loadCollection` maps filters to query parameters (`getLiveCollection('proposals', { body: 'gcp', status: 'ACTIVE' })`); `loadEntry` fetches one slug or address.
+  - Types come from `/v1/openapi.json` (`npm run api:types`) through the `LiveLoader<…>` generics, so there is no second schema in the site.
+  - Each entry returns a `cacheHint`: `tags` (`proposals`, `proposal:GCP-1`, `members`, …) and `lastModified` (the server's `synced_at`).
+  - Loader errors (server down, entry not found) come back as `error` from `getLiveEntry` / `getLiveCollection`; pages render a 404 or a "data unavailable" state.
+- **Caching:** Astro route caching with the Cloudflare provider (`cache: { provider: cacheCloudflare() }`, which turns on Workers Cache for the site).
+  - `routeRules` give every governance route `{ maxAge: 300, swr: 600 }`; pages also pass the loader's `cacheHint` to `Astro.cache.set()`.
+  - Settled proposal pages set `maxAge: 86400`.
+  - The Cloudflare provider is still marked experimental, so Astro and the adapter are pinned to exact versions. If it changes, the fallback is the same thing done by hand: a `Cache-Control` header and `"cache": { "enabled": true }` in `wrangler.jsonc`.
+  - No purge on sync in v1: pages expire within 5 min and the sync runs every 15 min.
+- **Pages:** `/governance`, `/governance/[body]`, `/proposals`, `/proposals/[slug]`, `/members`, `/members/[address]`.
 - **Proposal page:** status, tally, votes, decoded actions, sanitized description (`sanitize-html`), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon" for Aragon proposals.
 - **Data age:** every governance page shows "as of block N, time". If `synced_at` is more than 2 h old, a warning banner says so.
 - Pages render fully without JavaScript.
@@ -169,7 +181,7 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 | One RPC down | The next provider in `RPC_URLS` takes its place. |
 | Fewer than two RPCs agree | The run applies nothing; data ages and the banner shows it. |
 | IPFS down | "Metadata pending", retried each run. |
-| Server or D1 down | Workers Cache keeps serving the last API responses for up to a day (`stale-if-error`). Agreements and policies are static. |
+| Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`). Agreements and policies are static. |
 | Unknown plugin installed | Listed on `/v1/status`; supported by adding its ABI and redeploying. |
 
 ---
@@ -192,7 +204,7 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 **Site**
 
 11. Astro 7 + Starlight scaffold with agreements and policies from the submodule.
-12. The governance client module, generated types and the service binding.
+12. The governance live loader and live collections, generated types, the service binding and route caching.
 13. Governance and body pages.
 14. Proposal list and proposal page.
 15. Member list and member page.
@@ -208,6 +220,7 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 | Data source | Ethereum via keyless public RPCs; no Aragon API, no Cloudflare Web3 gateway, no light client |
 | Sync | one cron, every 15 min, reads at the finalized block |
 | Verification | second-provider log count, on-chain totals, evidence links; no proofs |
-| Server ↔ site | read-only JSON API over a service binding; the site uses one client module |
+| Server ↔ site | read-only JSON API over a service binding, read by Astro live collections through one loader |
+| Site rendering | static output; governance routes on demand in `<StarlightPage>`, cached with Astro route caching (`cacheCloudflare`) |
 | Snapshot | imported once, committed as seed data |
 | Site license | MIT |
