@@ -1,8 +1,8 @@
 # SuperBenefit Governance: System Plan
 
-Status: **agreed**, 2026-12-04. This is the single plan for the governance server and the site that consumes it.
+Status: **agreed**, revised 2026-12-07 after a source-level and live-probe review. This is the single plan for the governance server and the site that consumes it.
 
-Research behind it is in `superbenefit/governance-site/.docs/research/` (`aragon-tooling.md`, `sb-dao-onchain.md`, `rpc-providers.md`, `chain-queries.md`). Real Aragon API responses for our DAO are in `test/fixtures/aragon/`, used only as test fixtures.
+Research behind it is in `superbenefit/governance-site/.docs/research/` (`aragon-tooling.md`, `sb-dao-onchain.md`, `rpc-providers.md`, `chain-queries.md`). Where this plan and the research differ, this plan is newer and wins. Real Aragon API responses for our DAO are in `test/fixtures/aragon/`, used only as test fixtures.
 
 ---
 
@@ -16,15 +16,19 @@ The server owns the data and the site only renders it. The site reads the server
 
 | | Requirement |
 |---|---|
-| R1 | **Structure:** governance bodies (Admin, the two multisigs, token voting), their settings and who can do what. |
-| R2 | **Members** of each body (admins, signers, token holders with voting power), with ENS names. |
+| R1 | **Structure:** governance bodies (Admin, the two multisigs, token voting), their settings and who can do what. "Who can do what" includes grants to anyone (`ANY_ADDR`) and the current state of permission conditions. |
+| R2 | **Members** of each body (admins, signers, token holders), with ENS names. A token holder's **voting power** is their delegated votes, shown next to their balance and delegate. |
 | R3 | **Proposals** from Aragon (with status, votes and actions) and from the retired Snapshot space. |
 | R4 | **Evidence:** every on-chain record links to its transaction and log on Etherscan and Blockscout. |
 | R5 | **Act:** each Aragon proposal links to its page in the Aragon app, where voting happens for now. |
-| R6 | **Data age** is shown on every page, with a warning when sync has stalled. |
+| R6 | **Data age** is shown on every page, with a warning when sync has stalled or failed a check. |
 | R7 | Agreements and policies, from the site's git submodule (as today). |
+| R8 | **Public API:** the same data as read-only JSON with an OpenAPI description, for the site and for later tools. |
+| R9 | Pages render fully **without JavaScript**. |
 
 **Freshness:** everything within about 30 min (15 min sync interval + finality lag). Settled proposals never change.
+
+**Cost:** Workers Paid plan. No other paid service, no API keys.
 
 **Out of scope for v1:** interactive voting/proposing, Hats roles, MCP, DAOIP-2, cryptographic proofs and in-browser validation.
 
@@ -33,11 +37,11 @@ The server owns the data and the site only renders it. The site reads the server
 ## 2. Architecture
 
 ```
- Ethereum (PublicNode, Pocket) · IPFS · ENS
+ Ethereum (keyless public RPCs) · IPFS gateways · ENS
         │  cron every 15 min: sync()
         ▼
  governance-server   Worker: Hono + D1 · read-only JSON API /v1
-        │  service binding (HTTP); Workers Cache, max-age 60 s + stale-if-error
+        │  service binding (fetch); Workers Cache, max-age 60 s + stale-if-error
         ▼
  governance-site     Worker: Astro 7 + Starlight
                      live collections → governance pages rendered on request,
@@ -45,9 +49,13 @@ The server owns the data and the site only renders it. The site reads the server
                      agreements/policies prerendered from the submodule
 ```
 
-Two Workers, one D1 database, one cron. No KV, R2, queues or workflows. No secrets.
+Two Workers, one D1 database, one Cron Trigger. No KV, R2, Queues, Durable Objects or Workflows. No secrets.
 
 The **API is the contract** between the two. The site never reads D1 or the chain.
+
+**Why a plain cron and not Workflows:** a normal run is about five outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next tick is the retry, so durable steps would add a primitive without removing any code.
+
+**Wrangler settings (server):** D1 binding, cron `*/15 * * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`. The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
 
 ---
 
@@ -57,34 +65,77 @@ The **API is the contract** between the two. The site never reads D1 or the chai
 
 | Body | Plugin | Address | Notes |
 |---|---|---|---|
-| Admin | Admin 1.2 (EIP-1167 clone) | `0x2333d0fFd18B4672418b2649753CF04c11E7c6d2` | Each admin executes alone. |
+| Admin (`ADMIN`) | Admin 1.2 (EIP-1167 clone) | `0x2333d0fFd18B4672418b2649753CF04c11E7c6d2` | Each admin executes alone. Has no on-chain metadata, so its slug prefix is fixed in code. |
 | General Circle (`GCP`) | Multisig 1.3 | `0x05e781bDa6365D97bF80bF053E39d9490D1e6020` | 3 of 6. |
 | Operational Governance (`CELL`) | Multisig 1.3 | `0xEbfE24114B17c662181447AE7176063c09148bf7` | 2 of 2. |
-| Community Governance (`SBP`) | TokenVoting 1.5 | `0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8` | SPRB v2 token `0x55f4a38deB10823eBcd01433df4ed037733C2268`; can only call `setMetadata`. |
+| Community Governance (`SBP`) | TokenVoting 1.5 | `0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8` | SPRB v2 token `0x55f4a38deB10823eBcd01433df4ed037733C2268`. Vote-replacement mode, 50% support, 10% participation. Its execute permission is limited by a condition contract (`0x4256…337e`, ExecuteSelectorCondition) that currently allows only `setMetadata`. |
 
-ABIs are vendored from `aragon/artifacts-hub` at commit `8973f71` (Admin 1.2, Multisig 1.3, TokenVoting 1.5, DAO 1.4, GovernanceERC20).
+Other addresses: PluginSetupProcessor `0xE978…B13f` (emits install, update and uninstall events for the DAO).
+
+Facts the design depends on, verified against the deployed implementations' source and live calls:
+
+- **Voting power is delegated votes** (`getPastVotes` at the proposal's snapshot block), not balance. The token self-delegates only on mint; it is transferable and the DAO can mint.
+- **A plugin's setup events** (members, settings, token mints) are emitted in the *prepare* transaction, several blocks before the DAO grants it `EXECUTE_PERMISSION`.
+- **The condition contract's state is mutable** by the DAO (`MANAGE_SELECTORS`), with its own events and no `Granted` event.
+- `ANY_ADDR` holds `EXECUTE_PROPOSAL` on the three non-admin plugins: anyone can execute a proposal that has passed.
+- TokenVoting emits a creator's `VoteCast` **before** `ProposalCreated` in the same transaction.
+- Proposal ids are hashes, not counters. Numbering by creation order per plugin reproduces the Aragon app's slugs.
+- Volume: 257 logs in 11 blocks from creation to block 26,580,818; 57 token holders.
+
+ABIs are vendored from `aragon/artifacts-hub` at commit `8973f71` (Admin 1.2, Multisig 1.3, TokenVoting 1.5, DAO 1.4, GovernanceERC20, PluginSetupProcessor, ExecuteSelectorCondition), **trimmed to the events and functions this plan names**.
 
 ---
 
 ## 4. Sync (server)
 
-One function, `sync()`, run by the cron `*/15 * * * *`. Each run:
+One function, `sync()`, run by the cron. It is built so that an idle run (no new logs, no open proposals) costs two RPC calls and one row write.
 
-1. **Pin** the `finalized` block `F`. Every read in the run is at `F`, so there is nothing to handle for reorgs.
-2. **Logs:** `eth_getLogs` from `cursor + 1` to `F` for the watched addresses (the DAO, the plugins, the token) and the events we decode.
-   - Ranges are chunked adaptively: halve on a range error, grow after successes.
-   - PublicNode only serves logs from roughly the last 10k–40k blocks, so older ranges (first backfill, catch-up after an outage) go to Pocket.
-   - Each chunk's log count is compared with a second provider; on a mismatch nothing is applied and the run stops.
-   - The cursor advances per applied chunk, so a long backfill spreads over several runs.
-3. **Store** the decoded events (`events` table), then **rebuild** plugins, members, permissions, proposals and votes from all stored events. The dataset is small enough to recompute every run.
-4. **Read state** at `F` in one Multicall3 batch:
-   - `getProposal` and `hasSucceeded` for every proposal not yet settled;
-   - checks: `addresslistLength()` per multisig and `totalSupply()` on the token must match what the events give. On a mismatch the run is recorded as failed.
-5. **Metadata:** fetch new IPFS CIDs (proposal and plugin metadata) once. A CIDv0 is verified by re-encoding the bytes as a single UnixFS block (`ipfs-unixfs-importer` defaults) and comparing; anything else stays "metadata pending".
-6. **Names:** resolve ENS names for new addresses with viem `getEnsName` (it follows CCIP-Read); refresh after 7 days.
-7. **Record** `cursor`, `synced_at` and `last_error`.
+1. **Lease.** Take a 10-minute lease in `sync_state`; if another run holds it, exit.
+2. **Pin** the `finalized` block `F` (number, hash, timestamp). Every read in the run is at `F`, so there is nothing to handle for reorgs. If `F` has not advanced, exit.
+3. **Logs:** `eth_getLogs` from `cursor + 1` to `F`, filtered by address and by `topic0`:
+   - the **watch list** (the DAO, installed plugins, their helper contracts such as the token, and condition contracts) for the events in the table below;
+   - the **PluginSetupProcessor** for events whose indexed `dao` is ours.
+   - Ranges start at 5,000 blocks and halve on a range error (Pocket's limit varies from 1,000 to 100,000 by backend).
+   - Each chunk is fetched from **two providers** and compared by a SHA-256 over the canonical fields of every log (`blockHash`, `logIndex`, `transactionHash`, `address`, `topics`, `data`). On a mismatch nothing is applied and the run stops.
+   - If a chunk adds an address to the watch list (see "Discovery"), the same chunk is fetched again for that address before it is applied.
+   - Each chunk's decoded events and the new cursor are written in **one D1 `batch()`**, so they can never disagree. A long backfill spreads over several runs.
+4. **Rebuild**, only if this run stored events (or the stored `rebuild_version` is older than the code's): recompute plugins, members, permissions, proposals and votes from all stored events. Proposals are created in a first pass and votes attached in a second, so event order within a transaction does not matter.
+5. **Read state** at `F` in one Multicall3 batch, issued right after the pin. Skipped when there is nothing to read.
+   - For every **open** proposal: `getProposal`, `hasSucceeded`, and for an `ACCEPTED` one a simulated `execute(id)`.
+   - **Checks**, only when the run rebuilt: `isListed(m)` for every derived signer and `addresslistLength()` per multisig; `getVotes(h)` for every derived token member and `totalSupply()`; `hasPermission` for every derived admin. On a mismatch the run is recorded as failed (`last_error`) and R6's warning shows.
+6. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. Files that are not a single block stay "metadata pending". Proposal descriptions (the Aragon app writes HTML) are **sanitized here, once**, against a tag allow-list, and stored sanitized.
+7. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Refresh after 7 days, at most 20 names per run.
+8. **Record** `cursor`, `synced_at`, `last_error` and release the lease.
 
-**New plugins:** when the DAO grants `EXECUTE_PERMISSION` to a new address, its implementation is looked up in the artifacts-hub address book. A known plugin type is added to the watch list and backfilled from that block; an unknown one is listed on `/v1/status` as unsupported.
+### Events decoded
+
+| Source | Events | Feeds |
+|---|---|---|
+| DAO | `Granted`, `Revoked`, `MetadataSet`, `Executed` | permissions, admin members, DAO identity, execution evidence |
+| PluginSetupProcessor | `InstallationPrepared`, `InstallationApplied`, `UpdateApplied`, `UninstallationApplied` | plugin list and watch list |
+| Any plugin | `ProposalCreated`, `ProposalExecuted`, `MetadataSet`, `TargetSet`, `Upgraded` | proposals, settings |
+| Multisig | `Approved`, `MembersAdded`, `MembersRemoved`, `MultisigSettingsUpdated` | votes, members, settings |
+| TokenVoting | `VoteCast`, `VotingSettingsUpdated`, `VotingMinApprovalUpdated` | votes, settings |
+| Token | `Transfer`, `DelegateChanged`, `DelegateVotesChanged` | balance, delegate, voting power |
+| ExecuteSelectorCondition | `SelectorAllowed`, `SelectorDisallowed` and its native-transfer events | condition state |
+
+### Discovery
+
+The watch list is derived from the events themselves, starting from the DAO and the PluginSetupProcessor at the DAO's creation block:
+
+- `InstallationPrepared` names the plugin, its helper contracts and its plugin repo and version. The plugin and helpers join the watch list **from that block**, which is the block their setup events are in.
+- A condition contract joins when a `Granted` event names it.
+- The plugin repo and version are looked up in the vendored artifacts-hub address book. A known build is decoded; an unknown one is listed on `/v1/status` as unsupported.
+- A plugin is **installed** from `InstallationApplied` to `UninstallationApplied`. Uninstalled plugins keep their history and are labelled as such.
+- `UpdateApplied` or `Upgraded` to a build we have no ABI for marks the plugin unsupported from that block.
+
+### Derived data
+
+- **Admins:** holders of `EXECUTE_PROPOSAL` on the Admin plugin (`Granted`/`Revoked`).
+- **Signers:** `MembersAdded` minus `MembersRemoved`.
+- **Token members:** every address with a balance or votes. `weight` is the latest `DelegateVotesChanged.newBalance`; `balance` comes from `Transfer`; `delegate` from `DelegateChanged`.
+- **Permissions:** `Granted` minus `Revoked`, keeping the grant transaction. The `ALLOW_FLAG` condition value means "no condition". `ANY_ADDR` is stored as such and presented as "anyone". Each condition contract's current state (allowed selectors) is kept with the permission it guards.
+- **Settings:** the latest settings event per plugin.
 
 ### Proposal status
 
@@ -92,18 +143,33 @@ Status comes from contract getters at `F`; the rules below are from the verified
 
 | Plugin | Status | Settled? |
 |---|---|---|
-| Admin | Always `EXECUTED` (it executes in the same transaction that creates the proposal). | yes |
-| Multisig | `executed` → `EXECUTED`. Else `t(F) < startDate` → `PENDING`; `t(F) ≤ endDate` → `ACTIVE`; otherwise `EXPIRED`. | when `EXECUTED` or `EXPIRED` |
+| Admin | Always `EXECUTED` (it executes in the same transaction that creates the proposal). No getter is called: `getProposal` does not exist on Admin. | yes |
+| Multisig | `executed` → `EXECUTED`. Else `t(F) < startDate` → `PENDING`; `t(F) ≤ endDate` → `EXECUTABLE` if `approvals ≥ minApprovals`, otherwise `ACTIVE`; after `endDate` → `EXPIRED`. | when `EXECUTED` or `EXPIRED` |
 | TokenVoting | `executed` → `EXECUTED`. Else `t(F) < startDate` → `PENDING`; `t(F) < endDate` → `ACTIVE`; otherwise `hasSucceeded` → `ACCEPTED` (passed, awaiting execution; execution never expires) or `REJECTED`. | when `EXECUTED` or `REJECTED` |
 
-- Tallies come from `getProposal`; the vote list comes from `VoteCast` (latest per voter, since VoteReplacement mode allows re-voting) and `Approved` events.
-- Settled proposals are not re-read. `ACCEPTED` proposals are re-read every run until executed.
+- Multisig `hasSucceeded` has no time check and is not used for status.
+- An `ACCEPTED` proposal whose simulated `execute` reverts is returned with `executable: false` and shown as "passed, cannot be executed" (today: any token-voting proposal with an action other than `setMetadata`).
+- Tallies come from `getProposal`; the vote list comes from `VoteCast` (latest per voter, since vote-replacement mode allows re-voting) and `Approved` events.
+- Open proposals (`PENDING`, `ACTIVE`, `EXECUTABLE`, `ACCEPTED`) are re-read every run. Settled ones are never re-read.
 - `canExecute` is never used for status (on Admin it is always `true`).
-- Numbering is per plugin, in creation order (`GCP-1`, `SBP-1`, …), matching the Aragon app's slugs.
+- Numbering is per plugin, in creation order (`GCP-1`, `SBP-1`, `ADMIN-1`, …), matching the Aragon app's slugs. The Aragon app URL is `https://app.aragon.org/dao/ethereum-mainnet/sb.dao.eth/proposals/{SLUG}`.
 
 ### Providers
 
-`RPC_URLS` is an ordered list: PublicNode (`ethereum-rpc.publicnode.com`), Pocket (`eth.api.pocket.network`), then BlockPI and MEV Blocker as tested alternates. All are keyless. Every outbound call has a timeout and a response size cap, and every response is Zod-validated before use. A `null` result is treated as "unavailable", never as "empty".
+`RPC_URLS` is an ordered list of keyless providers. Measured 2026-12-07:
+
+| Provider | Logs | State |
+|---|---|---|
+| PublicNode (`ethereum-rpc.publicnode.com`) | last ~10,000 blocks only | ~100 blocks behind head |
+| Pocket (`eth.api.pocket.network`) | full history; range limit varies | archive |
+| MEV Blocker | full history; 10,000-block ranges | archive |
+| BlockPI | full history; 5,000-block ranges | 128 blocks behind head |
+
+- **Pin and state reads:** PublicNode first. `F` is about 66 blocks behind head, close to PublicNode's state window, so a "state unavailable" error falls back to Pocket, then MEV Blocker.
+- **Logs:** any two providers that can serve the range. Within the last 10,000 blocks that is PublicNode plus one other; older ranges (backfill, or catch-up after more than about 33 h) use two of Pocket, MEV Blocker and BlockPI.
+- Every outbound call has a timeout and a response size cap, and every response is Zod-validated before use. A `null` result is treated as "unavailable", never as "empty".
+
+`IPFS_GATEWAYS` is an ordered list: `ipfs.filebase.io`, then `gateway.pinata.cloud`. (ipfs.io and dweb.link no longer serve server-side requests.) The hash check makes the gateway untrusted.
 
 ### Snapshot
 
@@ -111,20 +177,21 @@ The retired space (16 proposals, 101 votes) is imported once by a local script, 
 
 ---
 
-## 5. Data (D1 `governance-db`, one migration)
+## 5. Data (D1 `governance-db`)
 
 | Table | Contents |
 |---|---|
-| `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error` |
+| `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version` |
 | `events` | `block`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
-| `plugins` | `address`, `kind`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported` |
-| `proposals` | `source` (aragon/snapshot), `plugin`, `proposal_id`, `slug`, `status`, `title`, `summary`, `description`, `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
+| `plugins` | `address`, `kind`, `build`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported`, `installed_block`, `uninstalled_block`, `helpers` (JSON) |
+| `proposals` | `source` (aragon/snapshot), `plugin`, `proposal_id`, `slug`, `status`, `executable`, `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
 | `votes` | `proposal_slug`, `voter`, `option`, `weight`, `tx`, `log_index` |
-| `members` | `plugin`, `address`, `role`, `weight` |
-| `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` |
+| `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate` |
+| `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
+| `metadata` | `cid`, `json`, `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
 
-Everything except `sync_state`, `events` and `names` is rebuilt from `events` and the latest reads.
+`plugins`, `proposals`, `votes`, `members` and `permissions` are rebuilt from `events`, `metadata` and the latest reads. The rebuild replaces them in one `batch()`. Snapshot rows are seed data and are left alone.
 
 ---
 
@@ -132,29 +199,31 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 
 | Route | Returns |
 |---|---|
-| `GET /v1/dao` | DAO identity, bodies with settings, permissions |
+| `GET /v1/dao` | DAO identity, bodies with settings, permissions with condition state |
 | `GET /v1/proposals?body=&status=&source=` | proposal list |
 | `GET /v1/proposals/{slug}` | proposal, votes, actions, evidence (tx, log index), Aragon app URL |
-| `GET /v1/members?body=` | members with roles, weights and names |
+| `GET /v1/members?body=` | members with roles, voting power, balance, delegate and names |
 | `GET /v1/members/{address}` | one member's memberships and votes |
 | `GET /v1/status` | cursor block, `synced_at`, `last_error`, unsupported plugins |
-| `GET /v1/openapi.json` | generated from the route schemas |
+| `GET /v1/openapi.json` | the OpenAPI document |
 
 - Every response has `asOf` (block and time).
 - Actions are decoded with the vendored ABIs (DAO, our plugins, ERC-20); anything else is returned as raw target, value and calldata.
-- Descriptions are returned as stored (the Aragon app writes HTML). The site sanitizes them.
-- `Cache-Control: public, max-age=60, stale-if-error=86400`, with Workers Cache enabled on the server. Workers Cache also covers the site's calls through the service binding. The short `max-age` keeps it from adding to the site's page cache; `stale-if-error` is what keeps the site working when the server or D1 is down.
+- Descriptions are returned as stored: already sanitized HTML.
+- `Cache-Control: public, max-age=60, stale-if-error=86400` (no `s-maxage` or `must-revalidate`, which would switch the stale behaviour off). Workers Cache also covers the site's calls through the service binding. The short `max-age` keeps it from adding to the site's page cache; `stale-if-error` is what keeps the site working when the server or D1 is down.
+
+**Cheap requests:** each handler is one or two indexed D1 queries. Parameters are validated; responses are not re-validated at request time (they were validated when written). `openapi.json` is generated at build time (`npm run openapi`), committed, and served as a static module; CI fails if it is out of date.
 
 **Security:** `GET`/`HEAD` only; Zod on every parameter (addresses checksum-normalised, slugs pattern-matched); handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials; one JSON error shape with no upstream details; no secrets.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (Hono routes and schemas), `src/sync/` (`rpc`, `logs`, `apply`, `status`, `ipfs`, `ens`, `sync`), `src/db/`, `abi/`, `migrations/`, `scripts/import-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `ipfs-unixfs-importer`.
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (Hono routes and schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `status`, `ipfs`, `ens`, `sync`), `src/db/`, `abi/`, `migrations/`, `scripts/import-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`.
 
 ---
 
 ## 7. Site (`governance-site`)
 
 - **Rebuild on Astro 7 + Starlight + `@astrojs/cloudflare`.** Keep the submodule, the domain and the design tokens. Drop the Snapshot loader, the custom sidebar and page frame, and the debug pages.
-- **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies).
+- **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies). The adapter is configured with `session: false`, so it does not provision a KV namespace.
 - **Live collections** (`src/live.config.ts`): `bodies`, `proposals`, `members` and `status`, all backed by one live loader, `src/loaders/governance.ts`.
   - The loader is the only code that knows the server. It calls the `GOVERNANCE` service binding (`import { env } from 'cloudflare:workers'`), or `GOVERNANCE_URL` in local dev.
   - `loadCollection` maps filters to query parameters (`getLiveCollection('proposals', { body: 'gcp', status: 'ACTIVE' })`); `loadEntry` fetches one slug or address.
@@ -167,9 +236,10 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
   - The Cloudflare provider is still marked experimental, so Astro and the adapter are pinned to exact versions. If it changes, the fallback is the same thing done by hand: a `Cache-Control` header and `"cache": { "enabled": true }` in `wrangler.jsonc`.
   - No purge on sync in v1: pages expire within 5 min and the sync runs every 15 min.
 - **Pages:** `/governance`, `/governance/[body]`, `/proposals`, `/proposals/[slug]`, `/members`, `/members/[address]`.
-- **Proposal page:** status, tally, votes, decoded actions, sanitized description (`sanitize-html`), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon" for Aragon proposals.
-- **Data age:** every governance page shows "as of block N, time". If `synced_at` is more than 2 h old, a warning banner says so.
-- Pages render fully without JavaScript.
+- **Proposal page:** status, tally, votes, decoded actions, the description (server-sanitized, rendered as is), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon" for Aragon proposals.
+- **Body page:** settings, members, and permissions in plain language, including "anyone can…" grants and what each condition currently allows.
+- **Data age:** every governance page shows "as of block N, time". A warning banner shows if `synced_at` is more than 2 h old or `last_error` is set.
+- Pages render fully without JavaScript (R9).
 - **License:** MIT.
 
 ---
@@ -178,11 +248,16 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 
 | Failure | Effect |
 |---|---|
-| One RPC down | The next provider in `RPC_URLS` takes its place. |
-| Fewer than two RPCs agree | The run applies nothing; data ages and the banner shows it. |
+| One RPC down | The next provider in `RPC_URLS` that can serve the request takes its place. |
+| Two providers disagree, or fewer than two can serve a range | The run applies nothing; data ages and the banner shows it. |
+| Finality stalls | `F` does not advance; runs exit early; data ages and the banner shows it. |
+| A totals or membership check fails | `last_error` is set and the banner shows it; the next rebuild clears it if the check passes. |
+| A run crashes or overlaps | Events and cursor move together, so the next run resumes from the cursor; the lease stops two runs applying at once. |
 | IPFS down | "Metadata pending", retried each run. |
-| Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`). Agreements and policies are static. |
-| Unknown plugin installed | Listed on `/v1/status`; supported by adding its ABI and redeploying. |
+| Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`), across deploys. A route never requested before has nothing to fall back on and shows "data unavailable". Agreements and policies are static. |
+| Unknown plugin or build | Listed on `/v1/status`; supported by adding its ABI and redeploying. |
+
+Failures are diagnosed from Workers Logs; each run logs one structured summary line.
 
 ---
 
@@ -190,25 +265,26 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 
 **Server**
 
-1. Fresh scaffold: wrangler config (D1, cron, Workers Cache), the migration, test setup. The proof-of-concept code is removed.
-2. RPC layer: provider list, finalized pin, adaptive chunked `getLogs`, second-provider count check, Multicall3.
-3. ABIs and event decoding; the watch list and new-plugin discovery.
-4. Rebuilding plugins, members, permissions, proposals and votes from events, with the totals checks.
-5. Proposal status from getters (§4 table) and numbering.
-6. IPFS metadata and ENS names.
-7. `sync()` and the cron: cursor, per-chunk progress, `sync_state`.
-8. Read API, OpenAPI and caching.
-9. Snapshot import script and seed migration.
-10. Deploy, backfill, and a one-time comparison of every proposal and member list against the Aragon app.
+1. Fresh scaffold: wrangler config (§2 settings), the migration, test setup with the Workers Vitest pool. The proof-of-concept code is removed.
+2. RPC layer: provider list with capabilities, finalized pin, adaptive chunked `getLogs`, two-provider hash check, Multicall3 with state fallback.
+3. Trimmed ABIs and event decoding (§4 event table).
+4. Discovery: the watch list from PluginSetupProcessor and `Granted` events, plugin identification, unsupported builds.
+5. Rebuilding plugins, settings, members and permissions (with condition state) from events, and the on-chain checks.
+6. Proposals and votes from events, status from getters (§4 table), the `execute` simulation, and numbering.
+7. IPFS metadata with raw-block verification and description sanitizing; ENS names.
+8. `sync()` and the cron: lease, cursor, atomic per-chunk writes, early exits, rebuild-on-change, `sync_state`, the log line.
+9. Read API, committed OpenAPI document and caching headers.
+10. Snapshot import script and seed migration.
+11. Deploy, backfill, and a one-time comparison of every proposal, member list and permission against the Aragon app and the fixtures.
 
 **Site**
 
-11. Astro 7 + Starlight scaffold with agreements and policies from the submodule.
-12. The governance live loader and live collections, generated types, the service binding and route caching.
-13. Governance and body pages.
-14. Proposal list and proposal page.
-15. Member list and member page.
-16. Data-age banner, then cut-over on the existing domain.
+12. Astro 7 + Starlight scaffold with agreements and policies from the submodule, plus one on-demand `<StarlightPage>` route to prove the rendering mode.
+13. The governance live loader and live collections, generated types, the service binding and route caching.
+14. Governance and body pages.
+15. Proposal list and proposal page.
+16. Member list and member page.
+17. Data-age banner, then cut-over on the existing domain.
 
 ---
 
@@ -216,11 +292,15 @@ Everything except `sync_state`, `events` and `names` is rebuilt from `events` an
 
 | Decision | Value |
 |---|---|
-| Platform | Cloudflare Workers + D1; 2 Workers, 1 database |
-| Data source | Ethereum via keyless public RPCs; no Aragon API, no Cloudflare Web3 gateway, no light client |
-| Sync | one cron, every 15 min, reads at the finalized block |
-| Verification | second-provider log count, on-chain totals, evidence links; no proofs |
-| Server ↔ site | read-only JSON API over a service binding, read by Astro live collections through one loader |
+| Platform | Cloudflare Workers (Paid) + D1; 2 Workers, 1 database, 1 Cron Trigger; no Workflows, Queues, Durable Objects, KV or R2 |
+| Data source | Ethereum via keyless public RPCs; no Aragon API, no Cloudflare Web3 gateway, no light client, no block explorer API |
+| Sync | one cron, every 15 min, reads at the finalized block; idle runs exit after the pin; rebuild only when events arrive |
+| Discovery | PluginSetupProcessor events and `Granted` conditions; watch from the prepare block |
+| Verification | two-provider log hash, on-chain membership and totals checks, IPFS content hash, evidence links; no proofs |
+| Voting power | delegated votes, from `DelegateVotesChanged` |
+| Sanitizing | once, on the server, when metadata is stored |
+| Server ↔ site | read-only JSON API over a service binding (`fetch`), read by Astro live collections through one loader |
+| Caching | Workers Cache on both Workers; the server's shared across versions |
 | Site rendering | static output; governance routes on demand in `<StarlightPage>`, cached with Astro route caching (`cacheCloudflare`) |
 | Snapshot | imported once, committed as seed data |
 | Site license | MIT |
