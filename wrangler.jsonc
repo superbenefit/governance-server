@@ -12,9 +12,9 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	// sync() runs every 15 minutes (docs/PLAN.md §4).
+	// sync() runs every 12 hours (docs/PLAN.md §2, §4).
 	"triggers": {
-		"crons": ["*/15 * * * *"]
+		"crons": ["0 */12 * * *"]
 	},
 	// Workers Cache, shared across versions so a deploy keeps the stale
 	// copies that stale-if-error serves (docs/PLAN.md §2, §8).

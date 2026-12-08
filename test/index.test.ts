@@ -19,7 +19,7 @@ describe("entry point", () => {
 		const log = vi.spyOn(console, "log").mockImplementation(() => {});
 		try {
 			const ctx = createExecutionContext();
-			const controller = createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 });
+			const controller = createScheduledController({ cron: "0 */12 * * *", scheduledTime: 0 });
 			await expect(worker.scheduled(controller, env, ctx)).resolves.toBeUndefined();
 			await waitOnExecutionContext(ctx);
 			expect(fetch).not.toHaveBeenCalled();
