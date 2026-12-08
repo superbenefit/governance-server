@@ -41,10 +41,16 @@ const ERROR_MESSAGES: Record<ErrorCode, [status: 404 | 405 | 500, message: strin
 	internal: [500, "The server could not read its data."],
 };
 
+/** The body of an error response in the shared shape. */
+export function errorBody(code: ErrorCode): ErrorBody {
+	const [status, message] = ERROR_MESSAGES[code];
+	return { error: { status, code, message } };
+}
+
 /** A JSON error response in the shared shape. */
 export function errorResponse(code: ErrorCode): Response {
-	const [status, message] = ERROR_MESSAGES[code];
-	const body: ErrorBody = { error: { status, code, message } };
+	const body = errorBody(code);
+	const status = body.error.status;
 	const headers = new Headers({ "Content-Type": "application/json" });
 	if (code === "method_not_allowed") headers.set("Allow", ALLOWED_METHODS.join(", "));
 	return new Response(JSON.stringify(body), { status, headers });

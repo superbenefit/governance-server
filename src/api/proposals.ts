@@ -1,0 +1,325 @@
+// GET /v1/proposals and GET /v1/proposals/{slug}: the DAOIP-2 proposals
+// document and the proposal detail extension (docs/PLAN.md §6, route table,
+// Compliance rules "Ids", "Proposal fields", "Proposal type", "Extension
+// fields: proposal", Serving and Security).
+//
+// Standard fields: `id` is `eip155:1:<plugin>?proposalId=<decimal>`, `name`
+// the title, `contentURI` `ipfs://<metadata CID>`, `status` the stored §4
+// status verbatim, DAOIP-4's `"proposal-type"`, and `calls` the raw
+// ProposalCreated actions as CallDataEVM from the DAO (which executes them).
+// Extension fields: slug, body (the plugin's CAIP-10 id), source ("aragon"),
+// proposalTypeSource, executable, summary, tally (the stored getter tally),
+// startDate and endDate (Unix seconds), evidence (creation and execution log)
+// and links ({aragon: the Aragon app URL}). The list carries summaries only;
+// the detail route adds description (sanitized HTML, as stored), actions
+// (decoded with the vendored ABIs; raw when unknown) and the proposal's
+// activities. Empty values are omitted. Legacy Snapshot records are left to
+// #21; their `-L` slugs already pass the slug pattern.
+//
+// The slug is the only request parameter. It is matched against SLUG_PATTERN
+// by the route's schema before the handler runs, and a slug that fails it gets
+// the JSON 404 without any D1 query (proposalHook).
+
+import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { getAddress } from "viem";
+import { DAO_ADDRESS } from "../sync/dao";
+import { aragonAppUrl } from "../sync/proposals";
+import { ACTIVITY_COLUMNS, type ActivityQueryRow, activityOf, activitySchema } from "./activity";
+import { CONTEXT, aragonProposalId, caip10 } from "./daoip2";
+import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorBody, errorSchema, present } from "./http";
+
+/**
+ * A proposal slug: an on-chain `<prefix>-<n>` (GCP-1, ADMIN-4, or the
+ * plugin's lowercase address while its metadata is pending) or a legacy
+ * `<n>-L`. The plan is silent on the pattern; n has no leading zero.
+ */
+export const SLUG_PATTERN = /^(?:[A-Za-z0-9]{1,64}-[1-9][0-9]{0,19}|[1-9][0-9]{0,19}-L)$/;
+
+/** The `source` of an on-chain proposal. */
+export const ARAGON_SOURCE = "aragon" as const;
+
+const logRef = z
+	.object({
+		tx: z.string().openapi({ description: "Transaction hash." }),
+		logIndex: z.int().optional().openapi({ description: "The log's index in its block." }),
+	})
+	.openapi("LogRef");
+
+export const callSchema = z
+	.object({
+		type: z.literal("CallDataEVM"),
+		operation: z.literal("call"),
+		from: z.string().openapi({ description: "The DAO's checksummed 0x address: the DAO executes the call." }),
+		to: z.string().openapi({ description: "The target's checksummed 0x address." }),
+		value: z.string().openapi({ description: "Wei, decimal." }),
+		data: z.string().openapi({ description: "Raw calldata, 0x hex." }),
+	})
+	.openapi("CallDataEVM");
+
+export const actionSchema = z
+	.object({
+		to: z.string().openapi({ description: "The target's checksummed 0x address." }),
+		value: z.string().openapi({ description: "Wei, decimal." }),
+		data: z.string().openapi({ description: "Raw calldata, 0x hex." }),
+		contract: z.string().optional().openapi({ description: "The ABI the call was decoded with (dao, multisig, token, erc20, …); omitted for a raw action." }),
+		function: z.string().optional().openapi({ description: "The function name; omitted for a raw action.", example: "addAddresses" }),
+		args: z.record(z.string(), z.unknown()).optional().openapi({ description: "Arguments by ABI name: integers as decimal strings, addresses and bytes as lowercase hex; omitted for a raw action." }),
+	})
+	.openapi("Action");
+
+const proposalFields = {
+	type: z.literal("proposal"),
+	id: z.string().openapi({ description: "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>." }),
+	name: z.string().optional().openapi({ description: "The title; omitted while the metadata is pending." }),
+	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>." }),
+	status: z.string().optional().openapi({ description: "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED; omitted before the first read.", example: "EXECUTED" }),
+	"proposal-type": z.string().optional().openapi({ description: "DAOIP-4 proposal type; omitted when unknown.", example: "metagov/small-change" }),
+	calls: z.array(callSchema),
+	slug: z.string().openapi({ example: "GCP-1" }),
+	body: z.string().openapi({ description: "CAIP-10 id of the plugin, as in /v1/bodies." }),
+	source: z.literal(ARAGON_SOURCE),
+	proposalTypeSource: z.enum(["declared", "derived"]).optional(),
+	executable: z.boolean().optional().openapi({ description: "ACCEPTED only: whether the simulated execute succeeds." }),
+	summary: z.string().optional(),
+	tally: z.record(z.string(), z.unknown()).optional().openapi({ description: "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}." }),
+	startDate: z.int().optional().openapi({ description: "Unix seconds." }),
+	endDate: z.int().optional().openapi({ description: "Unix seconds." }),
+	evidence: z
+		.object({ created: logRef, executed: logRef.optional() })
+		.openapi({ description: "The ProposalCreated log, and the ProposalExecuted log once executed." }),
+	links: z.object({ aragon: z.string().openapi({ description: "The proposal's page in the Aragon app." }) }),
+};
+
+export const proposalSchema = z.object(proposalFields).openapi("Proposal");
+
+export const proposalsResponse = z
+	.object({
+		"@context": z.literal(CONTEXT),
+		type: z.literal("DAO"),
+		name: z.string().optional(),
+		proposals: z.array(proposalSchema),
+		asOf: asOfSchema,
+	})
+	.openapi("Proposals");
+
+export const proposalDetailResponse = z
+	.object({
+		"@context": z.literal(CONTEXT),
+		...proposalFields,
+		description: z.string().optional().openapi({ description: "Sanitized HTML; omitted when there is none." }),
+		actions: z.array(actionSchema),
+		activities: z.array(activitySchema),
+		asOf: asOfSchema,
+	})
+	.openapi("ProposalDetail");
+
+export type Call = z.infer<typeof callSchema>;
+export type Action = z.infer<typeof actionSchema>;
+export type Proposal = z.infer<typeof proposalSchema>;
+export type ProposalsResponse = z.infer<typeof proposalsResponse>;
+export type ProposalDetailResponse = z.infer<typeof proposalDetailResponse>;
+
+export const proposalsRoute = createRoute({
+	method: "get",
+	path: "/v1/proposals",
+	summary: "The proposals document",
+	responses: {
+		200: { description: "The DAOIP-2 proposals document: every proposal, with summaries.", content: { "application/json": { schema: proposalsResponse } } },
+		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+	},
+});
+
+export const proposalRoute = createRoute({
+	method: "get",
+	path: "/v1/proposals/{slug}",
+	summary: "One proposal",
+	request: {
+		params: z.object({
+			slug: z
+				.string()
+				.regex(SLUG_PATTERN)
+				.openapi({ param: { name: "slug", in: "path" }, example: "GCP-1", description: "The proposal's slug." }),
+		}),
+	},
+	responses: {
+		200: { description: "Extension: one proposal with its description, decoded actions and activities.", content: { "application/json": { schema: proposalDetailResponse } } },
+		404: { description: "No proposal has this slug, or the slug is malformed.", content: { "application/json": { schema: errorSchema } } },
+		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+	},
+});
+
+/** The row of PROPOSALS_HEAD_QUERY. */
+export interface ProposalsHeadRow extends AsOfRow {
+	name: string | null;
+}
+
+/** A proposals row with the log indexes of its creation and execution logs. */
+export interface ProposalQueryRow {
+	plugin: string;
+	proposal_id: string;
+	slug: string;
+	status: string | null;
+	executable: number | null;
+	proposal_type: string | null;
+	proposal_type_source: string | null;
+	title: string | null;
+	summary: string | null;
+	actions: string | null;
+	tally: string | null;
+	start_date: number | null;
+	end_date: number | null;
+	created_tx: string;
+	executed_tx: string | null;
+	metadata_cid: string | null;
+	created_log_index: number | null;
+	executed_log_index: number | null;
+}
+
+/** The detail row: asOf, the proposal (all null when the slug is unknown) and its description. */
+export interface ProposalDetailRow extends AsOfRow, Omit<ProposalQueryRow, "plugin" | "proposal_id" | "slug" | "created_tx"> {
+	plugin: string | null;
+	proposal_id: string | null;
+	slug: string | null;
+	created_tx: string | null;
+	description: string | null;
+}
+
+export const PROPOSALS_HEAD_QUERY = `SELECT d.name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+
+/** The proposals columns proposalOf() needs, with the creation and execution log indexes from activities. */
+const PROPOSAL_COLUMNS = `p.plugin, p.proposal_id, p.slug, p.status, p.executable, p.proposal_type, p.proposal_type_source, p.title, p.summary,
+p.actions, p.tally, p.start_date, p.end_date, p.created_tx, p.executed_tx, p.metadata_cid,
+(SELECT a.log_index FROM activities a WHERE a.proposal_slug = p.slug AND a.kind = 'created' AND a.tx = p.created_tx ORDER BY a.block, a.log_index LIMIT 1) AS created_log_index,
+(SELECT a.log_index FROM activities a WHERE a.proposal_slug = p.slug AND a.kind = 'executed' AND a.tx = p.executed_tx ORDER BY a.block, a.log_index LIMIT 1) AS executed_log_index`;
+
+/** Every proposal in creation order (the rebuild inserts them in that order). */
+export const PROPOSALS_QUERY = `SELECT ${PROPOSAL_COLUMNS} FROM proposals p ORDER BY p.rowid`;
+
+/** asOf and the proposal with slug ?1 (null columns when there is none). */
+export const PROPOSAL_QUERY = `SELECT ${AS_OF_COLUMNS}, ${PROPOSAL_COLUMNS}, p.description
+FROM sync_state s LEFT JOIN proposals p ON p.slug = ?1 LIMIT 1`;
+
+/** The activities of the proposal with slug ?1, in (block, log index) order. */
+export const PROPOSAL_ACTIVITIES_QUERY = `SELECT ${ACTIVITY_COLUMNS}
+FROM activities a JOIN proposals p ON p.slug = a.proposal_slug
+WHERE a.proposal_slug = ?1 ORDER BY a.block, a.log_index`;
+
+function parseJson(text: string | null): unknown {
+	if (text === null) return null;
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return null;
+	}
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A stored DecodedAction (src/sync/actions.ts), as far as the API reads it. */
+interface StoredAction {
+	to: string;
+	value: string;
+	data: string;
+	contract?: string | null;
+	function?: string | null;
+	args?: Record<string, unknown> | null;
+}
+
+/** The stored actions JSON; entries without a to, value and data are skipped. */
+function storedActions(text: string | null): StoredAction[] {
+	const parsed = parseJson(text);
+	if (!Array.isArray(parsed)) return [];
+	return parsed.filter(
+		(a): a is StoredAction => isObject(a) && typeof a.to === "string" && typeof a.value === "string" && typeof a.data === "string",
+	);
+}
+
+/** §6 Proposal fields: one action as a CallDataEVM call from the DAO, with raw calldata. */
+export function callOf(action: StoredAction): Call {
+	return { type: "CallDataEVM", operation: "call", from: getAddress(DAO_ADDRESS), to: getAddress(action.to), value: action.value, data: action.data };
+}
+
+/** One decoded action as served; contract, function and args are omitted for a raw action. */
+export function actionOf(action: StoredAction): Action {
+	return {
+		to: getAddress(action.to),
+		value: action.value,
+		data: action.data,
+		contract: present(action.contract ?? null),
+		function: present(action.function ?? null),
+		args: isObject(action.args) ? action.args : undefined,
+	};
+}
+
+/** One proposal as served in the list (no description). */
+export function proposalOf(row: ProposalQueryRow): Proposal {
+	const cid = present(row.metadata_cid);
+	const tally = parseJson(row.tally);
+	const source = row.proposal_type_source;
+	return {
+		type: "proposal",
+		id: aragonProposalId(row.plugin, row.proposal_id),
+		name: present(row.title),
+		contentURI: cid === undefined ? undefined : `ipfs://${cid}`,
+		status: present(row.status),
+		"proposal-type": present(row.proposal_type),
+		calls: storedActions(row.actions).map(callOf),
+		slug: row.slug,
+		body: caip10(row.plugin),
+		source: ARAGON_SOURCE,
+		proposalTypeSource: source === "declared" || source === "derived" ? source : undefined,
+		executable: row.executable === null ? undefined : row.executable === 1,
+		summary: present(row.summary),
+		tally: isObject(tally) ? tally : undefined,
+		startDate: row.start_date ?? undefined,
+		endDate: row.end_date ?? undefined,
+		evidence: {
+			created: { tx: row.created_tx, logIndex: row.created_log_index ?? undefined },
+			executed: row.executed_tx === null ? undefined : { tx: row.executed_tx, logIndex: row.executed_log_index ?? undefined },
+		},
+		links: { aragon: aragonAppUrl(row.slug) },
+	};
+}
+
+/** The proposals document from the two queries' rows. */
+export function proposalsOf(head: ProposalsHeadRow | null, rows: readonly ProposalQueryRow[]): ProposalsResponse {
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), proposals: rows.map(proposalOf), asOf: asOf(head) };
+}
+
+/** The detail document, or null when the row names no proposal. */
+export function proposalDetailOf(row: ProposalDetailRow | null, activities: readonly ActivityQueryRow[]): ProposalDetailResponse | null {
+	if (row === null || row.plugin === null || row.proposal_id === null || row.slug === null || row.created_tx === null) return null;
+	const proposal = proposalOf({ ...row, plugin: row.plugin, proposal_id: row.proposal_id, slug: row.slug, created_tx: row.created_tx });
+	return {
+		"@context": CONTEXT,
+		...proposal,
+		description: present(row.description),
+		actions: storedActions(row.actions).map(actionOf),
+		activities: activities.map(activityOf),
+		asOf: asOf(row),
+	};
+}
+
+export const proposalsHandler: RouteHandler<typeof proposalsRoute, ApiEnv> = async (c) => {
+	const db = c.env.DB;
+	const [head, rows] = await db.batch<ProposalsHeadRow | ProposalQueryRow>([db.prepare(PROPOSALS_HEAD_QUERY), db.prepare(PROPOSALS_QUERY)]);
+	return c.json(proposalsOf(((head?.results ?? [])[0] as ProposalsHeadRow | undefined) ?? null, (rows?.results ?? []) as ProposalQueryRow[]), 200);
+};
+
+export const proposalHandler: RouteHandler<typeof proposalRoute, ApiEnv> = async (c) => {
+	const { slug } = c.req.valid("param");
+	const db = c.env.DB;
+	const [row, activities] = await db.batch<ProposalDetailRow | ActivityQueryRow>([
+		db.prepare(PROPOSAL_QUERY).bind(slug),
+		db.prepare(PROPOSAL_ACTIVITIES_QUERY).bind(slug),
+	]);
+	const detail = proposalDetailOf(((row?.results ?? [])[0] as ProposalDetailRow | undefined) ?? null, (activities?.results ?? []) as ActivityQueryRow[]);
+	if (detail === null) return c.json(errorBody("not_found"), 404);
+	return c.json(detail, 200);
+};
+
+/** Runs after the slug is validated: a slug that fails SLUG_PATTERN gets the JSON 404 before any D1 query. */
+export function proposalHook(result: { success: boolean }, c: Context<ApiEnv>) {
+	return result.success ? undefined : c.json(errorBody("not_found"), 404);
+}

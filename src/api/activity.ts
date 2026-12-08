@@ -1,0 +1,133 @@
+// GET /v1/activity: the DAOIP-2 activity log (docs/PLAN.md §6, route table,
+// Compliance rules "Ids" and "Extension fields: activity"). Two D1 queries in
+// one batch: the DAO's name with asOf, then every activity with its
+// proposal's plugin and on-chain id.
+//
+// One entry per proposal creation, vote, approval and execution log, in
+// (block, log index) order. The id is `eip155:1:<tx hash>:<log index>`; the
+// proposal is referenced by its DAOIP-2 id (and, as an extension, its slug).
+// `member` is the creator, voter or approver. An execution log names no
+// account, so for `executed` the member is the plugin that emitted
+// ProposalExecuted: the body that executed the proposal (the plan is silent).
+// The extension fields copy the activities row: kind, option (VoteCast's
+// voteOption, "1" Abstain, "2" Yes, "3" No), weight (voting power, decimal),
+// current (the member's latest vote or approval), block, time, tx, logIndex.
+// Legacy Snapshot votes are left to #21.
+
+import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
+import { CHAIN_ID, CONTEXT, aragonProposalId, caip10 } from "./daoip2";
+import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+
+export const activitySchema = z
+	.object({
+		id: z.string().openapi({ description: "eip155:1:<tx hash>:<log index>.", example: "eip155:1:0x51cf…:12" }),
+		type: z.literal("activity"),
+		proposal: z
+			.object({
+				type: z.literal("proposal"),
+				id: z.string().openapi({ description: "The proposal's DAOIP-2 id, as in /v1/proposals." }),
+				slug: z.string().openapi({ description: "Extension: the proposal's slug.", example: "GCP-1" }),
+			})
+			.openapi({ description: "The proposal the activity belongs to." }),
+		member: z
+			.object({ id: z.string().openapi({ description: "CAIP-10 id: the creator, voter or approver; for an execution, the plugin that executed it." }) })
+			.openapi({ description: "Who acted." }),
+		kind: z.enum(["created", "vote", "approval", "executed"]).openapi({ description: "Extension: what happened." }),
+		option: z.string().optional().openapi({ description: 'Votes only: the vote option, "1" Abstain, "2" Yes, "3" No.' }),
+		weight: z.string().optional().openapi({ description: "Votes only: voting power, decimal base units." }),
+		current: z.boolean().optional().openapi({ description: "Votes and approvals: true on the member's latest one for the proposal." }),
+		block: z.int(),
+		time: z.int().openapi({ description: "Block time, Unix seconds." }),
+		tx: z.string().openapi({ description: "Transaction hash." }),
+		logIndex: z.int().openapi({ description: "Log index in the block." }),
+	})
+	.openapi("Activity");
+
+export const activityLogResponse = z
+	.object({
+		"@context": z.literal(CONTEXT),
+		type: z.literal("DAO"),
+		name: z.string().optional(),
+		activities: z.array(activitySchema),
+		asOf: asOfSchema,
+	})
+	.openapi("ActivityLog");
+
+export type Activity = z.infer<typeof activitySchema>;
+export type ActivityLogResponse = z.infer<typeof activityLogResponse>;
+
+export const activityRoute = createRoute({
+	method: "get",
+	path: "/v1/activity",
+	summary: "The activity log",
+	responses: {
+		200: { description: "The DAOIP-2 activity log: every proposal creation, vote, approval and execution.", content: { "application/json": { schema: activityLogResponse } } },
+		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+	},
+});
+
+/** The row of ACTIVITY_HEAD_QUERY. */
+export interface ActivityHeadRow extends AsOfRow {
+	name: string | null;
+}
+
+/** An activities row joined with its proposal's plugin and on-chain id. */
+export interface ActivityQueryRow {
+	kind: Activity["kind"];
+	proposal_slug: string;
+	member: string | null;
+	option: string | null;
+	weight: string | null;
+	current: number | null;
+	block: number;
+	time: number;
+	tx: string;
+	log_index: number;
+	plugin: string;
+	proposal_id: string;
+}
+
+export const ACTIVITY_HEAD_QUERY = `SELECT d.name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+
+/** The columns activityOf() needs, from `activities a JOIN proposals p`. */
+export const ACTIVITY_COLUMNS =
+	"a.kind, a.proposal_slug, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index, p.plugin, p.proposal_id";
+
+export const ACTIVITIES_QUERY = `SELECT ${ACTIVITY_COLUMNS}
+FROM activities a JOIN proposals p ON p.slug = a.proposal_slug
+ORDER BY a.block, a.log_index`;
+
+/** §6 Ids: an on-chain activity's id, `eip155:1:<tx hash>:<log index>`. */
+export function activityId(tx: string, logIndex: number): string {
+	return `eip155:${CHAIN_ID}:${tx.toLowerCase()}:${logIndex}`;
+}
+
+/** One activity as served. */
+export function activityOf(row: ActivityQueryRow): Activity {
+	const member = present(row.member) ?? row.plugin;
+	return {
+		id: activityId(row.tx, row.log_index),
+		type: "activity",
+		proposal: { type: "proposal", id: aragonProposalId(row.plugin, row.proposal_id), slug: row.proposal_slug },
+		member: { id: caip10(member) },
+		kind: row.kind,
+		option: present(row.option),
+		weight: present(row.weight),
+		current: row.current === null ? undefined : row.current === 1,
+		block: row.block,
+		time: row.time,
+		tx: row.tx,
+		logIndex: row.log_index,
+	};
+}
+
+/** The activity log from the two queries' rows. */
+export function activityLogOf(head: ActivityHeadRow | null, rows: readonly ActivityQueryRow[]): ActivityLogResponse {
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), activities: rows.map(activityOf), asOf: asOf(head) };
+}
+
+export const activityHandler: RouteHandler<typeof activityRoute, ApiEnv> = async (c) => {
+	const db = c.env.DB;
+	const [head, rows] = await db.batch<ActivityHeadRow | ActivityQueryRow>([db.prepare(ACTIVITY_HEAD_QUERY), db.prepare(ACTIVITIES_QUERY)]);
+	return c.json(activityLogOf(((head?.results ?? [])[0] as ActivityHeadRow | undefined) ?? null, (rows?.results ?? []) as ActivityQueryRow[]), 200);
+};
