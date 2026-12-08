@@ -78,14 +78,23 @@ export function pluginDescription(row: PluginLabelRow): string {
 	return `${what}${build}.`;
 }
 
-function helperEntry(plugin: ContractRow, index: number, address: string): ContractEntry {
+/** Whether helper `index` of a plugin of `kind` is its governance token. */
+export function isTokenHelper(kind: string | null, index: number): boolean {
+	return SUPPORTED_BUILDS.find((b) => b.kind === kind)?.tokenHelper === index;
+}
+
+/** A helper's display name: "<plugin label> token" for the token, else "<plugin label> helper <index>". */
+export function helperLabel(plugin: PluginLabelRow, index: number): string {
 	const label = pluginLabel(plugin);
-	const tokenHelper = SUPPORTED_BUILDS.find((b) => b.kind === plugin.kind)?.tokenHelper;
-	const of = `plugin ${getAddress(plugin.address)} (${label})`;
-	if (tokenHelper === index) {
-		return { id: caip10(address), name: `${label} token`, description: `Governance token (ERC-20 with votes) of ${of}.` };
+	return isTokenHelper(plugin.kind, index) ? `${label} token` : `${label} helper ${index}`;
+}
+
+function helperEntry(plugin: ContractRow, index: number, address: string): ContractEntry {
+	const of = `plugin ${getAddress(plugin.address)} (${pluginLabel(plugin)})`;
+	if (isTokenHelper(plugin.kind, index)) {
+		return { id: caip10(address), name: helperLabel(plugin, index), description: `Governance token (ERC-20 with votes) of ${of}.` };
 	}
-	return { id: caip10(address), name: `${label} helper ${index}`, description: `Helper contract ${index} installed with ${of}.` };
+	return { id: caip10(address), name: helperLabel(plugin, index), description: `Helper contract ${index} installed with ${of}.` };
 }
 
 function helpersOf(row: ContractRow): string[] {
