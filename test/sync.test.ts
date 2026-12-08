@@ -22,6 +22,7 @@ const IPFS: Record<string, string> = blocksFixture.blocks;
 const LAST = history.toBlock;
 const NOW = 1_800_000_000;
 const GCP = "0x05e781bda6365d97bf80bf053e39d9490d1e6020";
+const ADMIN = "0x2333d0ffd18b4672418b2649753cf04c11e7c6d2";
 const GCP_1_CID = "QmfT22eQJHTukxjrsK4cKmwhXiMsy1ijXKcbG1oLBpd8g3";
 
 const hex = (n: number): Hex => `0x${n.toString(16)}`;
@@ -136,17 +137,27 @@ describe("full run", () => {
 	it("backfills the real history from the DAO creation block in one run", async () => {
 		const F = LAST + 100;
 		const { summary, calls } = await run({ F, ipfs: true });
-		expect(summary).toMatchObject({ outcome: "synced", pin: F, cursor_before: null, cursor: F, behind: 0, events: POOL.length, rebuilt: true, archived: 0, error: null });
+		expect(summary).toMatchObject({ outcome: "synced", pin: F, cursor_before: null, cursor: F, behind: 0, events: POOL.length, rebuilt: true, archived: 4, error: null });
 		expect(getLogs(calls)[0]?.params[0]).toMatchObject({ fromBlock: hex(DAO_CREATION_BLOCK) });
 		expect(await count("events")).toBe(POOL.length);
 		expect(await state()).toEqual({ cursor_block: F, last_run_at: NOW, last_error: null, rebuild_version: REBUILD_VERSION });
 		expect(await count("plugins")).toBe(4);
 		expect(await count("proposals")).toBeGreaterThan(0);
 		expect(await count("members")).toBeGreaterThan(0);
-		// Nothing is archived yet: every proposal is open and no activity is written.
-		const statuses = await env.DB.prepare("SELECT DISTINCT status FROM proposals").all<{ status: string }>();
-		expect(statuses.results).toEqual([{ status: "OPEN" }]);
-		expect(await count("activities")).toBe(0);
+		// The four Admin proposals are archived EXECUTED with their creation and
+		// execution activities; GCP-1 waits for its plugin's metadata (not in the
+		// IPFS fixtures) and stays OPEN.
+		const statuses = await env.DB.prepare("SELECT slug, status FROM proposals ORDER BY slug").all<{ slug: string; status: string }>();
+		expect(statuses.results).toEqual([
+			{ slug: `${GCP}-1`, status: "OPEN" },
+			{ slug: "ADMIN-1", status: "EXECUTED" },
+			{ slug: "ADMIN-2", status: "EXECUTED" },
+			{ slug: "ADMIN-3", status: "EXECUTED" },
+			{ slug: "ADMIN-4", status: "EXECUTED" },
+		]);
+		expect(await count("activities")).toBe(8);
+		// Archiving Admin proposals needs no read.
+		expect(calls.filter((c) => c.method === "eth_call" && (c.params[0] as { to: string }).to.toLowerCase() === ADMIN)).toEqual([]);
 	});
 });
 
@@ -215,7 +226,7 @@ describe("backfill", () => {
 		expect(await state()).toMatchObject({ cursor_block: DAO_CREATION_BLOCK + 9_999, last_run_at: NOW, last_error: null, rebuild_version: REBUILD_VERSION });
 
 		const next = await run({ F, ipfs: true });
-		expect(next.summary).toMatchObject({ outcome: "synced", cursor_before: DAO_CREATION_BLOCK + 9_999, archived: 0 });
+		expect(next.summary).toMatchObject({ outcome: "synced", cursor_before: DAO_CREATION_BLOCK + 9_999, archived: 4 });
 		expect(getLogs(next.calls)[0]?.params[0]).toMatchObject({ fromBlock: hex(DAO_CREATION_BLOCK + 10_000) });
 	});
 
