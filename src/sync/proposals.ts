@@ -28,8 +28,10 @@
 //   event's startDate/endDate as Unix seconds.
 // - `status`, `executable`, `tally` and `read_block` are copied from the
 //   proposal's `proposal_reads` row (NULL without one); the rebuild never
-//   writes `proposal_reads`. `proposal_type` and its source are left NULL for
-//   #13. An Admin plugin's proposal is always `EXECUTED` (§4 "Proposal
+//   writes `proposal_reads`. `proposal_type` and `proposal_type_source` come
+//   from resolveProposalType() (proposal-type.ts) over the raw metadata
+//   description and the decoded actions; untyped proposals and invalid
+//   declarations are returned alongside the rows for the status report. An Admin plugin's proposal is always `EXECUTED` (§4 "Proposal
 //   status": it executes in its creation transaction and has no getter), so
 //   the rebuild sets that status itself and the state read never reads it.
 // - Activities: `member` is the creator (created), voter (vote) or approver
@@ -42,6 +44,7 @@
 import type { Hex } from "viem";
 import { type ActionTargets, FIXED_TARGETS, type RawAction, decodeActions } from "./actions";
 import type { TimedEvent } from "./discovery";
+import { resolveProposalType } from "./proposal-type";
 import { sanitizeDescription } from "./sanitize";
 import { ADMIN_STATUS } from "./status";
 
@@ -109,6 +112,15 @@ export interface ActivityRow {
 	log_index: number;
 }
 
+/** A declared `Proposal type:` value outside DAOIP-4's list (reported on /v1/status). */
+export interface InvalidTypeDeclaration {
+	slug: string;
+	plugin: Hex;
+	proposal_id: string;
+	/** The declared value, lowercased. */
+	value: string;
+}
+
 /** What the proposals pass needs to know about each plugin. */
 export interface ProposalPlugin {
 	address: Hex;
@@ -141,11 +153,20 @@ const seconds = (value: unknown): number | null => {
 	return Number.isSafeInteger(n) ? n : null;
 };
 
+export interface DerivedProposals {
+	proposals: ProposalRow[];
+	activities: ActivityRow[];
+	/** Slugs of the proposals without a type, in creation order. */
+	untyped: string[];
+	/** Invalid type declarations, in creation order. */
+	invalidTypes: InvalidTypeDeclaration[];
+}
+
 /**
  * Derives the `proposals` rows (in creation order) and `activities` rows (in
  * block and log order) from the stored events. Pure; it sorts its input.
  */
-export function deriveProposals(events: readonly TimedEvent[], sources: ProposalSources): { proposals: ProposalRow[]; activities: ActivityRow[] } {
+export function deriveProposals(events: readonly TimedEvent[], sources: ProposalSources): DerivedProposals {
 	const sorted = [...events].sort(byPosition);
 	const targets = sources.targets ?? FIXED_TARGETS;
 	const prefixOf = new Map(sources.plugins.map((p) => [p.address.toLowerCase(), p.slug ?? p.address.toLowerCase()]));
@@ -154,6 +175,8 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 
 	// Pass 1: one proposal per ProposalCreated of a discovered plugin.
 	const proposals = new Map<string, ProposalRow>();
+	const untyped: string[] = [];
+	const invalidTypes: InvalidTypeDeclaration[] = [];
 	const counters = new Map<string, number>();
 	for (const event of sorted) {
 		if (event.name !== "ProposalCreated") continue;
@@ -170,18 +193,23 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 		const description = text(content?.description);
 		const read = reads.get(id);
 		const admin = admins.has(event.address);
+		const slug = `${prefix}-${number}`;
+		const actions = decodeActions((args.actions ?? []) as RawAction[], targets);
+		const type = resolveProposalType({ description: typeof content?.description === "string" ? content.description : null, actions, admin, admins });
+		if (type.type === null) untyped.push(slug);
+		for (const value of type.invalid) invalidTypes.push({ slug, plugin: event.address, proposal_id: proposalId, value });
 		proposals.set(id, {
 			plugin: event.address,
 			proposal_id: proposalId,
-			slug: `${prefix}-${number}`,
+			slug,
 			status: admin ? ADMIN_STATUS : (read?.status ?? null),
 			executable: read?.executable ?? null,
-			proposal_type: null,
-			proposal_type_source: null,
+			proposal_type: type.type,
+			proposal_type_source: type.source,
 			title: text(content?.title),
 			summary: text(content?.summary),
 			description: description === null ? null : sanitizeDescription(description),
-			actions: JSON.stringify(decodeActions((args.actions ?? []) as RawAction[], targets)),
+			actions: JSON.stringify(actions),
 			tally: read?.tally ?? null,
 			start_date: seconds(args.startDate),
 			end_date: seconds(args.endDate),
@@ -223,5 +251,5 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 		if (kind === "executed" && proposal.executed_tx === null) proposal.executed_tx = event.tx;
 		activities.push(activity);
 	}
-	return { proposals: [...proposals.values()], activities };
+	return { proposals: [...proposals.values()], activities, untyped, invalidTypes };
 }

@@ -139,8 +139,9 @@ describe("proposal rows", () => {
 			status: null,
 			tally: null,
 			read_block: null,
-			proposal_type: null,
-			proposal_type_source: null,
+			// removeAddresses and addAddresses: member changes (#13).
+			proposal_type: "metagov/small-change",
+			proposal_type_source: "derived",
 		});
 		expect(gcp1.created_tx).toMatch(/^0x51cfb993/);
 		// The actions are decoded against the DAO: removeAddresses and addAddresses on the multisig.

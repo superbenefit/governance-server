@@ -31,22 +31,22 @@
 //   first Transfer or DelegateVotesChanged after which they hold a balance
 //   or votes. A member who leaves and comes back gets the later log.
 
-import { type Hex, keccak256, toBytes } from "viem";
+import { type Hex, toBytes } from "viem";
 import { actionTargets } from "./actions";
-import { DAO_ADDRESS } from "./dao";
+import { DAO_ADDRESS, EXECUTE_PROPOSAL_PERMISSION_ID } from "./dao";
 import { type DiscoveredPlugin, SUPPORTED_BUILDS, type TimedEvent, discover, discoveredTargets, isSupported } from "./discovery";
 import type { DecodedEvent } from "./events";
 import { type PermissionRow, derivePermissions } from "./permissions";
-import { type ActivityRow, type ProposalReadRow, type ProposalRow, deriveProposals } from "./proposals";
+import { type ActivityRow, type InvalidTypeDeclaration, type ProposalReadRow, type ProposalRow, deriveProposals } from "./proposals";
 
 /** Bump when the derivation changes, so stored rows are rebuilt (§4 step 5). */
-export const REBUILD_VERSION = 4;
+export const REBUILD_VERSION = 5;
 
 /** The fixed proposal prefix of Admin plugins, which have no on-chain metadata (§3). */
 export const ADMIN_SLUG = "ADMIN";
 
-/** keccak256("EXECUTE_PROPOSAL_PERMISSION"): the permission an Admin plugin's admins hold on it. */
-export const EXECUTE_PROPOSAL_PERMISSION_ID: Hex = keccak256(toBytes("EXECUTE_PROPOSAL_PERMISSION"));
+/** keccak256("EXECUTE_PROPOSAL_PERMISSION"), defined in dao.ts and re-exported here. */
+export { EXECUTE_PROPOSAL_PERMISSION_ID };
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
@@ -93,6 +93,10 @@ export interface Derived {
 	permissions: PermissionRow[];
 	proposals: ProposalRow[];
 	activities: ActivityRow[];
+	/** Slugs of proposals without a type (not stored; recomputed by each rebuild). */
+	untyped: string[];
+	/** Invalid `Proposal type:` declarations (not stored; recomputed by each rebuild). */
+	invalidTypes: InvalidTypeDeclaration[];
 }
 
 /** Verified metadata by CID: the `metadata.json` text of each row. */
@@ -338,14 +342,14 @@ export function derive(events: readonly TimedEvent[], metadata: MetadataByCid, r
 	members.sort((a, b) => (a.plugin < b.plugin ? -1 : a.plugin > b.plugin ? 1 : a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
 	const targets = actionTargets(discoveredTargets(discovery));
 	const permissions = derivePermissions(sorted, targets);
-	const { proposals, activities } = deriveProposals(sorted, {
+	const { proposals, activities, untyped, invalidTypes } = deriveProposals(sorted, {
 		plugins,
 		metadataCid,
 		metadataObject: (cid) => metadataObject(metadata, cid),
 		reads,
 		targets,
 	});
-	return { dao: deriveDao(sorted, metadata), plugins, members, permissions, proposals, activities };
+	return { dao: deriveDao(sorted, metadata), plugins, members, permissions, proposals, activities, untyped, invalidTypes };
 }
 
 /** Reads every stored event with its block time, in block and log order. */
