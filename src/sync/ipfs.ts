@@ -1,4 +1,4 @@
-// IPFS metadata (docs/PLAN.md §4 Sync step 4, §4 Providers, §8 "IPFS down").
+// IPFS metadata (docs/PLAN.md §4 Sync step 3, §4 Providers, §8 "IPFS down").
 //
 // Each new CID is fetched once, as a raw block (`?format=raw`), from the
 // gateways in IPFS_GATEWAYS order. The block's SHA-256 must equal the CID's
@@ -147,7 +147,7 @@ export interface MetadataReport {
 	pending: PendingCid[];
 	/** CIDs already in `metadata`, not fetched. */
 	known: string[];
-	/** True when at least one CID was stored: a rebuild trigger (§4 step 5). */
+	/** True when at least one CID was stored: a rebuild trigger (§4 Sync step 4). */
 	newMetadata: boolean;
 }
 

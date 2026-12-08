@@ -1,4 +1,4 @@
-// Description sanitizing (docs/PLAN.md §4 Sync step 4, §10 "Sanitizing").
+// Description sanitizing (docs/PLAN.md §4 Sync steps 3–4, §10 "Sanitizing").
 //
 // The Aragon app writes proposal descriptions as HTML. The raw verified
 // metadata is kept in `metadata`; the rebuild (#10) runs it through

@@ -1,4 +1,4 @@
-// Discovery (docs/PLAN.md §4 "Discovery", §4 Sync step 3): which addresses
+// Discovery (docs/PLAN.md §4 "Discovery", §4 Sync step 2): which addresses
 // the sync watches, and what each plugin of the DAO is.
 //
 // The watch list starts with the DAO at its creation block (the
@@ -390,7 +390,7 @@ export interface DiscoveredChunk {
 }
 
 /**
- * Applies a fetched chunk to the discovery state (§4 Sync step 3). The chunk
+ * Applies a fetched chunk to the discovery state (§4 Sync step 2). The chunk
  * must have been fetched with `watch: watchAddresses(before)`. When the chunk
  * adds addresses, their logs are fetched again (refetchChunk)
  * and merged before anything is returned, repeating until no more join. A

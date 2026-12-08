@@ -1,4 +1,4 @@
-// ENS primary names for member addresses (docs/PLAN.md §4 Sync step 7, §5
+// ENS primary names for member addresses (docs/PLAN.md §4 Sync step 6, §5
 // `names`).
 //
 // Names are read with viem's `getEnsName`, which calls the ENS Universal
@@ -124,7 +124,7 @@ export async function lookupName(client: EnsClient, address: Hex): Promise<strin
 }
 
 /**
- * Resolves the due member addresses (§4 Sync step 7) and stores each answer
+ * Resolves the due member addresses (§4 Sync step 6) and stores each answer
  * in `names` with `resolved_at = now`, in one batch. Throws only for a D1
  * error.
  */

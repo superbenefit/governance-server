@@ -125,7 +125,7 @@ export const rpcLog = z.object({
 });
 export type RpcLog = z.output<typeof rpcLog>;
 
-/** An `events` row without `time`, which comes from the block (§4 step 3). */
+/** An `events` row without `time`, which comes from the block (§4 Sync step 2). */
 export interface DecodedEvent {
 	block: number;
 	log_index: number;

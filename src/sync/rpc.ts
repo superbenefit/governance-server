@@ -1,4 +1,4 @@
-// The RPC client (docs/PLAN.md §4 Providers, §4 Sync step 2, §8 "One RPC
+// The RPC client (docs/PLAN.md §4 Providers, §4 Sync step 1, §8 "One RPC
 // down"). Every chain call goes through it: one JSON-RPC request per
 // provider attempt, bounded by a timeout and a size cap, the result
 // validated by a Zod schema, and on any failure the next capable provider
@@ -209,7 +209,7 @@ export class RpcClient {
 	}
 
 	/**
-	 * Pins the `finalized` block (§4 Sync, step 2), PublicNode first, then
+	 * Pins the `finalized` block (§4 Sync, step 1), PublicNode first, then
 	 * the other providers in RPC_URLS order.
 	 */
 	async pin(): Promise<Pin> {

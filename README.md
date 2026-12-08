@@ -10,7 +10,7 @@ The design is in [docs/PLAN.md](docs/PLAN.md), the single source of truth. This 
 |---|---|
 | `src/index.ts` | Worker entry point: `fetch` (API) and `scheduled` (sync) |
 | `src/api/` | One module per DAOIP-2 resource |
-| `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, IPFS, ENS |
+| `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS |
 | `src/db/` | D1 access |
 | `abi/` | Trimmed Aragon ABIs |
 | `data/` | Bundled static data (legacy Snapshot export) |
