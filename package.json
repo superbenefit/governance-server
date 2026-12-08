@@ -12,7 +12,11 @@
     "db:migrate:local": "wrangler d1 migrations apply governance-db --local"
   },
   "dependencies": {
+    "@ipld/dag-pb": "^4.2.0",
     "hono": "^5.0.0",
+    "ipfs-unixfs": "^14.0.0",
+    "multiformats": "^14.0.8",
+    "sanitize-html": "^2.18.2",
     "viem": "^2.58.10",
     "zod": "^4.6.7"
   },
@@ -20,6 +24,7 @@
     "@cloudflare/vitest-plugin": "^1.10.4",
     "@cloudflare/workers-types": "^5.20261207.1",
     "@types/node": "^22.20.7",
+    "@types/sanitize-html": "^2.16.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.171.1"
