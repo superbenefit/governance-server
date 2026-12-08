@@ -209,6 +209,22 @@ describe("call", () => {
 		expect(mock.calls.map((c) => c.host)).toEqual(providers.map((p) => p.host));
 	});
 
+	it("keeps a JSON-RPC error's data and stops at an error marked final", async () => {
+		const reverted: Handler = ({ id }) =>
+			Response.json({ jsonrpc: "2.0", id, error: { code: 3, message: "execution reverted", data: "0x7199966d" } });
+		const mock = mockProviders(Object.fromEntries(providers.map((p) => [p.host, reverted])));
+		const client = new RpcClient(providers, { fetch: mock.fetch });
+
+		const final = await failure(client.call("eth_call", [], z.unknown(), { final: (e) => e.code === 3 }));
+		expect(final).toMatchObject({ kind: "rpc", code: 3, data: "0x7199966d", provider: PUBLICNODE_HOST });
+		expect(mock.calls).toHaveLength(1);
+
+		const aggregate = await failure(client.call("eth_call", [], z.unknown()));
+		expect(aggregate.kind).toBe("unavailable");
+		expect(aggregate.attempts.map((a) => a.data)).toEqual(providers.map(() => "0x7199966d"));
+		expect(mock.calls).toHaveLength(1 + providers.length);
+	});
+
 	it("tries only capable providers", async () => {
 		const mock = mockProviders(Object.fromEntries(providers.map((p) => [p.host, result("0x7")])));
 		const client = new RpcClient(providers, { fetch: mock.fetch });

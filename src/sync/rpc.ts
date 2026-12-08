@@ -43,6 +43,8 @@ export class RpcError extends Error {
 		readonly code?: number,
 		/** For the aggregate error: each failed attempt, in order. */
 		readonly attempts: readonly RpcError[] = [],
+		/** The JSON-RPC error's `data` when kind is "rpc" (revert data for a reverted eth_call). */
+		readonly data?: unknown,
 	) {
 		super(message);
 	}
@@ -89,6 +91,11 @@ export interface CallOptions {
 	capable?: (provider: Provider) => boolean;
 	/** Providers moved to the front, in RPC_URLS order; the rest follow. */
 	prefer?: (provider: Provider) => boolean;
+	/**
+	 * An attempt error this accepts is final: it is thrown as is and no
+	 * other provider is tried (a deterministic answer such as a revert).
+	 */
+	final?: (error: RpcError) => boolean;
 }
 
 export class RpcClient {
@@ -132,6 +139,7 @@ export class RpcClient {
 				return await this.callOn(provider, method, params, schema);
 			} catch (error) {
 				if (!(error instanceof RpcError)) throw error;
+				if (options.final?.(error)) throw error;
 				attempts.push(error);
 			}
 		}
@@ -185,7 +193,7 @@ export class RpcClient {
 		}
 		const { error, result } = envelope.data;
 		if (error !== undefined) {
-			throw new RpcError("rpc", `${where}: ${error.code} ${error.message}`, provider.host, error.code);
+			throw new RpcError("rpc", `${where}: ${error.code} ${error.message}`, provider.host, error.code, [], error.data);
 		}
 		if (result === null) {
 			throw new RpcError("unavailable", `${where}: null result`, provider.host);
