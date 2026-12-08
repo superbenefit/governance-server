@@ -175,7 +175,9 @@ Nothing on chain records the type, so it is resolved in this order and the sourc
 
 3. **None:** the field is omitted, and the proposal is listed on `/v1/status` as untyped so it can be given a declaration next time.
 
-Admin proposals have no description and are always derived. The 16 Snapshot proposals get their types from a column in the import script's input, assigned by hand once.
+Admin proposals have no description and are always derived. Legacy Snapshot proposals follow the same order (a declaration line in their text, otherwise no type) and are never reported as untyped.
+
+**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with its `Proposal type:` line, so a proposal written from a template is typed without anyone thinking about it. The Proposal Policy links to them, and the site renders them with the rest of the submodule.
 
 ### Providers
 
@@ -196,7 +198,11 @@ Admin proposals have no description and are always derived. The 16 Snapshot prop
 
 ### Snapshot
 
-The retired space (16 proposals, 101 votes) is imported once by a local script, `scripts/import-snapshot.ts`. Its output is committed as a D1 seed migration. Its proposals and votes become `proposals` and `activities` rows with `source = snapshot`. They are labelled "Legacy (off-chain)" and link to Snapshot.
+The retired space (16 proposals, 101 votes) is static data and is served as such. A local script, `scripts/export-snapshot.ts`, is run once against Snapshot's API; its output, `data/snapshot.json`, is committed and bundled with the Worker. Nothing is entered by hand and nothing is stored in D1.
+
+- The API appends these records to the proposals and activity documents and serves them on the proposal detail route.
+- Slugs are the proposal's number in creation order with `-L` for legacy: `1-L` … `16-L`.
+- `status` is Snapshot's final `state`; each record links to its Snapshot page and is labelled "Legacy (off-chain)" on the site.
 
 ---
 
@@ -207,14 +213,14 @@ The retired space (16 proposals, 101 votes) is imported once by a local script, 
 | `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version`, `onchain_dao_uri` |
 | `events` | `block`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
 | `plugins` | `address`, `kind`, `build`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported`, `installed_block`, `uninstalled_block`, `helpers` (JSON) |
-| `proposals` | `source` (aragon/snapshot), `plugin`, `proposal_id`, `slug`, `status`, `executable`, `proposal_type`, `proposal_type_source` (declared / derived / assigned), `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
-| `activities` | `source`, `kind` (created / vote / approval / executed), `proposal_slug`, `member`, `option`, `weight`, `current` (the voter's latest vote), `block`, `time`, `tx`, `log_index` |
+| `proposals` | `plugin`, `proposal_id`, `slug`, `status`, `executable`, `proposal_type`, `proposal_type_source` (declared / derived), `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
+| `activities` | `kind` (created / vote / approval / executed), `proposal_slug`, `member`, `option`, `weight`, `current` (the voter's latest vote), `block`, `time`, `tx`, `log_index` |
 | `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate` |
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
 | `metadata` | `cid`, `json`, `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
 
-`plugins`, `proposals`, `activities`, `members` and `permissions` are rebuilt from `events`, `metadata` and the latest reads. The rebuild replaces them in one `batch()`. Snapshot rows are seed data and are left alone.
+`plugins`, `proposals`, `activities`, `members` and `permissions` are rebuilt from `events`, `metadata` and the latest reads. The rebuild replaces them in one `batch()`. D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
 
 ---
 
@@ -290,7 +296,7 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 **Security:** `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials; one JSON error shape with no upstream details; no secrets.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `status`, `ipfs`, `ens`, `sync`), `src/db/`, `abi/`, `migrations/`, `scripts/import-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`.
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `status`, `ipfs`, `ens`, `sync`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`.
 
 ---
 
@@ -349,7 +355,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 7. IPFS metadata with raw-block verification and description sanitizing; proposal types (declared, then derived); ENS names.
 8. `sync()` and the cron: lease, cursor, atomic per-chunk writes, early exits, rebuild-on-change, `sync_state`, the log line.
 9. The DAOIP-2 API: the six standard documents, the three extension routes, the standard's schemas with the compliance tests, the committed OpenAPI document and caching headers.
-10. Snapshot import script and seed migration.
+10. Snapshot export script, the committed `data/snapshot.json`, and serving it in the proposals, activity and detail routes with `-L` slugs.
 11. Deploy on the server's domain, backfill, and a one-time comparison of every proposal, member list and permission against the Aragon app and the fixtures. Then draft the General Circle proposal that registers the daoURI.
 
 **Site**
@@ -380,5 +386,6 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 | Server ↔ site | the same API over a service binding (`fetch`), read by Astro live collections through one loader |
 | Caching | Workers Cache on both Workers; the server's shared across versions |
 | Site rendering | static output; governance routes on demand in `<StarlightPage>`, cached with Astro route caching (`cacheCloudflare`) |
-| Snapshot | imported once, committed as seed data |
+| Snapshot | static: exported once to a committed JSON file and served from the bundle; slugs `1-L` … `16-L` |
+| Proposal templates | in the governance repository, one per DAOIP-4 category, each carrying its type line |
 | Site license | MIT |
