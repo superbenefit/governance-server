@@ -178,8 +178,11 @@ export function decodeLog(log: RpcLog): DecodedEvent | null {
 	};
 }
 
-/** Converts one decoded value to its JSON encoding, directed by its ABI type. */
-function encodeValue(param: AbiParameter, value: unknown): unknown {
+/**
+ * Converts one decoded value to its JSON encoding, directed by its ABI type
+ * (the `args` encoding above). Also used for decoded action arguments.
+ */
+export function encodeValue(param: AbiParameter, value: unknown): unknown {
 	const array = /^(.*)\[\d*\]$/.exec(param.type);
 	if (array) {
 		const element = { ...param, type: array[1] as string };
