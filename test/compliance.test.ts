@@ -26,10 +26,12 @@ import {
 } from "../src/api/daoip2";
 import worker from "../src/index";
 import { rebuild } from "../src/sync/apply";
+import { archive } from "../src/sync/archive";
 import { decodeTimed } from "../src/sync/discovery";
 import { rpcLog } from "../src/sync/events";
-import { deriveActivities } from "../src/sync/proposals";
 import { decodeBlock, supportedCid } from "../src/sync/ipfs";
+import { parseRpcUrls } from "../src/sync/providers";
+import { RpcClient } from "../src/sync/rpc";
 import history from "./fixtures/aragon/history.json";
 import ipfs from "./fixtures/ipfs/blocks.json";
 
@@ -110,17 +112,15 @@ beforeAll(async () => {
 		db.prepare("DELETE FROM names"),
 		...fixtureMetadata().map(([cid, json]) => db.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, json, SYNCED_AT)),
 	]);
-	const { proposals: open } = await rebuild(db);
-	// Every proposal archived with its activities, as the archive step writes them, so on-chain activity ids are served.
-	await db.batch([
-		db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?, last_error = NULL").bind(LAST, SYNCED_AT),
-		db.prepare("UPDATE proposals SET status = 'EXECUTED'"),
-		...deriveActivities(decoded, open).map((a) =>
-			db
-				.prepare("INSERT INTO activities (kind, plugin, proposal_id, member, option, weight, current, block, time, tx, log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-				.bind(a.kind, a.plugin, a.proposal_id, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index),
-		),
-	]);
+	await rebuild(db);
+	await db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?, last_error = NULL").bind(LAST, SYNCED_AT).run();
+	// The real archive step at F = LAST, timed before GCP-1's end date: the Admin
+	// proposals are archived with their activities and GCP-1 stays OPEN, so
+	// the documents hold both kinds. Neither needs an RPC read.
+	const client = new RpcClient(parseRpcUrls("https://ethereum-rpc.publicnode.com"), {
+		fetch: () => Promise.reject(new Error("no RPC read expected")),
+	});
+	expect(await archive(client, db, { number: LAST, hash: `0x${"00".repeat(32)}`, timestamp: 1_796_800_000 })).toBe(4);
 
 	const dao = await getJson("/v1/dao");
 	documents.set("dao", dao);
@@ -155,6 +155,22 @@ describe("every list route complies with DAOIP-2", () => {
 		expect(list("activity", "activities").some((a) => String(a.id).startsWith("eip155:"))).toBe(true);
 		expect(list("contracts", "contracts").length).toBeGreaterThan(0);
 		expect(list("proposals", "proposals").some((p) => (p.calls as unknown[]).length > 0)).toBe(true);
+	});
+
+	it("serves open and archived proposals, and activities only for archived ones", () => {
+		const onChain = list("proposals", "proposals").filter((p) => p.source === "aragon");
+		expect(onChain.map((p) => [p.slug, p.status])).toEqual([
+			["ADMIN-1", "EXECUTED"],
+			["ADMIN-2", "EXECUTED"],
+			["ADMIN-3", "EXECUTED"],
+			["GCP-1", "OPEN"],
+			["ADMIN-4", "EXECUTED"],
+		]);
+		expect(onChain.find((p) => p.slug === "GCP-1")).not.toHaveProperty("tally");
+		const slugs = list("activity", "activities").map((a) => (a.proposal as Json).slug);
+		expect(slugs).not.toContain("GCP-1");
+		expect(new Set(slugs.filter((s) => !String(s).endsWith("-L")))).toEqual(new Set(["ADMIN-1", "ADMIN-2", "ADMIN-3", "ADMIN-4"]));
+		for (const item of list("proposals", "proposals")) expect(item).not.toHaveProperty("executable");
 	});
 
 	it("gives every member, contract, proposal and activity id in its §6 format", () => {
