@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import type { Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import { DAO_ADDRESS, PLUGIN_SETUP_PROCESSOR_ADDRESS } from "../src/sync/dao";
 import { SOURCE_TOPICS, rpcLog } from "../src/sync/events";
@@ -7,12 +8,15 @@ import {
 	LogFetchError,
 	addressTopic,
 	canonicalLogs,
+	chunkFilters,
 	fetchChunk,
 	hashLogs,
 	isRangeError,
 	logChunks,
+	matchesFilter,
 	pluginSetupProcessorFilters,
 	refetchChunk,
+	requestFilter,
 } from "../src/sync/logs";
 import { BLOCKPI_HOST, MEV_BLOCKER_HOST, POCKET_HOST, PUBLICNODE_HOST, parseRpcUrls } from "../src/sync/providers";
 import { RpcClient, RpcError } from "../src/sync/rpc";
@@ -270,16 +274,11 @@ describe("provider choice", () => {
 });
 
 describe("filters", () => {
-	it("puts the DAO address in the PluginSetupProcessor's indexed dao topic", async () => {
-		const { client, calls } = mockChain();
-		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [] });
-
+	it("selects the PluginSetupProcessor's events by the DAO address in their indexed dao topic", async () => {
 		const daoTopic = "0x000000000000000000000000652bfd63fe50ea2f6d0163a7faf1e8f21c2870cd";
 		expect(addressTopic("0x652B000000000000000000000000000000000000")).toBe("0x000000000000000000000000652b000000000000000000000000000000000000");
-		const psp = getLogs(calls)
-			.filter((c) => c.host === POCKET_HOST)
-			.map((c) => c.params[0] as Filter);
-		expect(psp.length).toBe(2);
+		const psp = pluginSetupProcessorFilters();
+		expect(psp).toHaveLength(2);
 		for (const filter of psp) expect(filter.address).toEqual([PLUGIN_SETUP_PROCESSOR_ADDRESS]);
 		// InstallationPrepared(sender indexed, dao indexed, …): dao is topic 2.
 		const prepared = SOURCE_TOPICS.pluginSetupProcessor[0];
@@ -290,9 +289,52 @@ describe("filters", () => {
 		expect(applied.topics[1]).toBe(daoTopic);
 		expect((applied.topics[0] as string[]).sort()).toEqual(SOURCE_TOPICS.pluginSetupProcessor.slice(1).sort());
 
-		// The real InstallationPrepared and InstallationApplied logs of sb.dao.eth match them.
-		expect(chunk.logs.map((l) => l.address)).toEqual([PLUGIN_SETUP_PROCESSOR_ADDRESS, PLUGIN_SETUP_PROCESSOR_ADDRESS]);
-		expect(pluginSetupProcessorFilters()).toHaveLength(2);
+		// Another DAO's installation, in the same range, at both dao positions.
+		const OTHER = "0x0000000000000000000000001111111111111111111111111111111111111111";
+		const ours = POOL.filter((log) => log.address.toLowerCase() === PLUGIN_SETUP_PROCESSOR_ADDRESS && Number(log.blockNumber) < DAO_CREATION + INITIAL_CHUNK_BLOCKS);
+		expect(ours).toHaveLength(2);
+		const foreign = ours.map((log, i) => {
+			const topics = [...log.topics];
+			if (topics[0] === prepared) topics[2] = OTHER;
+			else topics[1] = OTHER;
+			return { ...log, topics, logIndex: `0x${(Number(log.logIndex) + 100 + i).toString(16)}` };
+		});
+		const { client, calls } = mockChain({}, [...POOL, ...foreign]);
+		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [] });
+
+		expect(chunk.toBlock).toBe(DAO_CREATION + INITIAL_CHUNK_BLOCKS - 1);
+		// One eth_getLogs per provider, filtered by address and topic0 only.
+		expect(getLogs(calls)).toHaveLength(2);
+		for (const call of getLogs(calls)) {
+			const filter = call.params[0] as Filter;
+			expect(filter.address).toEqual([PLUGIN_SETUP_PROCESSOR_ADDRESS]);
+			expect(filter.topics).toHaveLength(1);
+			expect([...(filter.topics[0] as string[])].sort()).toEqual([...SOURCE_TOPICS.pluginSetupProcessor].sort());
+		}
+		// The real InstallationPrepared and InstallationApplied logs of sb.dao.eth are kept; the other DAO's are not.
+		expect(chunk.logs.map((l) => [l.address, l.logIndex])).toEqual(ours.map((l) => [PLUGIN_SETUP_PROCESSOR_ADDRESS, Number(l.logIndex)]));
+	});
+
+	it("sends the watch list and the PluginSetupProcessor as one eth_getLogs request per provider", async () => {
+		const { client, calls } = mockChain();
+		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, head: OLD_HEAD, watch: [DAO_ADDRESS, ADMIN, GCP] });
+		const requests = getLogs(calls);
+		expect(requests).toHaveLength(2);
+		expect(new Set(requests.map((c) => c.host)).size).toBe(2);
+		const filter = requests[0]!.params[0] as Filter;
+		expect([...filter.address].sort()).toEqual([DAO_ADDRESS.toLowerCase(), ADMIN, GCP, PLUGIN_SETUP_PROCESSOR_ADDRESS].sort());
+		expect(filter.topics).toHaveLength(1);
+		expect(chunkFilters([DAO_ADDRESS, ADMIN, GCP])).toHaveLength(3);
+		expect(requestFilter(chunkFilters([DAO_ADDRESS, ADMIN, GCP]))).toEqual({ address: filter.address, topics: filter.topics });
+
+		// Exactly the logs that one of the selection filters matches.
+		const selection = chunkFilters([DAO_ADDRESS, ADMIN, GCP]);
+		const expected = POOL.filter((log) => {
+			const block = Number(log.blockNumber);
+			return block >= DAO_CREATION && block <= DAO_CREATION + 4_999 && selection.some((f) => matchesFilter(log as { address: Hex; topics: Hex[] }, f));
+		}).map((log) => [Number(log.blockNumber), Number(log.logIndex)]);
+		expect(expected.length).toBeGreaterThan(0);
+		expect(chunk.logs.map((l) => [l.blockNumber, l.logIndex])).toEqual(expected.sort((x, y) => x[0]! - y[0]! || x[1]! - y[1]!));
 	});
 
 	it("filters the watch list by tracked topic0 only", async () => {

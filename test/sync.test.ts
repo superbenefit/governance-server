@@ -273,16 +273,16 @@ describe("idle run", () => {
 		expect(mock.calls.slice(1)).toEqual(logs);
 		expect(new Set(logs.map((c) => c.host)).size).toBe(2);
 		for (const call of logs) expect(call.params[0]).toMatchObject({ fromBlock: hex(LAST + 101), toBlock: hex(F) });
-		// Each provider's range is one request per log filter (watch list, and the two
-		// PluginSetupProcessor dao positions): see the report on §4's three-call figure.
-		const perProvider = logs.length / 2;
-		expect(perProvider).toBe(3);
-		expect(mock.calls).toHaveLength(1 + 2 * perProvider);
+		// One request per provider covers the watch list and the PluginSetupProcessor: three RPC calls in all (§4).
+		expect(logs).toHaveLength(2);
+		expect(mock.calls).toHaveLength(3);
+		expect(summary.requests - mock.ipfs.length).toBe(3);
 		// IPFS: only the CIDs still pending (not in the fixture) are retried (§8 "IPFS down").
 		expect(mock.ipfs.length).toBeGreaterThan(0);
 		for (const cid of mock.ipfs) expect(IPFS[cid]).toBeUndefined();
 
-		// D1: no table but sync_state changes, and the one row is written by the lease and the record.
+		// D1: one row written, the sync_state row: no other table changes. Steps 1 and 8
+		// (take and release the lease) are the two UPDATEs of that row.
 		const writes = prepared.filter((sql) => /^(INSERT|UPDATE|DELETE)/i.test(sql));
 		expect(writes.every((sql) => sql.startsWith("UPDATE sync_state"))).toBe(true);
 		expect(writes).toHaveLength(2);

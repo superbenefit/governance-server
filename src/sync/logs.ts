@@ -2,7 +2,15 @@
 // providers disagree").
 //
 // A chunk is a block range fetched with eth_getLogs from two providers that
-// can serve it. Each provider's logs are reduced to a canonical form and
+// can serve it, with one eth_getLogs request per provider (§4: an idle run is
+// the pin plus one empty log range from each of two providers). The request
+// is filtered by address and topic0 only: the watch list and the
+// PluginSetupProcessor addresses, and the union of their tracked topic0s. The
+// exact selection (watch-list topics on watch-list addresses; the
+// PluginSetupProcessor's events only where the indexed `dao` is ours, at
+// topic 2 or topic 1 by event) is then applied to the answer, so logs of
+// other DAOs' installations are dropped before hashing and storing. Each
+// provider's kept logs are reduced to a canonical form and
 // hashed with SHA-256; the chunk is returned only when the two hashes agree.
 // Ranges start at 5,000 blocks and halve on a range error, when a range error
 // left fewer than two providers answering; every capable provider is tried
@@ -105,13 +113,44 @@ export function pluginSetupProcessorFilters(dao: Hex = DAO_ADDRESS): LogFilter[]
 	});
 }
 
-/** The filters for one chunk: the watch list (if any) and the PluginSetupProcessor. */
+/**
+ * The selection for one chunk: the watch list (if any) and the
+ * PluginSetupProcessor. Logs are kept when they match one of these; the
+ * request sent to a provider is their union (requestFilter).
+ */
 export function chunkFilters(watch: readonly Hex[], options: { pluginSetupProcessor?: boolean } = {}): LogFilter[] {
 	const filters: LogFilter[] = [];
 	const addresses = [...new Set(watch.map((address) => address.toLowerCase() as Hex))];
 	if (addresses.length > 0) filters.push({ address: addresses, topics: [[...WATCH_TOPICS]] });
 	if (options.pluginSetupProcessor ?? true) filters.push(...pluginSetupProcessorFilters());
 	return filters;
+}
+
+/**
+ * The one eth_getLogs filter that covers every selection filter: the union
+ * of their addresses and of their topic0 lists, with no later topic. It can
+ * return logs no selection filter matches; matchesFilter drops those.
+ */
+export function requestFilter(filters: readonly LogFilter[]): LogFilter {
+	const addresses = new Set<Hex>();
+	const topic0s = new Set<Hex>();
+	for (const filter of filters) {
+		for (const address of filter.address) addresses.add(address.toLowerCase() as Hex);
+		const first = filter.topics[0];
+		if (first === null || first === undefined) throw new Error("every log filter names its topic0s");
+		for (const topic of Array.isArray(first) ? first : [first]) topic0s.add(topic.toLowerCase() as Hex);
+	}
+	return { address: [...addresses], topics: [[...topic0s]] };
+}
+
+/** Whether a log matches a filter as a node evaluates it (address, then each topic position). */
+export function matchesFilter(log: Pick<RpcLog, "address" | "topics">, filter: LogFilter): boolean {
+	if (!filter.address.some((address) => address.toLowerCase() === log.address.toLowerCase())) return false;
+	return filter.topics.every((wanted, i) => {
+		if (wanted === null) return true;
+		const topic = log.topics[i]?.toLowerCase();
+		return (Array.isArray(wanted) ? wanted : [wanted]).some((w) => w.toLowerCase() === topic);
+	});
 }
 
 /** The canonical serialization that is hashed; see the top of this file. */
@@ -294,18 +333,21 @@ async function fetchVerified(client: RpcClient, filters: readonly LogFilter[], f
 	return { kind: "ok", logs: a.logs, hash: a.hash, providers: [a.host, b.host] };
 }
 
-/** One provider's logs for every filter, deduplicated and sorted. */
+/**
+ * One provider's logs for the selection filters: one eth_getLogs request
+ * with their union, then only the logs one of them matches, deduplicated and
+ * sorted.
+ */
 async function providerLogs(client: RpcClient, provider: Provider, filters: readonly LogFilter[], from: number, to: number): Promise<RpcLog[]> {
+	const request = requestFilter(filters);
+	const params = [{ fromBlock: hex(from), toBlock: hex(to), address: request.address, topics: request.topics }];
+	const logs = await client.callOn(provider, "eth_getLogs", params, logsResult);
 	const byPosition = new Map<string, RpcLog>();
-	for (const filter of filters) {
-		const params = [{ fromBlock: hex(from), toBlock: hex(to), address: filter.address, topics: filter.topics }];
-		const logs = await client.callOn(provider, "eth_getLogs", params, logsResult);
-		for (const log of logs) {
-			if (log.blockNumber < from || log.blockNumber > to || log.removed === true) {
-				throw new RpcError("invalid", `${provider.capabilities.name} eth_getLogs: log outside ${from}..${to} or removed`, provider.host);
-			}
-			byPosition.set(`${log.blockNumber}:${log.logIndex}`, log);
+	for (const log of logs) {
+		if (log.blockNumber < from || log.blockNumber > to || log.removed === true) {
+			throw new RpcError("invalid", `${provider.capabilities.name} eth_getLogs: log outside ${from}..${to} or removed`, provider.host);
 		}
+		if (filters.some((filter) => matchesFilter(log, filter))) byPosition.set(`${log.blockNumber}:${log.logIndex}`, log);
 	}
 	return sortLogs([...byPosition.values()]);
 }
