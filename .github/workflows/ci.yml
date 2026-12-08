@@ -21,3 +21,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # openapi.json is committed (docs/PLAN.md §6 Serving); fail when it is stale.
+      - run: npm run openapi
+      - run: git diff --exit-code

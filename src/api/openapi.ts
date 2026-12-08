@@ -1,0 +1,57 @@
+// GET /v1/openapi.json (docs/PLAN.md §6, Serving): the OpenAPI document of
+// the API. It is generated at build time by `npm run openapi`
+// (scripts/openapi.mjs), committed as openapi.json at the repository root,
+// and bundled into the Worker as a static module, so serving it reads no D1
+// and costs nothing. CI regenerates it and fails when the committed file
+// differs.
+
+import { createRoute, type OpenAPIHono, type RouteHandler, z } from "@hono/zod-openapi";
+import committed from "../../openapi.json";
+import type { ApiEnv } from "./http";
+
+/** The document's top level; the paths and components come from the registered routes. */
+export const OPENAPI_CONFIG = {
+	openapi: "3.1.0",
+	info: {
+		title: "SuperBenefit governance API",
+		version: "1",
+		description:
+			"Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. " +
+			"GET /v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400.",
+	},
+} as const;
+
+export const openapiRoute = createRoute({
+	method: "get",
+	path: "/v1/openapi.json",
+	summary: "The OpenAPI document",
+	responses: {
+		200: {
+			description: "This document, generated at build time from the route schemas.",
+			content: { "application/json": { schema: z.record(z.string(), z.unknown()) } },
+		},
+	},
+});
+
+/** The OpenAPI document of `app`'s registered routes. */
+export function openapiDocument(app: OpenAPIHono<ApiEnv>): unknown {
+	return app.getOpenAPI31Document(OPENAPI_CONFIG);
+}
+
+/** The committed file's bytes: two-space JSON and a final newline. */
+export function serializeOpenapi(document: unknown): string {
+	return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+/**
+ * The committed file as served. The generator wrote it with serializeOpenapi,
+ * and parsing and serializing again gives the same bytes back.
+ */
+export const OPENAPI_TEXT = serializeOpenapi(committed);
+
+/**
+ * Sends the committed bytes as they are. c.json would serialize again; the
+ * text is already the JSON the route declares, so the typed response is cast.
+ */
+export const openapiHandler: RouteHandler<typeof openapiRoute, ApiEnv> = (c) =>
+	c.body(OPENAPI_TEXT, 200, { "Content-Type": "application/json" }) as unknown as ReturnType<RouteHandler<typeof openapiRoute, ApiEnv>>;

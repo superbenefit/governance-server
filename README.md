@@ -25,10 +25,12 @@ npm install
 npm run typecheck   # checks worker-configuration.d.ts is current, then tsc
 npm test            # Vitest in the Workers runtime, with the migrations applied
 npm run build       # bundles the Worker without deploying
+npm run openapi     # regenerates openapi.json from the route schemas
 npm run dev         # local Worker with a local D1
 npm run db:migrate:local
 ```
 
 After changing `wrangler.jsonc`, run `npm run cf-typegen` and commit `worker-configuration.d.ts`.
+After changing a route or its schema, run `npm run openapi` and commit `openapi.json`, which `/v1/openapi.json` serves; CI fails when it is stale.
 
 The Worker has no secrets. Its configuration is the plain `vars` in `wrangler.jsonc`; list values (`RPC_URLS`, `IPFS_GATEWAYS`) are comma-separated, in order of preference.

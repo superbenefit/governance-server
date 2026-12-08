@@ -8,6 +8,7 @@ import { daoHandler, daoRoute } from "./api/dao";
 import { governanceHandler, governanceRoute } from "./api/governance";
 import { type ApiEnv, errorResponse, shared } from "./api/http";
 import { membersHandler, membersRoute } from "./api/members";
+import { openapiHandler, openapiRoute } from "./api/openapi";
 import { proposalHandler, proposalHook, proposalRoute, proposalsHandler, proposalsRoute } from "./api/proposals";
 import { statusHandler, statusRoute } from "./api/status";
 import { sync } from "./sync/sync";
@@ -29,6 +30,7 @@ app.openapi(governanceRoute, governanceHandler);
 app.openapi(contractsRoute, contractsHandler);
 app.openapi(bodiesRoute, bodiesHandler);
 app.openapi(statusRoute, statusHandler);
+app.openapi(openapiRoute, openapiHandler);
 app.notFound(() => errorResponse("not_found"));
 app.onError((error) => {
 	// No upstream details in the response; the log has them.
