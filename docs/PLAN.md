@@ -57,7 +57,7 @@ The **API is the contract** between the two. The site never reads D1 or the chai
 
 **Why a plain cron and not Workflows:** a normal run is about five outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next tick is the retry, so durable steps would add a primitive without removing any code.
 
-**Wrangler settings (server):** D1 binding, cron `*/15 * * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`. The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
+**Wrangler settings (server):** D1 binding, cron `*/15 * * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, and plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document) and `SITE_URL`. The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
 
 ---
 
@@ -90,7 +90,7 @@ ABIs are vendored from `aragon/artifacts-hub` at commit `8973f71` (Admin 1.2, Mu
 
 ## 4. Sync (server)
 
-One function, `sync()`, run by the cron. It is built so that an idle run (no new logs, no open proposals) costs two RPC calls and one row write.
+One function, `sync()`, run by the cron. It is built so that an idle run (no new logs, no open proposals) costs three RPC calls (the pin, and one empty log range from each of two providers) and one row write.
 
 1. **Lease.** Take a 10-minute lease in `sync_state`; if another run holds it, exit.
 2. **Pin** the `finalized` block `F` (number, hash, timestamp). Every read in the run is at `F`, so there is nothing to handle for reorgs. If `F` has not advanced, exit.
@@ -100,12 +100,13 @@ One function, `sync()`, run by the cron. It is built so that an idle run (no new
    - Ranges start at 5,000 blocks and halve on a range error (Pocket's limit varies from 1,000 to 100,000 by backend).
    - Each chunk is fetched from **two providers** and compared by a SHA-256 over the canonical fields of every log (`blockHash`, `logIndex`, `transactionHash`, `address`, `topics`, `data`). On a mismatch nothing is applied and the run stops.
    - If a chunk adds an address to the watch list (see "Discovery"), the same chunk is fetched again for that address before it is applied.
+   - For each block that has logs, the block's timestamp is fetched once (`eth_getBlockByNumber`) and stored with its events; activities take their time from it.
    - Each chunk's decoded events and the new cursor are written in **one D1 `batch()`**, so they can never disagree. A long backfill spreads over several runs.
 4. **Rebuild**, only if this run stored events (or the stored `rebuild_version` is older than the code's): recompute plugins, members, permissions, proposals and activities from all stored events. Proposals are created in a first pass and activities attached in a second, so event order within a transaction does not matter.
-5. **Read state** at `F` in one Multicall3 batch, issued right after the pin. Skipped when there is nothing to read.
+5. **Read state** at `F` in one Multicall3 batch. Skipped when there is nothing to read. It needs the rebuild's output, so it follows step 4; when the run has no new logs, that is straight after the pin. A run that is still backfilling skips it until the cursor reaches `F`.
    - For every **open** proposal: `getProposal`, `hasSucceeded`, and for an `ACCEPTED` one a simulated `execute(id)`.
    - **Checks**, only when the run rebuilt: `isListed(m)` for every derived signer and `addresslistLength()` per multisig; `getVotes(h)` for every derived token member and `totalSupply()`; `hasPermission` for every derived admin. On a mismatch the run is recorded as failed (`last_error`) and R6's warning shows.
-6. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. Files that are not a single block stay "metadata pending". Proposal descriptions (the Aragon app writes HTML) are **sanitized here, once**, against a tag allow-list, and stored sanitized.
+6. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. Files that are not a single block stay "metadata pending". The verified content is stored as fetched in `metadata`. Proposal descriptions (the Aragon app writes HTML) are **sanitized when the proposal row is built**, against a tag allow-list, so only sanitized HTML ever reaches `proposals` and the API; that happens only on a rebuild.
 7. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Refresh after 7 days, at most 20 names per run.
 8. **Record** `cursor`, `synced_at`, `last_error` and release the lease.
 
@@ -177,7 +178,7 @@ Nothing on chain records the type, so it is resolved in this order and the sourc
 
 Admin proposals have no description and are always derived. Legacy Snapshot proposals follow the same order (a declaration line in their text, otherwise no type) and are never reported as untyped.
 
-**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with its `Proposal type:` line, so a proposal written from a template is typed without anyone thinking about it. The Proposal Policy links to them, and the site renders them with the rest of the submodule.
+**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with a `Proposal type:` line set to the category's commonest type (`treasury/grant`, `protocol/small-change`, `metagov/small-change`) with the category's other types listed beneath it to swap in, so a proposal written from a template is always typed. The Proposal Policy links to them, and the site renders them with the rest of the submodule.
 
 ### Providers
 
@@ -210,17 +211,18 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 
 | Table | Contents |
 |---|---|
-| `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version`, `onchain_dao_uri` |
-| `events` | `block`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
+| `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version` |
+| `dao` | one row: `name`, `description`, `metadata_cid`, `dao_uri` (the on-chain value, from `NewURI`) |
+| `events` | `block`, `time`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
 | `plugins` | `address`, `kind`, `build`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported`, `installed_block`, `uninstalled_block`, `helpers` (JSON) |
 | `proposals` | `plugin`, `proposal_id`, `slug`, `status`, `executable`, `proposal_type`, `proposal_type_source` (declared / derived), `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
 | `activities` | `kind` (created / vote / approval / executed), `proposal_slug`, `member`, `option`, `weight`, `current` (the voter's latest vote), `block`, `time`, `tx`, `log_index` |
-| `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate` |
+| `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate`, `since_tx`, `since_log_index` (the event that made them a member) |
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
 | `metadata` | `cid`, `json`, `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
 
-`plugins`, `proposals`, `activities`, `members` and `permissions` are rebuilt from `events`, `metadata` and the latest reads. The rebuild replaces them in one `batch()`. D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
+`dao`, `plugins`, `proposals`, `activities`, `members` and `permissions` are rebuilt from `events`, `metadata` and the latest reads. The rebuild replaces them in one `batch()`. D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
 
 ---
 
@@ -263,7 +265,8 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 - **Extension fields:**
   - every document: `asOf` (block and time);
   - daoURI: `homepage` (the site);
-  - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate }]`;
+  - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`;
+  - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
   - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `executable`, `summary`, `tally`, `startDate`, `endDate`, `evidence` (tx and log index for creation and execution), `links` (Aragon app or Snapshot), and on the detail route `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and `activities`;
   - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`.
 - **Compliance is tested.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. CI runs every list route's output through them and checks every id against the formats above.
@@ -318,7 +321,8 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 - **Pages:** `/governance`, `/governance/[body]`, `/proposals`, `/proposals/[slug]`, `/members`, `/members/[address]`. `/governance` links to the daoURI for other tools.
 - **Proposal list:** filter by body, status and proposal type.
 - **Proposal page:** status, proposal type, tally, votes, decoded actions, the description (server-sanitized, rendered as is), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon" for Aragon proposals.
-- **Body page:** settings, members, and permissions in plain language, including "anyone can…" grants and what each condition currently allows.
+- **Body page:** settings, members, and permissions in plain language, including "anyone can…" grants and what each condition currently allows, each with its evidence links.
+- **Member page:** memberships with evidence links, and the member's votes from the `activities` collection.
 - **Data age:** every governance page shows "as of block N, time". A warning banner shows if `synced_at` is more than 2 h old or `last_error` is set.
 - Pages render fully without JavaScript (R9).
 - **License:** MIT.
@@ -360,12 +364,12 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 
 **Site**
 
-12. Astro 7 + Starlight scaffold with agreements and policies from the submodule, plus one on-demand `<StarlightPage>` route to prove the rendering mode.
+12. Astro 7 + Starlight scaffold with agreements and policies from the submodule, plus one on-demand `<StarlightPage>` route to prove the rendering mode. CI runs `astro check` and the build.
 13. The governance live loader and live collections, generated types, the service binding and route caching.
 14. Governance and body pages.
 15. Proposal list and proposal page.
 16. Member list and member page.
-17. Data-age banner, then cut-over on the existing domain.
+17. Data-age banner, then cut-over on the existing domain. The old site's proposal URLs redirect to their `-L` pages through a static redirect map committed with the site.
 
 ---
 
@@ -379,7 +383,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 | Discovery | PluginSetupProcessor events and `Granted` conditions; watch from the prepare block |
 | Verification | two-provider log hash, on-chain membership and totals checks, IPFS content hash, evidence links; no proofs |
 | Voting power | delegated votes, from `DelegateVotesChanged` |
-| Sanitizing | once, on the server, when metadata is stored |
+| Sanitizing | on the server, when a proposal row is built; raw verified metadata is kept |
 | API | DAOIP-2 (`daoip-2.md`, 2025-07-15): daoURI plus members, proposals, activity log, contracts and governance documents; complete lists; our data as extension fields |
 | Proposal types | DAOIP-4 `proposal-type`: declared in the description, else derived from actions, else omitted and reported |
 | Registration | on-chain `daoURI()` set by a General Circle proposal; no ENS record |
