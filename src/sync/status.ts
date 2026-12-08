@@ -3,8 +3,9 @@
 //
 // After the rebuild, every open Multisig and TokenVoting proposal is read at
 // the pinned block `F` in the run's one Multicall3 batch: `getProposal` and
-// `hasSucceeded`, plus a simulated `execute(id)` for a TokenVoting proposal
-// that may be ACCEPTED. The §4 table turns the getters into a status:
+// `hasSucceeded`. Each proposal the getters make ACCEPTED then gets a
+// simulated `execute(id)` in its own eth_call (see below). The §4 table turns
+// the getters into a status:
 //
 // - Admin: always EXECUTED, with no getter (the rebuild sets it, see
 //   proposals.ts); never read.
@@ -21,9 +22,15 @@
 // Choices the plan leaves open:
 // - `executable` is 1 or 0 only for ACCEPTED (0 when the simulated execute
 //   reverts) and NULL for every other status.
-// - The `execute` simulation is queued, in the same batch, for each open
-//   TokenVoting proposal whose event endDate has passed at t(F) (the only ones
-//   that can be ACCEPTED), and is ignored unless the getters give ACCEPTED.
+// - The `execute` simulations are not in the getters' batch, and each runs
+//   in its own eth_call at F, after the getters. Inside one Multicall3
+//   aggregate3, a sub-call that succeeds keeps its state changes for the
+//   sub-calls after it. A simulation that succeeds really applies the
+//   proposal's actions inside the call, so a second ACCEPTED proposal that
+//   spends the same balance, or the getters after it, would see the state
+//   after the first. A separate call per simulation sees only the state at F.
+//   This costs one eth_call per ACCEPTED proposal per run, beyond the plan's
+//   one batch.
 // - `tally` is JSON with decimal strings: {"approvals","minApprovals"} for
 //   Multisig and {"abstain","yes","no"} for TokenVoting.
 // - Only plugins of a supported build are read (an unsupported build has no
@@ -170,8 +177,6 @@ export interface PlannedRead {
 	target: ReadTarget;
 	getProposal: number;
 	hasSucceeded: number;
-	/** The execute simulation, or null when none is queued. */
-	execute: number | null;
 }
 
 export interface ReadPlan {
@@ -179,8 +184,8 @@ export interface ReadPlan {
 	reads: PlannedRead[];
 }
 
-/** Builds the call list for the targets at the pin. */
-export function planReads(targets: readonly ReadTarget[], pin: Pin): ReadPlan {
+/** Builds the getters' call list for the targets. It holds no execute simulation (see executeCall). */
+export function planReads(targets: readonly ReadTarget[]): ReadPlan {
 	const calls: StateCall[] = [];
 	const reads: PlannedRead[] = [];
 	const push = (call: StateCall) => calls.push(call) - 1;
@@ -190,16 +195,21 @@ export function planReads(targets: readonly ReadTarget[], pin: Pin): ReadPlan {
 		const schema = target.kind === "multisig" ? multisigProposal : tokenVotingProposal;
 		const getProposal = push(stateCall({ address: target.plugin, abi, functionName: "getProposal", args: [id], schema }));
 		const hasSucceeded = push(stateCall({ address: target.plugin, abi, functionName: "hasSucceeded", args: [id], schema: z.boolean() }));
-		const mayBeAccepted = target.kind === "tokenVoting" && (target.end_date === null || target.end_date <= pin.timestamp);
-		const execute = mayBeAccepted
-			? push(stateCall({ address: target.plugin, abi: tokenVotingAbi, functionName: "execute", args: [id], schema: z.unknown() }))
-			: null;
-		reads.push({ target, getProposal, hasSucceeded, execute });
+		reads.push({ target, getProposal, hasSucceeded });
 	}
 	return { calls, reads };
 }
 
-/** Turns the batch results into `proposal_reads` rows; a target whose needed getters reverted gets no row. */
+/** The simulated `execute(id)` of a TokenVoting proposal, to be sent alone (see the header). */
+export function executeCall(read: Pick<ProposalReadRow, "plugin" | "proposal_id">): StateCall {
+	return stateCall({ address: read.plugin as Hex, abi: tokenVotingAbi, functionName: "execute", args: [BigInt(read.proposal_id)], schema: z.unknown() });
+}
+
+/**
+ * Turns the getters' results into `proposal_reads` rows; a target whose
+ * needed getters reverted gets no row. An ACCEPTED row's `executable` is
+ * null here; simulateExecutions sets it.
+ */
 export function readRows(plan: ReadPlan, results: readonly StateResult<unknown>[], pin: Pin): ProposalReadRow[] {
 	const rows: ProposalReadRow[] = [];
 	for (const read of plan.reads) {
@@ -218,12 +228,30 @@ export function readRows(plan: ReadPlan, results: readonly StateResult<unknown>[
 		if (p.executed || BigInt(pin.timestamp) < p.endDate) status = tokenVotingStatus(p, false, pin.timestamp);
 		else if (succeeded?.status === "success") status = tokenVotingStatus(p, succeeded.result as boolean, pin.timestamp);
 		else continue;
-		const simulation = read.execute === null ? undefined : results[read.execute];
-		const executable = status === "ACCEPTED" && simulation ? (simulation.status === "success" ? 1 : 0) : null;
 		const tally = JSON.stringify({ abstain: String(p.tally.abstain), yes: String(p.tally.yes), no: String(p.tally.no) });
-		rows.push({ ...base, status, executable, tally });
+		rows.push({ ...base, status, executable: null, tally });
 	}
 	return rows;
+}
+
+/**
+ * Simulates `execute(id)` at the pin for each ACCEPTED row, each in its own
+ * eth_call so one simulation's effects never reach another, and returns the
+ * rows with `executable` 1 (it succeeds) or 0 (it reverts). Other rows are
+ * returned unchanged. Throws readState's aggregate RpcError when no state
+ * provider answers.
+ */
+export async function simulateExecutions(client: RpcClient, rows: readonly ProposalReadRow[], pin: Pin): Promise<ProposalReadRow[]> {
+	const out: ProposalReadRow[] = [];
+	for (const row of rows) {
+		if (row.status !== "ACCEPTED") {
+			out.push(row);
+			continue;
+		}
+		const [simulation] = await readState(client, pin.number, [executeCall(row)]);
+		out.push({ ...row, executable: simulation?.status === "success" ? 1 : 0 });
+	}
+	return out;
 }
 
 /** Upserts each read into `proposal_reads` and copies it onto its `proposals` row. */
@@ -242,15 +270,16 @@ export function readStatements(db: D1Database, rows: readonly ProposalReadRow[])
 }
 
 /**
- * The proposal part of §4 step 6: reads every open proposal at `pin` in one
- * Multicall3 batch and stores the results. Makes no RPC call when nothing is
+ * The proposal part of §4 step 6: reads every open proposal's getters at
+ * `pin` in one Multicall3 batch, simulates each ACCEPTED one's execute in
+ * its own call, and stores the results. Makes no RPC call when nothing is
  * open. Throws readState's aggregate RpcError when no state provider answers.
  */
 export async function readProposals(client: RpcClient, db: D1Database, pin: Pin): Promise<ProposalReadRow[]> {
-	const plan = planReads(readTargets(await loadReadCandidates(db)), pin);
+	const plan = planReads(readTargets(await loadReadCandidates(db)));
 	if (plan.calls.length === 0) return [];
 	const results = await readState(client, pin.number, plan.calls);
-	const rows = readRows(plan, results as StateResult<unknown>[], pin);
+	const rows = await simulateExecutions(client, readRows(plan, results as StateResult<unknown>[], pin), pin);
 	if (rows.length > 0) await db.batch(readStatements(db, rows));
 	return rows;
 }

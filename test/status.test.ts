@@ -12,6 +12,7 @@ import {
 	type MultisigProposal,
 	type ReadCandidate,
 	type TokenVotingProposal,
+	executeCall,
 	isSettled,
 	multisigStatus,
 	planReads,
@@ -71,12 +72,16 @@ function created(plugin: string, id: bigint, block = LAST + 100): TimedEvent {
 const pin = (timestamp: number): Pin => ({ number: 26_700_000, hash: pad("0xf"), timestamp });
 
 // --- A mock chain answering aggregate3 sub-calls per (plugin, function, proposal id). ---
+// Like a real aggregate3, a sub-call that succeeds keeps its effects for the
+// sub-calls after it in the same eth_call: a successful execute marks the
+// proposal executed, and one that spends the treasury empties it. Every
+// eth_call starts again from the state at F.
 
 type Sub = { target: Hex; allowFailure: boolean; callData: Hex };
 type Answer = { success: boolean; returnData: Hex };
 interface ChainState {
 	multisig: Map<string, MultisigProposal & { hasSucceeded: boolean }>;
-	tokenVoting: Map<string, TokenVotingProposal & { hasSucceeded: boolean; executeReverts: boolean }>;
+	tokenVoting: Map<string, TokenVotingProposal & { hasSucceeded: boolean; executeReverts: boolean; spendsTreasury?: boolean }>;
 }
 interface SeenCall {
 	target: Hex;
@@ -90,6 +95,8 @@ const providers = parseRpcUrls(env.RPC_URLS);
 function mockChain(state: ChainState) {
 	const seen: SeenCall[] = [];
 	let requests = 0;
+	let executedInCall = new Set<string>();
+	let treasurySpent = false;
 	const answer = (sub: Sub): Answer => {
 		const target = sub.target.toLowerCase();
 		const abi = target === GCP ? multisigAbi : tokenVotingAbi;
@@ -122,7 +129,12 @@ function mockChain(state: ChainState) {
 		const p = state.tokenVoting.get(id);
 		if (!p) return { success: false, returnData: "0x" };
 		if (functionName === "hasSucceeded") return { success: true, returnData: encodeFunctionResult({ abi: tokenVotingAbi, functionName, result: p.hasSucceeded }) };
-		if (functionName === "execute") return p.executeReverts ? { success: false, returnData: "0x08c379a0" } : { success: true, returnData: "0x" };
+		if (functionName === "execute") {
+			if (p.executeReverts || p.executed || executedInCall.has(id) || (p.spendsTreasury && treasurySpent)) return { success: false, returnData: "0x08c379a0" };
+			executedInCall.add(id);
+			if (p.spendsTreasury) treasurySpent = true;
+			return { success: true, returnData: "0x" };
+		}
 		if (functionName === "getProposal") {
 			return {
 				success: true,
@@ -130,8 +142,8 @@ function mockChain(state: ChainState) {
 					abi: tokenVotingAbi,
 					functionName,
 					result: [
-						!p.executed,
-						p.executed,
+						!(p.executed || executedInCall.has(id)),
+						p.executed || executedInCall.has(id),
 						{ votingMode: 2, supportThreshold: 500_000, startDate: p.startDate, endDate: p.endDate, snapshotTimepoint: 1n, minVotingPower: 1n },
 						p.tally,
 						[],
@@ -148,6 +160,8 @@ function mockChain(state: ChainState) {
 		const request = JSON.parse(String(init?.body)) as { id: number; params: [{ to: Hex; data: Hex }, Hex] };
 		expect(request.params[0].to).toBe(MULTICALL3_ADDRESS);
 		const { args } = decodeFunctionData({ abi: multicall3Abi, data: request.params[0].data });
+		executedInCall = new Set();
+		treasurySpent = false;
 		const result = encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: (args[0] as readonly Sub[]).map(answer) });
 		return Response.json({ jsonrpc: "2.0", id: request.id, result });
 	};
@@ -163,7 +177,7 @@ const multisig = (over: Partial<MultisigProposal & { hasSucceeded: boolean }> = 
 	hasSucceeded: false,
 	...over,
 });
-const tokenVoting = (over: Partial<TokenVotingProposal & { hasSucceeded: boolean; executeReverts: boolean }> = {}) => ({
+const tokenVoting = (over: Partial<TokenVotingProposal & { hasSucceeded: boolean; executeReverts: boolean; spendsTreasury: boolean }> = {}) => ({
 	executed: false,
 	startDate: BigInt(START),
 	endDate: BigInt(END),
@@ -275,10 +289,10 @@ describe("readProposals", () => {
 		const chain = mockChain({ multisig: new Map([[GCP_1, multisig({ approvals: 3 })]]), tokenVoting: new Map([["7", tokenVoting()]]) });
 		const rows = await readProposals(chain.client, env.DB, pin(END));
 		expect(chain.requests()).toBe(1);
+		// REJECTED, so no execute simulation follows the getters.
 		expect(chain.seen.filter((c) => c.target === SBP).map((c) => [c.functionName, c.id])).toEqual([
 			["getProposal", "7"],
 			["hasSucceeded", "7"],
-			["execute", "7"],
 		]);
 		expect(rows).toHaveLength(2);
 		const reads = await readsTable();
@@ -310,6 +324,26 @@ describe("readProposals", () => {
 		expect(reads.find((r) => r.proposal_id === "7")).toMatchObject({ status: "ACCEPTED", executable: 0 });
 		expect(reads.find((r) => r.proposal_id === "8")).toMatchObject({ status: "ACCEPTED", executable: 1 });
 		expect((await proposalsTable()).find((p) => p.proposal_id === "7")).toMatchObject({ status: "ACCEPTED", executable: 0 });
+	});
+
+	it("simulates each ACCEPTED proposal's execute in its own call, so one's success does not make another revert", async () => {
+		await writeEvents([...HISTORY, created(SBP, 7n), created(SBP, 8n)]);
+		await rebuild(env.DB);
+		// Both spend the same treasury balance: either alone can execute.
+		const chain = mockChain({
+			multisig: new Map([[GCP_1, multisig()]]),
+			tokenVoting: new Map([
+				["7", tokenVoting({ hasSucceeded: true, spendsTreasury: true })],
+				["8", tokenVoting({ hasSucceeded: true, spendsTreasury: true })],
+			]),
+		});
+		await readProposals(chain.client, env.DB, pin(END));
+		const reads = await readsTable();
+		expect(reads.find((r) => r.proposal_id === "7")).toMatchObject({ status: "ACCEPTED", executable: 1 });
+		expect(reads.find((r) => r.proposal_id === "8")).toMatchObject({ status: "ACCEPTED", executable: 1 });
+		// One batch of getters, then one call per simulation.
+		expect(chain.requests()).toBe(3);
+		expect(chain.seen.filter((c) => c.functionName === "execute").map((c) => c.id)).toEqual(["7", "8"]);
 	});
 
 	it("gives Multisig EXPIRED after endDate even when hasSucceeded is true", async () => {
@@ -369,14 +403,12 @@ describe("readProposals", () => {
 		expect(chain.seen.map((c) => c.functionName).sort()).toEqual(["execute", "getProposal", "getProposal", "hasSucceeded", "hasSucceeded"]);
 		expect(chain.seen.some((c) => c.selector === canExecute)).toBe(false);
 		// The planned list, independently of the mock: only the three functions.
-		const plan = planReads(
-			[
-				{ plugin: GCP, proposal_id: "1", kind: "multisig", end_date: END },
-				{ plugin: SBP, proposal_id: "2", kind: "tokenVoting", end_date: END },
-			],
-			pin(END),
-		);
-		expect(plan.calls.map((c) => c.functionName)).toEqual(["getProposal", "hasSucceeded", "getProposal", "hasSucceeded", "execute"]);
-		expect(plan.calls.some((c) => c.functionName === "canExecute")).toBe(false);
+		const plan = planReads([
+			{ plugin: GCP, proposal_id: "1", kind: "multisig", end_date: END },
+			{ plugin: SBP, proposal_id: "2", kind: "tokenVoting", end_date: END },
+		]);
+		expect(plan.calls.map((c) => c.functionName)).toEqual(["getProposal", "hasSucceeded", "getProposal", "hasSucceeded"]);
+		expect(executeCall({ plugin: SBP, proposal_id: "2" }).functionName).toBe("execute");
+		expect([...plan.calls, executeCall({ plugin: SBP, proposal_id: "2" })].some((c) => c.functionName === "canExecute")).toBe(false);
 	});
 });

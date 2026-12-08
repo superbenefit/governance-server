@@ -1,11 +1,13 @@
 // State reads at the pinned block (docs/PLAN.md §4 Sync step 6, §4 Providers
 // "Pin and state reads").
 //
-// Every contract read of a run is sent as one Multicall3 `aggregate3` call,
+// A list of contract reads is sent as one Multicall3 `aggregate3` call,
 // made with `eth_call` at block `F`. Each sub-call is sent with
-// `allowFailure: true`, so a reverting call (the `execute` simulation) is
-// reported as reverted and does not fail the batch. An empty list makes no
-// RPC call.
+// `allowFailure: true`, so a reverting call is reported as reverted and does
+// not fail the batch. A sub-call that succeeds keeps its state changes for
+// the sub-calls after it, so a call that writes state (the `execute`
+// simulation) must be sent in a readState of its own (status.ts). An empty
+// list makes no RPC call.
 //
 // Providers: PublicNode first, then the archive providers in RPC_URLS order
 // (Pocket, then MEV Blocker). `F` sits close to PublicNode's state window,
