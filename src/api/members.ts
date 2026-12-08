@@ -1,6 +1,6 @@
 // GET /v1/members: the DAOIP-2 members document (docs/PLAN.md §6, route
 // table and Compliance rules, "Extension fields: member"). Two D1 queries in
-// one batch: the DAO's name with asOf, then the memberships with ENS names.
+// one batch: the DAO's name, then the memberships with ENS names.
 //
 // One entry per address across all bodies, in address order. A body is a
 // currently installed plugin, the same set /v1/bodies lists, so members of an
@@ -12,7 +12,7 @@
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { getAddress } from "viem";
 import { CONTEXT, caip10 } from "./daoip2";
-import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, present } from "./http";
 
 export const membershipSchema = z
 	.object({
@@ -45,7 +45,6 @@ export const membersResponse = z
 		type: z.literal("DAO"),
 		name: z.string().optional(),
 		members: z.array(memberSchema),
-		asOf: asOfSchema,
 	})
 	.openapi("Members");
 
@@ -64,7 +63,7 @@ export const membersRoute = createRoute({
 });
 
 /** The row of MEMBERS_HEAD_QUERY. */
-export interface MembersHeadRow extends AsOfRow {
+export interface MembersHeadRow {
 	name: string | null;
 }
 
@@ -81,7 +80,7 @@ export interface MembershipRow {
 	ens: string | null;
 }
 
-export const MEMBERS_HEAD_QUERY = `SELECT d.name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+export const MEMBERS_HEAD_QUERY = "SELECT name FROM dao LIMIT 1";
 
 /** Memberships in installed plugins, by address then prepare order, each with the address's ENS name. */
 export const MEMBERSHIPS_QUERY = `SELECT m.address, m.plugin, m.role, m.weight, m.balance, m.delegate, m.since_tx, m.since_log_index, n.ens
@@ -118,7 +117,7 @@ export function membersOf(head: MembersHeadRow | null, rows: readonly Membership
 		}
 		member.memberships.push(membershipOf(row));
 	}
-	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), members, asOf: asOf(head) };
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), members };
 }
 
 export const membersHandler: RouteHandler<typeof membersRoute, ApiEnv> = async (c) => {

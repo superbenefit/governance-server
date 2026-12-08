@@ -140,7 +140,7 @@ beforeAll(async () => {
 });
 
 describe("GET /v1/members", () => {
-	it("is a DAOIP-2 members document with the https context, type DAO and asOf", async () => {
+	it("is a DAOIP-2 members document with the https context and type DAO, without asOf", async () => {
 		const { response, body } = await getMembers();
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
@@ -148,7 +148,7 @@ describe("GET /v1/members", () => {
 		expect(body["@context"]).toBe("https://www.daostar.org/schemas");
 		expect(body["@context"]).toBe(CONTEXT);
 		expect(body.type).toBe("DAO");
-		expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+		expect(body).not.toHaveProperty("asOf");
 		expect(membersDocument.safeParse(body).success).toBe(true);
 		expect(membersResponse.safeParse(body).success).toBe(true);
 		expect(emptyFields(body)).toEqual([]);
@@ -268,14 +268,14 @@ describe("GET /v1/members", () => {
 });
 
 describe("membersOf", () => {
-	it("is an empty list with no name and an empty asOf before the first sync", () => {
-		const doc = membersOf({ name: null, as_of_block: null, as_of_time: null }, []);
-		expect(doc).toEqual({ "@context": CONTEXT, type: "DAO", members: [], asOf: {} });
-		expect(JSON.parse(JSON.stringify(doc))).toEqual({ "@context": CONTEXT, type: "DAO", members: [], asOf: {} });
+	it("is an empty list with no name before the first sync", () => {
+		const doc = membersOf({ name: null }, []);
+		expect(doc).toEqual({ "@context": CONTEXT, type: "DAO", members: [] });
+		expect(JSON.parse(JSON.stringify(doc))).toEqual({ "@context": CONTEXT, type: "DAO", members: [] });
 	});
 
 	it("omits a holder's delegate when it never delegated and a blank ENS name", () => {
-		const doc = membersOf({ name: "SuperBenefit", as_of_block: 1, as_of_time: 2 }, [
+		const doc = membersOf({ name: "SuperBenefit" }, [
 			{
 				address: OLD_MEMBER,
 				plugin: OLD_PLUGIN,

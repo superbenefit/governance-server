@@ -201,7 +201,7 @@ beforeAll(async () => {
 });
 
 describe("GET /v1/proposals", () => {
-	it("is a DAOIP-2 proposals document with the https context and asOf, and no empty fields", async () => {
+	it("is a DAOIP-2 proposals document with the https context, no asOf and no empty fields", async () => {
 		const { response, body } = await getJson("/v1/proposals");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
@@ -209,7 +209,7 @@ describe("GET /v1/proposals", () => {
 		expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
 		expect(body["@context"]).toBe(CONTEXT);
 		expect(body.type).toBe("DAO");
-		expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+		expect(body).not.toHaveProperty("asOf");
 		expect(proposalsDocument.safeParse(body).success).toBe(true);
 		expect(proposalsResponse.safeParse(body).success).toBe(true);
 		expect(emptyFields(body)).toEqual([]);
@@ -347,7 +347,7 @@ describe("GET /v1/proposals/{slug}", () => {
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(proposalDetailResponse.safeParse(body).success).toBe(true);
 		expect(body["@context"]).toBe(CONTEXT);
-		expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+		expect(body).not.toHaveProperty("asOf");
 		const [item] = (await list()).filter((p) => p.slug === "GCP-1");
 		expect(body).toMatchObject(item!);
 		expect(body.description).toBe(
@@ -422,13 +422,13 @@ describe("GET /v1/proposals/{slug}", () => {
 });
 
 describe("GET /v1/activity", () => {
-	it("is a DAOIP-2 activity log with the https context and asOf, and no empty fields", async () => {
+	it("is a DAOIP-2 activity log with the https context, no asOf and no empty fields", async () => {
 		const { response, body } = await getJson("/v1/activity");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(body["@context"]).toBe(CONTEXT);
 		expect(body.type).toBe("DAO");
-		expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+		expect(body).not.toHaveProperty("asOf");
 		expect(activityLogDocument.safeParse(body).success).toBe(true);
 		expect(activityLogResponse.safeParse(body).success).toBe(true);
 		expect(emptyFields(body)).toEqual([]);

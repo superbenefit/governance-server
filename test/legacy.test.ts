@@ -225,14 +225,14 @@ describe("legacy records", () => {
 	});
 
 	it("gives the description as escaped paragraphs, with no markup from the text", () => {
-		const detail = legacyDetailOf("3-L", {}, data)!;
+		const detail = legacyDetailOf("3-L", data)!;
 		expect(detail.description).toBe("<p>Intro</p><p>Proposal type: treasury/grant</p><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; more</p>");
 		expect(legacyDescription("a\nb\r\n\r\n  \n\nc")).toBe("<p>a<br>b</p><p>c</p>");
 		expect(legacyDescription(" \n ")).toBeUndefined();
 		expect(detail.actions).toEqual([]);
 		expect(detail.activities.map((a) => a.id)).toEqual([`https://snapshot.org/#/superbenefit.eth?voteId=${hex("b4")}`]);
-		expect(legacyDetailOf("4-L", {}, data)).toBeNull();
-		expect(legacyDetailOf("GCP-1", {}, data)).toBeNull();
+		expect(legacyDetailOf("4-L", data)).toBeNull();
+		expect(legacyDetailOf("GCP-1", data)).toBeNull();
 	});
 
 	it("builds the Snapshot page URL on the space URL", () => {

@@ -138,12 +138,12 @@ describe("daoURI extensions", () => {
 		}
 	});
 
-	it("carries asOf and the shared Cache-Control on both routes, and nothing null or empty", async () => {
+	it("carries the shared Cache-Control on both routes, no asOf, and nothing null or empty", async () => {
 		for (const path of ["/v1/bodies", "/v1/status"]) {
 			const { response, body } = await getJson(path);
 			expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 			expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
-			expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+			expect(body).not.toHaveProperty("asOf");
 			expect(emptyFields(body)).toEqual([]);
 			const head = await request(path, { method: "HEAD" });
 			expect(head.status).toBe(200);
@@ -257,9 +257,8 @@ describe("GET /v1/bodies", () => {
 		expect(admin?.permissions.filter((p) => p.permission === "EXECUTE_PROPOSAL_PERMISSION").length).toBe(2);
 	});
 
-	it("is an empty list with an empty asOf before the first sync", () => {
-		const doc = bodiesOf([{ as_of_block: null, as_of_time: null, address: null, kind: null, build: null, slug: null, name: null, settings: null, supported: null, installed_block: null, helpers: null }], []);
-		expect(doc).toEqual({ "@context": CONTEXT, bodies: [], asOf: {} });
+	it("is an empty list before the first sync", () => {
+		expect(bodiesOf([], [])).toEqual({ "@context": CONTEXT, bodies: [] });
 	});
 });
 
@@ -321,7 +320,7 @@ describe("GET /v1/status", () => {
 		const doc = statusOf(null, [], { PUBLIC_URL: `${env.PUBLIC_URL}/` });
 		expect(doc.status.registration).toEqual({ expected: `${env.PUBLIC_URL}/v1/dao`, points_here: false });
 		const json = JSON.parse(JSON.stringify(doc)) as Json;
-		expect(json.asOf).toEqual({});
+		expect(json).not.toHaveProperty("asOf");
 		expect(json.status).toEqual({
 			unsupported_plugins: [],
 			untyped_proposals: [],

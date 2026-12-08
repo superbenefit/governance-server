@@ -13,7 +13,7 @@ import { TYPE_REPORT_QUERY, type TypeReportRow, typeReport } from "../sync/apply
 import { pluginLabel } from "./contracts";
 import { daoRoute } from "./dao";
 import { aragonProposalId, CONTEXT, caip10 } from "./daoip2";
-import { absolute, AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+import { absolute, type ApiEnv, errorSchema, present } from "./http";
 
 const proposalRef = {
 	slug: z.string().openapi({ example: "GCP-1" }),
@@ -55,7 +55,6 @@ export const statusResponse = z
 	.object({
 		"@context": z.literal(CONTEXT),
 		status: statusSchema,
-		asOf: asOfSchema,
 	})
 	.openapi("StatusDocument");
 
@@ -83,7 +82,9 @@ interface UnsupportedPlugin {
 	uninstalled_block: number | null;
 }
 
-export interface StatusHeadRow extends AsOfRow {
+export interface StatusHeadRow {
+	cursor_block: number | null;
+	synced_at: number | null;
 	last_error: string | null;
 	dao_uri: string | null;
 	/** JSON array of UnsupportedPlugin, in prepare order. */
@@ -112,8 +113,8 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 	return {
 		"@context": CONTEXT,
 		status: {
-			cursor_block: head?.as_of_block ?? undefined,
-			synced_at: head?.as_of_time ?? undefined,
+			cursor_block: head?.cursor_block ?? undefined,
+			synced_at: head?.synced_at ?? undefined,
 			last_error: present(head?.last_error),
 			unsupported_plugins: unsupportedOf(head?.unsupported ?? null).map((p) => ({
 				id: caip10(p.address),
@@ -127,12 +128,11 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 			invalid_type_declarations: report.invalidTypes.map((d) => ({ ...ref(d.slug), value: d.value })),
 			registration: { dao_uri: daoUri, expected, points_here: daoUri === expected },
 		},
-		asOf: asOf(head),
 	};
 }
 
 /** sync_state, the dao row's daoURI and the unsupported plugins (prepare order) as a JSON array. */
-export const STATUS_QUERY = `SELECT ${AS_OF_COLUMNS}, s.last_error, d.dao_uri,
+export const STATUS_QUERY = `SELECT s.cursor_block, s.synced_at, s.last_error, d.dao_uri,
 	(SELECT json_group_array(json_object('address', address, 'kind', kind, 'build', build, 'slug', slug, 'name', name,
 		'installed_block', installed_block, 'uninstalled_block', uninstalled_block))
 	 FROM (SELECT * FROM plugins WHERE supported = 0 ORDER BY rowid)) AS unsupported

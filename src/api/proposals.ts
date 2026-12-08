@@ -30,7 +30,7 @@ import { aragonAppUrl } from "../sync/proposals";
 import { ACTIVITY_COLUMNS, type ActivityQueryRow, activityOf, activitySchema } from "./activity";
 import { CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { SNAPSHOT_SOURCE, legacyDetailOf, legacyProposals } from "./legacy";
-import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorBody, errorSchema, present } from "./http";
+import { type ApiEnv, errorBody, errorSchema, present } from "./http";
 
 /**
  * A proposal slug: an on-chain `<prefix>-<n>` (GCP-1, ADMIN-4, or the
@@ -113,7 +113,6 @@ export const proposalsResponse = z
 		type: z.literal("DAO"),
 		name: z.string().optional(),
 		proposals: z.array(proposalSchema),
-		asOf: asOfSchema,
 	})
 	.openapi("Proposals");
 
@@ -124,7 +123,6 @@ export const proposalDetailResponse = z
 		description: z.string().optional().openapi({ description: "Sanitized HTML; omitted when there is none." }),
 		actions: z.array(actionSchema),
 		activities: z.array(activitySchema),
-		asOf: asOfSchema,
 	})
 	.openapi("ProposalDetail");
 
@@ -164,7 +162,7 @@ export const proposalRoute = createRoute({
 });
 
 /** The row of PROPOSALS_HEAD_QUERY. */
-export interface ProposalsHeadRow extends AsOfRow {
+export interface ProposalsHeadRow {
 	name: string | null;
 }
 
@@ -190,16 +188,12 @@ export interface ProposalQueryRow {
 	executed_log_index: number | null;
 }
 
-/** The detail row: asOf, the proposal (all null when the slug is unknown) and its description. */
-export interface ProposalDetailRow extends AsOfRow, Omit<ProposalQueryRow, "plugin" | "proposal_id" | "slug" | "created_tx"> {
-	plugin: string | null;
-	proposal_id: string | null;
-	slug: string | null;
-	created_tx: string | null;
+/** The detail row: the proposal and its description. */
+export interface ProposalDetailRow extends ProposalQueryRow {
 	description: string | null;
 }
 
-export const PROPOSALS_HEAD_QUERY = `SELECT d.name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+export const PROPOSALS_HEAD_QUERY = "SELECT name FROM dao LIMIT 1";
 
 /** The proposals columns proposalOf() needs, with the creation and execution log indexes from activities. */
 const PROPOSAL_COLUMNS = `p.plugin, p.proposal_id, p.slug, p.status, p.executable, p.proposal_type, p.proposal_type_source, p.title, p.summary,
@@ -210,9 +204,8 @@ p.actions, p.tally, p.start_date, p.end_date, p.created_tx, p.executed_tx, p.met
 /** Every proposal in creation order (the rebuild inserts them in that order). */
 export const PROPOSALS_QUERY = `SELECT ${PROPOSAL_COLUMNS} FROM proposals p ORDER BY p.rowid`;
 
-/** asOf and the proposal with slug ?1 (null columns when there is none). */
-export const PROPOSAL_QUERY = `SELECT ${AS_OF_COLUMNS}, ${PROPOSAL_COLUMNS}, p.description
-FROM sync_state s LEFT JOIN proposals p ON p.slug = ?1 LIMIT 1`;
+/** The proposal with slug ?1; no row when there is none. */
+export const PROPOSAL_QUERY = `SELECT ${PROPOSAL_COLUMNS}, p.description FROM proposals p WHERE p.slug = ?1`;
 
 /** The activities of the proposal with slug ?1, in (block, log index) order. */
 export const PROPOSAL_ACTIVITIES_QUERY = `SELECT ${ACTIVITY_COLUMNS}
@@ -298,20 +291,19 @@ export function proposalOf(row: ProposalQueryRow): Proposal {
 
 /** The proposals document from the two queries' rows, with the legacy Snapshot proposals appended. */
 export function proposalsOf(head: ProposalsHeadRow | null, rows: readonly ProposalQueryRow[], legacy: readonly Proposal[] = legacyProposals()): ProposalsResponse {
-	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), proposals: [...rows.map(proposalOf), ...legacy], asOf: asOf(head) };
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), proposals: [...rows.map(proposalOf), ...legacy] };
 }
 
-/** The detail document, or null when the row names no proposal. */
+/** The detail document, or null when there is no row. */
 export function proposalDetailOf(row: ProposalDetailRow | null, activities: readonly ActivityQueryRow[]): ProposalDetailResponse | null {
-	if (row === null || row.plugin === null || row.proposal_id === null || row.slug === null || row.created_tx === null) return null;
-	const proposal = proposalOf({ ...row, plugin: row.plugin, proposal_id: row.proposal_id, slug: row.slug, created_tx: row.created_tx });
+	if (row === null) return null;
+	const proposal = proposalOf(row);
 	return {
 		"@context": CONTEXT,
 		...proposal,
 		description: present(row.description),
 		actions: storedActions(row.actions).map(actionOf),
 		activities: activities.map(activityOf),
-		asOf: asOf(row),
 	};
 }
 
@@ -330,7 +322,7 @@ export const proposalHandler: RouteHandler<typeof proposalRoute, ApiEnv> = async
 	]);
 	const head = ((row?.results ?? [])[0] as ProposalDetailRow | undefined) ?? null;
 	// D1 holds on-chain proposals only; a `-L` slug is answered from the bundled Snapshot export.
-	const detail = proposalDetailOf(head, (activities?.results ?? []) as ActivityQueryRow[]) ?? legacyDetailOf(slug, asOf(head));
+	const detail = proposalDetailOf(head, (activities?.results ?? []) as ActivityQueryRow[]) ?? legacyDetailOf(slug);
 	if (detail === null) return c.json(errorBody("not_found"), 404);
 	return c.json(detail, 200);
 };

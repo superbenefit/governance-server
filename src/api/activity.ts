@@ -1,6 +1,6 @@
 // GET /v1/activity: the DAOIP-2 activity log (docs/PLAN.md §6, route table,
 // Compliance rules "Ids" and "Extension fields: activity"). Two D1 queries in
-// one batch: the DAO's name with asOf, then every activity with its
+// one batch: the DAO's name, then every activity with its
 // proposal's plugin and on-chain id.
 //
 // One entry per proposal creation, vote, approval and execution log, in
@@ -20,7 +20,7 @@
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { CHAIN_ID, CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { legacyActivities } from "./legacy";
-import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, present } from "./http";
 
 export const activitySchema = z
 	.object({
@@ -56,7 +56,6 @@ export const activityLogResponse = z
 		type: z.literal("DAO"),
 		name: z.string().optional(),
 		activities: z.array(activitySchema),
-		asOf: asOfSchema,
 	})
 	.openapi("ActivityLog");
 
@@ -74,7 +73,7 @@ export const activityRoute = createRoute({
 });
 
 /** The row of ACTIVITY_HEAD_QUERY. */
-export interface ActivityHeadRow extends AsOfRow {
+export interface ActivityHeadRow {
 	name: string | null;
 }
 
@@ -94,7 +93,7 @@ export interface ActivityQueryRow {
 	proposal_id: string;
 }
 
-export const ACTIVITY_HEAD_QUERY = `SELECT d.name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+export const ACTIVITY_HEAD_QUERY = "SELECT name FROM dao LIMIT 1";
 
 /** The columns activityOf() needs, from `activities a JOIN proposals p`. */
 export const ACTIVITY_COLUMNS =
@@ -130,7 +129,7 @@ export function activityOf(row: ActivityQueryRow): Activity {
 
 /** The activity log from the two queries' rows, with the legacy Snapshot votes appended. */
 export function activityLogOf(head: ActivityHeadRow | null, rows: readonly ActivityQueryRow[], legacy: readonly Activity[] = legacyActivities()): ActivityLogResponse {
-	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), activities: [...rows.map(activityOf), ...legacy], asOf: asOf(head) };
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), activities: [...rows.map(activityOf), ...legacy] };
 }
 
 export const activityHandler: RouteHandler<typeof activityRoute, ApiEnv> = async (c) => {

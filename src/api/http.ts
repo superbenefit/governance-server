@@ -1,6 +1,6 @@
 // Rules every API route shares (docs/PLAN.md §6, Compliance rules and
-// Serving): headers, GET/HEAD only, the JSON error shape, `asOf`, absolute
-// URIs and omitted empty fields. Handlers read D1 only; nothing here makes an
+// Serving): headers, GET/HEAD only, the JSON error shape, absolute URIs and
+// omitted empty fields. Handlers read D1 only; nothing here makes an
 // outbound request.
 
 import { z } from "@hono/zod-openapi";
@@ -72,29 +72,6 @@ export const shared: MiddlewareHandler<ApiEnv> = async (c, next) => {
 	headers.set("Access-Control-Allow-Origin", "*");
 	headers.delete("Access-Control-Allow-Credentials");
 };
-
-/** The `asOf` extension of every document: the data's block and sync time. */
-export const asOfSchema = z
-	.object({
-		block: z.int().optional().openapi({ description: "The finalized block the data has been synced to." }),
-		time: z.int().optional().openapi({ description: "When the last successful sync finished, Unix seconds." }),
-	})
-	.openapi("AsOf", { description: "Both fields are omitted before the first sync." });
-
-export type AsOf = z.infer<typeof asOfSchema>;
-
-/** The sync_state columns a handler selects, aliased, for asOf(). */
-export const AS_OF_COLUMNS = "s.cursor_block AS as_of_block, s.synced_at AS as_of_time";
-
-export interface AsOfRow {
-	as_of_block: number | null;
-	as_of_time: number | null;
-}
-
-/** `asOf` from the sync_state columns; a missing value is omitted. */
-export function asOf(row: AsOfRow | null): AsOf {
-	return { block: row?.as_of_block ?? undefined, time: row?.as_of_time ?? undefined };
-}
 
 /** A stored text value, or undefined (omitted from JSON) when it is null or "". */
 export function present(value: string | null | undefined): string | undefined {

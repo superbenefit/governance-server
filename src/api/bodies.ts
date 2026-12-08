@@ -1,6 +1,6 @@
 // GET /v1/bodies: the bodies extension document (docs/PLAN.md §6, route
 // table and Compliance rules, "Extension fields: body"). Two D1 queries in
-// one batch: the installed plugins with asOf, then the permissions.
+// one batch: the installed plugins, then the permissions.
 //
 // A body is a currently installed plugin (installed_block set, not
 // uninstalled), in prepare order: the same set /v1/contracts lists. Its
@@ -14,7 +14,7 @@ import { type Hex, keccak256, toBytes } from "viem";
 import { ANY_ADDR } from "../sync/permissions";
 import { pluginDescription, pluginLabel } from "./contracts";
 import { CONTEXT, caip10 } from "./daoip2";
-import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, present } from "./http";
 
 /** How ANY_ADDR (OSx's "anyone") is written in place of an id. */
 export const ANY_ADDR_ID = "ANY_ADDR" as const;
@@ -117,7 +117,6 @@ export const bodiesResponse = z
 	.object({
 		"@context": z.literal(CONTEXT),
 		bodies: z.array(bodySchema),
-		asOf: asOfSchema,
 	})
 	.openapi("Bodies");
 
@@ -136,8 +135,8 @@ export const bodiesRoute = createRoute({
 	},
 });
 
-/** A row of BODIES_QUERY: asOf on every row; the plugin columns are null when no plugin is installed. */
-export interface BodyRow extends AsOfRow {
+/** A row of BODIES_QUERY: an installed plugin (GOVERNANCE_QUERY also gives one all-null row when none is). */
+export interface BodyRow {
 	address: string | null;
 	kind: string | null;
 	build: string | null;
@@ -230,13 +229,12 @@ export function bodiesOf(rows: readonly BodyRow[], permissions: readonly Permiss
 				.map(permissionOf),
 		});
 	}
-	return { "@context": CONTEXT, bodies, asOf: asOf(rows[0] ?? null) };
+	return { "@context": CONTEXT, bodies };
 }
 
-/** The installed plugins in prepare order, each row with asOf; one all-null plugin row when none is installed. */
-export const BODIES_QUERY = `SELECT ${AS_OF_COLUMNS}, p.address, p.kind, p.build, p.slug, p.name, p.settings, p.supported, p.installed_block, p.helpers
-FROM sync_state s
-LEFT JOIN plugins p ON p.installed_block IS NOT NULL AND p.uninstalled_block IS NULL
+/** The installed plugins in prepare order. */
+export const BODIES_QUERY = `SELECT p.address, p.kind, p.build, p.slug, p.name, p.settings, p.supported, p.installed_block, p.helpers
+FROM plugins p WHERE p.installed_block IS NOT NULL AND p.uninstalled_block IS NULL
 ORDER BY p.rowid`;
 
 export const PERMISSIONS_QUERY = `SELECT where_addr, who_addr, permission_id, condition_addr, condition_state, granted_tx, granted_log_index

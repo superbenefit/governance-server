@@ -62,9 +62,6 @@
             "type": "string",
             "format": "uri",
             "description": "Extension: the governance site."
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
@@ -77,23 +74,8 @@
           "contractsURI",
           "bodiesURI",
           "statusURI",
-          "homepage",
-          "asOf"
+          "homepage"
         ]
-      },
-      "AsOf": {
-        "type": "object",
-        "properties": {
-          "block": {
-            "type": "integer",
-            "description": "The finalized block the data has been synced to."
-          },
-          "time": {
-            "type": "integer",
-            "description": "When the last successful sync finished, Unix seconds."
-          }
-        },
-        "description": "Both fields are omitted before the first sync."
       },
       "Error": {
         "type": "object",
@@ -148,16 +130,12 @@
             "items": {
               "$ref": "#/components/schemas/Member"
             }
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
           "@context",
           "type",
-          "members",
-          "asOf"
+          "members"
         ]
       },
       "Member": {
@@ -262,16 +240,12 @@
             "items": {
               "$ref": "#/components/schemas/Proposal"
             }
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
           "@context",
           "type",
-          "proposals",
-          "asOf"
+          "proposals"
         ]
       },
       "Proposal": {
@@ -580,9 +554,6 @@
             "items": {
               "$ref": "#/components/schemas/Activity"
             }
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
@@ -594,8 +565,7 @@
           "source",
           "links",
           "actions",
-          "activities",
-          "asOf"
+          "activities"
         ]
       },
       "Action": {
@@ -758,16 +728,12 @@
             "items": {
               "$ref": "#/components/schemas/Activity"
             }
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
           "@context",
           "type",
-          "activities",
-          "asOf"
+          "activities"
         ]
       },
       "Contracts": {
@@ -784,15 +750,11 @@
             "items": {
               "$ref": "#/components/schemas/Contract"
             }
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
           "@context",
-          "contracts",
-          "asOf"
+          "contracts"
         ]
       },
       "Contract": {
@@ -828,15 +790,11 @@
             "items": {
               "$ref": "#/components/schemas/Body"
             }
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
           "@context",
-          "bodies",
-          "asOf"
+          "bodies"
         ]
       },
       "Body": {
@@ -1016,15 +974,11 @@
           },
           "status": {
             "$ref": "#/components/schemas/Status"
-          },
-          "asOf": {
-            "$ref": "#/components/schemas/AsOf"
           }
         },
         "required": [
           "@context",
-          "status",
-          "asOf"
+          "status"
         ]
       },
       "Status": {

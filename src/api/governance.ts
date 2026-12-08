@@ -11,7 +11,7 @@ import { formatUnits, getAddress } from "viem";
 import { DAO_ADDRESS } from "../sync/dao";
 import { ANY_ADDR_ID, type Body, type BodyPermission, type BodyRow, bodiesOf, PERMISSIONS_QUERY, type PermissionQueryRow, permissionOf, partyId } from "./bodies";
 import { helperLabel } from "./contracts";
-import { absolute, AS_OF_COLUMNS, type ApiEnv, type AsOf, asOf, errorSchema, present } from "./http";
+import { absolute, type ApiEnv, errorSchema, present } from "./http";
 
 export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
@@ -47,9 +47,9 @@ export interface GovernanceRow extends BodyRow {
 }
 
 /** The installed plugins in prepare order with their members count; one all-null plugin row when none is installed. */
-export const GOVERNANCE_QUERY = `SELECT ${AS_OF_COLUMNS}, d.name AS dao_name, p.address, p.kind, p.build, p.slug, p.name, p.settings, p.supported, p.installed_block, p.helpers,
+export const GOVERNANCE_QUERY = `SELECT d.name AS dao_name, p.address, p.kind, p.build, p.slug, p.name, p.settings, p.supported, p.installed_block, p.helpers,
 (SELECT count(*) FROM members m WHERE m.plugin = p.address) AS member_count
-FROM sync_state s
+FROM (SELECT 1)
 LEFT JOIN dao d ON 1
 LEFT JOIN plugins p ON p.installed_block IS NOT NULL AND p.uninstalled_block IS NULL
 ORDER BY p.rowid`;
@@ -228,10 +228,6 @@ export function settingsLines(body: Body, memberCount: number, names: ReadonlyMa
 	return lines;
 }
 
-function timeText(time: number): string {
-	return `${new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-}
-
 export interface GovernanceInput {
 	daoName: string | undefined;
 	bodies: readonly Body[];
@@ -239,7 +235,6 @@ export interface GovernanceInput {
 	memberCounts: ReadonlyMap<string, number>;
 	/** Every current grant, already in the /v1/bodies encoding. */
 	permissions: readonly BodyPermission[];
-	asOf: AsOf;
 }
 
 const key = (p: BodyPermission) => `${p.where} ${p.who} ${p.permissionId}`;
@@ -252,13 +247,7 @@ export function governanceMarkdown(input: GovernanceInput, env: Pick<Env, "PUBLI
 	const out: string[] = [];
 
 	out.push(`# ${escapeMarkdown(daoName)} governance`, "");
-	const block = input.asOf.block;
-	if (block === undefined) {
-		out.push("No chain data has been synced yet.", "");
-	} else {
-		const time = input.asOf.time === undefined ? "" : `, last synced ${timeText(input.asOf.time)}`;
-		out.push(`Who can do what in the DAO ${code(getAddress(DAO_ADDRESS))} on Ethereum mainnet, as of finalized block ${block}${time}.`, "");
-	}
+	out.push(`Who can do what in the DAO ${code(getAddress(DAO_ADDRESS))} on Ethereum mainnet.`, "");
 	out.push(
 		`This document is generated from the same data as the [bodies document](${absolute(env.PUBLIC_URL, "/v1/bodies")}), which also gives each grant's evidence.`,
 		"",
@@ -309,7 +298,6 @@ export function governanceOf(rows: readonly GovernanceRow[], permissionRows: rea
 			bodies: doc.bodies,
 			memberCounts,
 			permissions: permissionRows.map(permissionOf),
-			asOf: asOf(rows[0] ?? null),
 		},
 		env,
 	);

@@ -99,7 +99,7 @@ describe("GET /v1/dao", () => {
 		}
 		expect(body.contractsURI).toBe(`${env.PUBLIC_URL}/v1/contracts`);
 		expect(body.governanceURI).toBe(`${env.PUBLIC_URL}/v1/governance.md`);
-		expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+		expect(body).not.toHaveProperty("asOf");
 		expect(daoDocument.safeParse(body).success).toBe(true);
 		expect(emptyFields(body)).toEqual([]);
 	});
@@ -150,7 +150,7 @@ describe("GET /v1/contracts", () => {
 		expect(ids).toContain(`eip155:1:${getAddress(SPRB)}`);
 		expect(ids.map((id) => id.toLowerCase())).not.toContain(`eip155:1:${PLUGIN_SETUP_PROCESSOR_ADDRESS}`);
 		expect(contracts.find((c) => c.id.toLowerCase().endsWith(SPRB))?.name).toMatch(/token$/);
-		expect(body.asOf).toEqual({ block: LAST, time: SYNCED_AT });
+		expect(body).not.toHaveProperty("asOf");
 		expect(emptyFields(body)).toEqual([]);
 	});
 
@@ -171,7 +171,7 @@ describe("GET /v1/contracts", () => {
 	});
 
 	it("leaves an uninstalled plugin and the PluginSetupProcessor out even when the tables name them", () => {
-		const head = { dao_name: null, as_of_block: null, as_of_time: null };
+		const head = { dao_name: null };
 		const plugin = { role: "plugin" as const, kind: "multisig", build: "1.3", slug: null, name: "", helpers: `["${PLUGIN_SETUP_PROCESSOR_ADDRESS}"]` };
 		const doc = contractsOf(head, [
 			{ ...plugin, address: GCP },
@@ -180,7 +180,7 @@ describe("GET /v1/contracts", () => {
 		expect(doc.contracts.map((c) => c.id)).toEqual([`eip155:1:${getAddress(DAO_ADDRESS)}`, `eip155:1:${getAddress(GCP)}`]);
 		// A null DAO name and a blank plugin name fall back to fixed labels; nothing is null or "".
 		expect(doc.contracts.map((c) => c.name)).toEqual(["DAO", "Multisig plugin 0x05e7…6020"]);
-		expect(doc.asOf).toEqual({});
+		expect(doc).not.toHaveProperty("asOf");
 		expect(emptyFields(JSON.parse(JSON.stringify(doc)))).toEqual([]);
 	});
 });
@@ -254,20 +254,9 @@ describe("shared rules", () => {
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
-	it("gives asOf as an empty object, and no null or \"\", before the first sync", async () => {
+	it("has no asOf and no null or \"\" before the first sync", () => {
 		const doc = JSON.parse(JSON.stringify(daoDocumentOf(null, env))) as Record<string, unknown>;
-		expect(doc.asOf).toEqual({});
+		expect(doc).not.toHaveProperty("asOf");
 		expect(emptyFields(doc)).toEqual([]);
-		const db = env.DB;
-		await db.prepare("UPDATE sync_state SET cursor_block = NULL, synced_at = NULL").run();
-		try {
-			for (const path of ["/v1/dao", "/v1/contracts"]) {
-				const { body } = await getJson(path);
-				expect(body.asOf).toEqual({});
-				expect(emptyFields(body)).toEqual([]);
-			}
-		} finally {
-			await db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?").bind(LAST, SYNCED_AT).run();
-		}
 	});
 });

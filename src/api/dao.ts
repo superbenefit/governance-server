@@ -2,7 +2,7 @@
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { DAO_CONTEXT } from "./daoip2";
-import { absolute, AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+import { absolute, type ApiEnv, errorSchema, present } from "./http";
 
 /** The standard's subsidiary URIs plus our two extensions, as paths under PUBLIC_URL. */
 export const DAO_URI_PATHS = {
@@ -31,7 +31,6 @@ export const daoResponse = z
 		bodiesURI: absoluteUri.openapi({ description: "Extension: the governance bodies document." }),
 		statusURI: absoluteUri.openapi({ description: "Extension: the sync status document." }),
 		homepage: z.url().openapi({ description: "Extension: the governance site." }),
-		asOf: asOfSchema,
 	})
 	.openapi("Dao");
 
@@ -47,7 +46,7 @@ export const daoRoute = createRoute({
 	},
 });
 
-interface DaoQueryRow extends AsOfRow {
+interface DaoQueryRow {
 	name: string | null;
 	description: string | null;
 }
@@ -68,11 +67,10 @@ export function daoDocumentOf(row: DaoQueryRow | null, env: Pick<Env, "PUBLIC_UR
 		bodiesURI: uri(DAO_URI_PATHS.bodiesURI),
 		statusURI: uri(DAO_URI_PATHS.statusURI),
 		homepage: env.SITE_URL,
-		asOf: asOf(row),
 	};
 }
 
 export const daoHandler: RouteHandler<typeof daoRoute, ApiEnv> = async (c) => {
-	const row = await c.env.DB.prepare(`SELECT d.name, d.description, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`).first<DaoQueryRow>();
+	const row = await c.env.DB.prepare("SELECT name, description FROM dao LIMIT 1").first<DaoQueryRow>();
 	return c.json(daoDocumentOf(row, c.env), 200);
 };

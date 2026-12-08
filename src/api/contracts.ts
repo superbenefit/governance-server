@@ -8,7 +8,7 @@ import { getAddress } from "viem";
 import { DAO_ADDRESS, PLUGIN_SETUP_PROCESSOR_ADDRESS } from "../sync/dao";
 import { SUPPORTED_BUILDS } from "../sync/discovery";
 import { CONTEXT, caip10 } from "./daoip2";
-import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, present } from "./http";
 
 export const contractSchema = z
 	.object({
@@ -22,7 +22,6 @@ export const contractsResponse = z
 	.object({
 		"@context": z.literal(CONTEXT),
 		contracts: z.array(contractSchema),
-		asOf: asOfSchema,
 	})
 	.openapi("Contracts");
 
@@ -39,7 +38,7 @@ export const contractsRoute = createRoute({
 	},
 });
 
-interface HeadRow extends AsOfRow {
+interface HeadRow {
 	dao_name: string | null;
 }
 
@@ -131,10 +130,10 @@ export function contractsOf(head: HeadRow | null, rows: readonly ContractRow[]):
 		if (row.role !== "condition") continue;
 		add(row.address, () => ({ id: caip10(row.address), name: "Permission condition", description: "Condition contract that limits a permission the DAO granted." }));
 	}
-	return { "@context": CONTEXT, contracts, asOf: asOf(head) };
+	return { "@context": CONTEXT, contracts };
 }
 
-const HEAD_QUERY = `SELECT d.name AS dao_name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+const HEAD_QUERY = "SELECT name AS dao_name FROM dao LIMIT 1";
 
 /** Installed plugins in prepare order, then the distinct conditions of current grants. */
 const CONTRACTS_QUERY = `

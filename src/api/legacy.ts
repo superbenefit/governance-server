@@ -22,7 +22,6 @@ import { declaredType } from "../sync/proposal-type";
 import type { Activity } from "./activity";
 import { CONTEXT, SNAPSHOT_SPACE_URL, caip10, snapshotProposalId, snapshotVoteId } from "./daoip2";
 import type { Proposal, ProposalDetailResponse } from "./proposals";
-import type { AsOf } from "./http";
 
 /** The bundled export. */
 export const SNAPSHOT: SnapshotExport = raw as SnapshotExport;
@@ -119,7 +118,7 @@ export function legacyActivities(data: SnapshotExport = SNAPSHOT): Activity[] {
 }
 
 /** The detail document of a legacy slug, or null when there is no such proposal. */
-export function legacyDetailOf(slug: string, asOf: AsOf, data: SnapshotExport = SNAPSHOT): ProposalDetailResponse | null {
+export function legacyDetailOf(slug: string, data: SnapshotExport = SNAPSHOT): ProposalDetailResponse | null {
 	const match = /^([1-9][0-9]*)-L$/.exec(slug);
 	if (match === null) return null;
 	const n = Number(match[1]);
@@ -131,6 +130,5 @@ export function legacyDetailOf(slug: string, asOf: AsOf, data: SnapshotExport = 
 		description: legacyDescription(proposal.body),
 		actions: [],
 		activities: data.votes.filter((v) => v.proposal === proposal.id).map((vote) => legacyActivityOf(vote, proposal, slug)),
-		asOf,
 	};
 }

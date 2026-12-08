@@ -138,7 +138,8 @@ describe("GET /v1/governance.md", () => {
 		expect(headings).toEqual(["ADMIN", "General Circle (GCP)", "Operational Governance (CELL)", "Community Governance (SBP)"]);
 		expect(section(doc, "ADMIN")).toContain("Members: **2** admins.");
 		expect(section(doc, "Community Governance")).toContain("Members: **57** token holders");
-		expect(doc).toContain(`as of finalized block ${LAST}`);
+		expect(doc).toContain("Who can do what in the DAO `0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD` on Ethereum mainnet.");
+		expect(doc).not.toMatch(/as of|synced/);
 	});
 
 	it("shows GCP's minApprovals 3 and its 6 signers", async () => {
@@ -225,12 +226,11 @@ describe("GET /v1/governance.md", () => {
 });
 
 describe("governanceOf", () => {
-	const nullRow = { as_of_block: null, as_of_time: null, dao_name: null, member_count: null, address: null, kind: null, build: null, slug: null, name: null, settings: null, supported: null, installed_block: null, helpers: null };
+	const nullRow = { dao_name: null, member_count: null, address: null, kind: null, build: null, slug: null, name: null, settings: null, supported: null, installed_block: null, helpers: null };
 
 	it("still has a title and the site links before the first sync, with a trailing slash on SITE_URL", () => {
 		const doc = governanceOf([nullRow], [], { PUBLIC_URL: env.PUBLIC_URL, SITE_URL: `${env.SITE_URL}/` });
 		expect(doc).toContain("# DAO governance");
-		expect(doc).toContain("No chain data has been synced yet.");
 		expect(doc).toContain("No governance body is installed.");
 		expect(doc).toContain(`[Agreements](${env.SITE_URL}/agreements/)`);
 		expect(doc).toContain(`[Policies](${env.SITE_URL}/policies/)`);
@@ -240,8 +240,6 @@ describe("governanceOf", () => {
 	it("escapes Markdown in names from metadata and notes an unsupported body", () => {
 		const row = {
 			...nullRow,
-			as_of_block: 1,
-			as_of_time: 0,
 			dao_name: "Evil *DAO*",
 			member_count: 0,
 			address: "0x1111111111111111111111111111111111111111",
