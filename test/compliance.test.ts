@@ -18,6 +18,8 @@ import {
 	isChecksummedCaip10,
 	isProposalId,
 	type ListDocument,
+	SNAPSHOT_PROPOSAL_ID_PATTERN,
+	SNAPSHOT_VOTE_ID_PATTERN,
 	snapshotProposalId,
 	snapshotVoteId,
 	STANDARD_DAO_URI_FIELDS,
@@ -129,6 +131,12 @@ describe("every list route complies with DAOIP-2", () => {
 		expect(complianceProblems(kind, doc(kind))).toEqual([]);
 	});
 
+	it("includes the legacy Snapshot records", () => {
+		const legacy = list("proposals", "proposals").filter((p) => p.source === "snapshot");
+		expect(legacy.map((p) => p.slug)).toEqual(Array.from({ length: 16 }, (_, i) => `${i + 1}-L`));
+		expect(list("activity", "activities").filter((a) => SNAPSHOT_VOTE_ID_PATTERN.test(String(a.id)))).toHaveLength(101);
+	});
+
 	it("checks real, non-empty lists", () => {
 		expect(list("members", "members").length).toBeGreaterThan(0);
 		expect(list("proposals", "proposals").length).toBeGreaterThan(0);
@@ -141,7 +149,7 @@ describe("every list route complies with DAOIP-2", () => {
 		for (const m of list("members", "members")) expect(isChecksummedCaip10(String(m.id)), String(m.id)).toBe(true);
 		for (const c of list("contracts", "contracts")) expect(isChecksummedCaip10(String(c.id)), String(c.id)).toBe(true);
 		for (const p of list("proposals", "proposals")) {
-			expect(String(p.id)).toMatch(/^eip155:1:0x[0-9a-fA-F]{40}\?proposalId=(0|[1-9][0-9]*)$/);
+			expect(String(p.id)).toMatch(p.source === "snapshot" ? SNAPSHOT_PROPOSAL_ID_PATTERN : /^eip155:1:0x[0-9a-fA-F]{40}\?proposalId=(0|[1-9][0-9]*)$/);
 			expect(isProposalId(String(p.id))).toBe(true);
 			for (const call of p.calls as Json[]) {
 				expect(isChecksummedAddress(String(call.from))).toBe(true);
@@ -150,7 +158,7 @@ describe("every list route complies with DAOIP-2", () => {
 		}
 		const proposalIds = new Set(list("proposals", "proposals").map((p) => p.id));
 		for (const a of list("activity", "activities")) {
-			expect(String(a.id)).toMatch(ACTIVITY_ID_PATTERN);
+			expect(String(a.id)).toMatch(String(a.id).startsWith("eip155:") ? ACTIVITY_ID_PATTERN : SNAPSHOT_VOTE_ID_PATTERN);
 			expect(proposalIds.has((a.proposal as Json).id)).toBe(true);
 			expect(isChecksummedCaip10(String((a.member as Json).id))).toBe(true);
 		}

@@ -285,7 +285,7 @@
           },
           "id": {
             "type": "string",
-            "description": "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>."
+            "description": "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>."
           },
           "name": {
             "type": "string",
@@ -293,11 +293,11 @@
           },
           "contentURI": {
             "type": "string",
-            "description": "ipfs://<metadata CID>."
+            "description": "ipfs://<metadata CID>; for a legacy proposal its Snapshot page."
           },
           "status": {
             "type": "string",
-            "description": "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED; omitted before the first read.",
+            "description": "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED, omitted before the first read; for a legacy proposal Snapshot's final state (closed).",
             "example": "EXECUTED"
           },
           "proposal-type": {
@@ -313,17 +313,20 @@
           },
           "slug": {
             "type": "string",
+            "description": "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.",
             "example": "GCP-1"
           },
           "body": {
             "type": "string",
-            "description": "CAIP-10 id of the plugin, as in /v1/bodies."
+            "description": "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal."
           },
           "source": {
             "type": "string",
             "enum": [
-              "aragon"
-            ]
+              "aragon",
+              "snapshot"
+            ],
+            "description": "aragon (on chain) or snapshot (legacy, off chain)."
           },
           "proposalTypeSource": {
             "type": "string",
@@ -342,7 +345,7 @@
           "tally": {
             "type": "object",
             "additionalProperties": {},
-            "description": "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}."
+            "description": "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}; for a legacy proposal each choice's final Snapshot score."
           },
           "startDate": {
             "type": "integer",
@@ -365,19 +368,20 @@
             "required": [
               "created"
             ],
-            "description": "The ProposalCreated log, and the ProposalExecuted log once executed."
+            "description": "The ProposalCreated log, and the ProposalExecuted log once executed; omitted for a legacy proposal."
           },
           "links": {
             "type": "object",
             "properties": {
               "aragon": {
                 "type": "string",
-                "description": "The proposal's page in the Aragon app."
+                "description": "The proposal's page in the Aragon app (on-chain proposals)."
+              },
+              "snapshot": {
+                "type": "string",
+                "description": "The proposal's Snapshot page (legacy proposals)."
               }
-            },
-            "required": [
-              "aragon"
-            ]
+            }
           }
         },
         "required": [
@@ -385,9 +389,7 @@
           "id",
           "calls",
           "slug",
-          "body",
           "source",
-          "evidence",
           "links"
         ]
       },
@@ -465,7 +467,7 @@
           },
           "id": {
             "type": "string",
-            "description": "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>."
+            "description": "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>."
           },
           "name": {
             "type": "string",
@@ -473,11 +475,11 @@
           },
           "contentURI": {
             "type": "string",
-            "description": "ipfs://<metadata CID>."
+            "description": "ipfs://<metadata CID>; for a legacy proposal its Snapshot page."
           },
           "status": {
             "type": "string",
-            "description": "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED; omitted before the first read.",
+            "description": "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED, omitted before the first read; for a legacy proposal Snapshot's final state (closed).",
             "example": "EXECUTED"
           },
           "proposal-type": {
@@ -493,17 +495,20 @@
           },
           "slug": {
             "type": "string",
+            "description": "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.",
             "example": "GCP-1"
           },
           "body": {
             "type": "string",
-            "description": "CAIP-10 id of the plugin, as in /v1/bodies."
+            "description": "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal."
           },
           "source": {
             "type": "string",
             "enum": [
-              "aragon"
-            ]
+              "aragon",
+              "snapshot"
+            ],
+            "description": "aragon (on chain) or snapshot (legacy, off chain)."
           },
           "proposalTypeSource": {
             "type": "string",
@@ -522,7 +527,7 @@
           "tally": {
             "type": "object",
             "additionalProperties": {},
-            "description": "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}."
+            "description": "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}; for a legacy proposal each choice's final Snapshot score."
           },
           "startDate": {
             "type": "integer",
@@ -545,19 +550,20 @@
             "required": [
               "created"
             ],
-            "description": "The ProposalCreated log, and the ProposalExecuted log once executed."
+            "description": "The ProposalCreated log, and the ProposalExecuted log once executed; omitted for a legacy proposal."
           },
           "links": {
             "type": "object",
             "properties": {
               "aragon": {
                 "type": "string",
-                "description": "The proposal's page in the Aragon app."
+                "description": "The proposal's page in the Aragon app (on-chain proposals)."
+              },
+              "snapshot": {
+                "type": "string",
+                "description": "The proposal's Snapshot page (legacy proposals)."
               }
-            },
-            "required": [
-              "aragon"
-            ]
+            }
           },
           "description": {
             "type": "string",
@@ -585,9 +591,7 @@
           "id",
           "calls",
           "slug",
-          "body",
           "source",
-          "evidence",
           "links",
           "actions",
           "activities",
@@ -635,7 +639,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "eip155:1:<tx hash>:<log index>.",
+            "description": "eip155:1:<tx hash>:<log index>; for a legacy Snapshot vote https://snapshot.org/#/superbenefit.eth?voteId=<snapshot id>.",
             "example": "eip155:1:0x51cf…:12"
           },
           "type": {
@@ -695,30 +699,31 @@
           },
           "option": {
             "type": "string",
-            "description": "Votes only: the vote option, \"1\" Abstain, \"2\" Yes, \"3\" No."
+            "description": "Votes only: the vote option, \"1\" Abstain, \"2\" Yes, \"3\" No; for a legacy vote the chosen Snapshot choice's label."
           },
           "weight": {
             "type": "string",
-            "description": "Votes only: voting power, decimal base units."
+            "description": "Votes only: voting power, decimal base units; for a legacy vote the Snapshot voting power, decimal."
           },
           "current": {
             "type": "boolean",
             "description": "Votes and approvals: true on the member's latest one for the proposal."
           },
           "block": {
-            "type": "integer"
+            "type": "integer",
+            "description": "The log's block; omitted for a legacy vote."
           },
           "time": {
             "type": "integer",
-            "description": "Block time, Unix seconds."
+            "description": "Block time, Unix seconds; for a legacy vote when it was cast."
           },
           "tx": {
             "type": "string",
-            "description": "Transaction hash."
+            "description": "Transaction hash; omitted for a legacy vote."
           },
           "logIndex": {
             "type": "integer",
-            "description": "Log index in the block."
+            "description": "Log index in the block; omitted for a legacy vote."
           }
         },
         "required": [
@@ -727,10 +732,7 @@
           "proposal",
           "member",
           "kind",
-          "block",
-          "time",
-          "tx",
-          "logIndex"
+          "time"
         ]
       },
       "ActivityLog": {

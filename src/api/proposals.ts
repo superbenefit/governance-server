@@ -13,8 +13,10 @@
 // and links ({aragon: the Aragon app URL}). The list carries summaries only;
 // the detail route adds description (sanitized HTML, as stored), actions
 // (decoded with the vendored ABIs; raw when unknown) and the proposal's
-// activities. Empty values are omitted. Legacy Snapshot records are left to
-// #21; their `-L` slugs already pass the slug pattern.
+// activities. Empty values are omitted. Legacy Snapshot records (#21,
+// src/api/legacy.ts) are appended to the list after the on-chain ones and
+// served on their `-L` slugs; they have source "snapshot", links {snapshot},
+// no body and no evidence.
 //
 // The slug is the only request parameter. It is matched against SLUG_PATTERN
 // by the route's schema before the handler runs, and a slug that fails it gets
@@ -27,6 +29,7 @@ import { DAO_ADDRESS } from "../sync/dao";
 import { aragonAppUrl } from "../sync/proposals";
 import { ACTIVITY_COLUMNS, type ActivityQueryRow, activityOf, activitySchema } from "./activity";
 import { CONTEXT, aragonProposalId, caip10 } from "./daoip2";
+import { SNAPSHOT_SOURCE, legacyDetailOf, legacyProposals } from "./legacy";
 import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorBody, errorSchema, present } from "./http";
 
 /**
@@ -70,25 +73,36 @@ export const actionSchema = z
 
 const proposalFields = {
 	type: z.literal("proposal"),
-	id: z.string().openapi({ description: "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>." }),
+	id: z.string().openapi({
+		description: "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>.",
+	}),
 	name: z.string().optional().openapi({ description: "The title; omitted while the metadata is pending." }),
-	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>." }),
-	status: z.string().optional().openapi({ description: "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED; omitted before the first read.", example: "EXECUTED" }),
+	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>; for a legacy proposal its Snapshot page." }),
+	status: z.string().optional().openapi({
+		description: "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED, omitted before the first read; for a legacy proposal Snapshot's final state (closed).",
+		example: "EXECUTED",
+	}),
 	"proposal-type": z.string().optional().openapi({ description: "DAOIP-4 proposal type; omitted when unknown.", example: "metagov/small-change" }),
 	calls: z.array(callSchema),
-	slug: z.string().openapi({ example: "GCP-1" }),
-	body: z.string().openapi({ description: "CAIP-10 id of the plugin, as in /v1/bodies." }),
-	source: z.literal(ARAGON_SOURCE),
+	slug: z.string().openapi({ description: "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.", example: "GCP-1" }),
+	body: z.string().optional().openapi({ description: "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal." }),
+	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon (on chain) or snapshot (legacy, off chain)." }),
 	proposalTypeSource: z.enum(["declared", "derived"]).optional(),
 	executable: z.boolean().optional().openapi({ description: "ACCEPTED only: whether the simulated execute succeeds." }),
 	summary: z.string().optional(),
-	tally: z.record(z.string(), z.unknown()).optional().openapi({ description: "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}." }),
+	tally: z.record(z.string(), z.unknown()).optional().openapi({
+		description: "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}; for a legacy proposal each choice's final Snapshot score.",
+	}),
 	startDate: z.int().optional().openapi({ description: "Unix seconds." }),
 	endDate: z.int().optional().openapi({ description: "Unix seconds." }),
 	evidence: z
 		.object({ created: logRef, executed: logRef.optional() })
-		.openapi({ description: "The ProposalCreated log, and the ProposalExecuted log once executed." }),
-	links: z.object({ aragon: z.string().openapi({ description: "The proposal's page in the Aragon app." }) }),
+		.optional()
+		.openapi({ description: "The ProposalCreated log, and the ProposalExecuted log once executed; omitted for a legacy proposal." }),
+	links: z.object({
+		aragon: z.string().optional().openapi({ description: "The proposal's page in the Aragon app (on-chain proposals)." }),
+		snapshot: z.string().optional().openapi({ description: "The proposal's Snapshot page (legacy proposals)." }),
+	}),
 };
 
 export const proposalSchema = z.object(proposalFields).openapi("Proposal");
@@ -282,9 +296,9 @@ export function proposalOf(row: ProposalQueryRow): Proposal {
 	};
 }
 
-/** The proposals document from the two queries' rows. */
-export function proposalsOf(head: ProposalsHeadRow | null, rows: readonly ProposalQueryRow[]): ProposalsResponse {
-	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), proposals: rows.map(proposalOf), asOf: asOf(head) };
+/** The proposals document from the two queries' rows, with the legacy Snapshot proposals appended. */
+export function proposalsOf(head: ProposalsHeadRow | null, rows: readonly ProposalQueryRow[], legacy: readonly Proposal[] = legacyProposals()): ProposalsResponse {
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), proposals: [...rows.map(proposalOf), ...legacy], asOf: asOf(head) };
 }
 
 /** The detail document, or null when the row names no proposal. */
@@ -314,7 +328,9 @@ export const proposalHandler: RouteHandler<typeof proposalRoute, ApiEnv> = async
 		db.prepare(PROPOSAL_QUERY).bind(slug),
 		db.prepare(PROPOSAL_ACTIVITIES_QUERY).bind(slug),
 	]);
-	const detail = proposalDetailOf(((row?.results ?? [])[0] as ProposalDetailRow | undefined) ?? null, (activities?.results ?? []) as ActivityQueryRow[]);
+	const head = ((row?.results ?? [])[0] as ProposalDetailRow | undefined) ?? null;
+	// D1 holds on-chain proposals only; a `-L` slug is answered from the bundled Snapshot export.
+	const detail = proposalDetailOf(head, (activities?.results ?? []) as ActivityQueryRow[]) ?? legacyDetailOf(slug, asOf(head));
 	if (detail === null) return c.json(errorBody("not_found"), 404);
 	return c.json(detail, 200);
 };

@@ -12,15 +12,22 @@
 // The extension fields copy the activities row: kind, option (VoteCast's
 // voteOption, "1" Abstain, "2" Yes, "3" No), weight (voting power, decimal),
 // current (the member's latest vote or approval), block, time, tx, logIndex.
-// Legacy Snapshot votes are left to #21.
+// Legacy Snapshot votes (#21, src/api/legacy.ts) are appended after the
+// on-chain activities: id `https://snapshot.org/#/superbenefit.eth?voteId=<id>`,
+// kind "vote", option the choice's label, weight the Snapshot voting power,
+// and no block, tx or logIndex.
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { CHAIN_ID, CONTEXT, aragonProposalId, caip10 } from "./daoip2";
+import { legacyActivities } from "./legacy";
 import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
 
 export const activitySchema = z
 	.object({
-		id: z.string().openapi({ description: "eip155:1:<tx hash>:<log index>.", example: "eip155:1:0x51cf…:12" }),
+		id: z.string().openapi({
+			description: "eip155:1:<tx hash>:<log index>; for a legacy Snapshot vote https://snapshot.org/#/superbenefit.eth?voteId=<snapshot id>.",
+			example: "eip155:1:0x51cf…:12",
+		}),
 		type: z.literal("activity"),
 		proposal: z
 			.object({
@@ -33,13 +40,13 @@ export const activitySchema = z
 			.object({ id: z.string().openapi({ description: "CAIP-10 id: the creator, voter or approver; for an execution, the plugin that executed it." }) })
 			.openapi({ description: "Who acted." }),
 		kind: z.enum(["created", "vote", "approval", "executed"]).openapi({ description: "Extension: what happened." }),
-		option: z.string().optional().openapi({ description: 'Votes only: the vote option, "1" Abstain, "2" Yes, "3" No.' }),
-		weight: z.string().optional().openapi({ description: "Votes only: voting power, decimal base units." }),
+		option: z.string().optional().openapi({ description: 'Votes only: the vote option, "1" Abstain, "2" Yes, "3" No; for a legacy vote the chosen Snapshot choice\'s label.' }),
+		weight: z.string().optional().openapi({ description: "Votes only: voting power, decimal base units; for a legacy vote the Snapshot voting power, decimal." }),
 		current: z.boolean().optional().openapi({ description: "Votes and approvals: true on the member's latest one for the proposal." }),
-		block: z.int(),
-		time: z.int().openapi({ description: "Block time, Unix seconds." }),
-		tx: z.string().openapi({ description: "Transaction hash." }),
-		logIndex: z.int().openapi({ description: "Log index in the block." }),
+		block: z.int().optional().openapi({ description: "The log's block; omitted for a legacy vote." }),
+		time: z.int().openapi({ description: "Block time, Unix seconds; for a legacy vote when it was cast." }),
+		tx: z.string().optional().openapi({ description: "Transaction hash; omitted for a legacy vote." }),
+		logIndex: z.int().optional().openapi({ description: "Log index in the block; omitted for a legacy vote." }),
 	})
 	.openapi("Activity");
 
@@ -121,9 +128,9 @@ export function activityOf(row: ActivityQueryRow): Activity {
 	};
 }
 
-/** The activity log from the two queries' rows. */
-export function activityLogOf(head: ActivityHeadRow | null, rows: readonly ActivityQueryRow[]): ActivityLogResponse {
-	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), activities: rows.map(activityOf), asOf: asOf(head) };
+/** The activity log from the two queries' rows, with the legacy Snapshot votes appended. */
+export function activityLogOf(head: ActivityHeadRow | null, rows: readonly ActivityQueryRow[], legacy: readonly Activity[] = legacyActivities()): ActivityLogResponse {
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), activities: [...rows.map(activityOf), ...legacy], asOf: asOf(head) };
 }
 
 export const activityHandler: RouteHandler<typeof activityRoute, ApiEnv> = async (c) => {

@@ -117,8 +117,19 @@ async function getJson(path: string, bindings: Env = env): Promise<{ response: R
 	return { response, body: JSON.parse(await response.text()) as Json };
 }
 
-async function list(): Promise<Proposal[]> {
+/** Every proposal in /v1/proposals, on-chain and legacy. */
+async function listAll(): Promise<Proposal[]> {
 	return (await getJson("/v1/proposals")).body.proposals as Proposal[];
+}
+
+/** The on-chain proposals of /v1/proposals (the legacy Snapshot ones are tested in test/legacy.test.ts). */
+async function list(): Promise<Proposal[]> {
+	return (await listAll()).filter((p) => p.source === "aragon");
+}
+
+/** The on-chain activities of /v1/activity. */
+function onChain(items: Activity[]): Activity[] {
+	return items.filter((a) => a.id.startsWith("eip155:"));
 }
 
 /** env with DB wrapped to record the statements prepared and the batches run. */
@@ -204,8 +215,11 @@ describe("GET /v1/proposals", () => {
 		expect(emptyFields(body)).toEqual([]);
 	});
 
-	it("lists every proposal once, in creation order", async () => {
+	it("lists every proposal once, in creation order, with the legacy ones after them", async () => {
+		const all = await listAll();
 		const items = await list();
+		expect(all.slice(0, items.length)).toEqual(items);
+		expect(all.slice(items.length).every((p) => p.source === "snapshot")).toBe(true);
 		expect(items.map((p) => p.slug)).toEqual(["ADMIN-1", "ADMIN-2", "ADMIN-3", "GCP-1", "ADMIN-4", "SBP-9"]);
 		expect(items.map((p) => p.slug)).toEqual(proposals.map((p) => p.slug));
 		for (const item of items) expect(item.type).toBe("proposal");
@@ -384,7 +398,7 @@ describe("GET /v1/proposals/{slug}", () => {
 		},
 	);
 
-	it.each(["GCP-999", "1-L", "NOPE-1"])("returns the JSON 404 for the unknown valid slug %s", async (slug) => {
+	it.each(["GCP-999", "17-L", "NOPE-1"])("returns the JSON 404 for the unknown valid slug %s", async (slug) => {
 		const { bindings, prepared, batches } = counting();
 		const response = await request(`/v1/proposals/${slug}`, undefined, bindings);
 		expect(response.status).toBe(404);
@@ -422,7 +436,9 @@ describe("GET /v1/activity", () => {
 
 	it("lists every activity in block and log order, id eip155:1:<tx hash>:<log index>", async () => {
 		const { body } = await getJson("/v1/activity");
-		const items = body.activities as Activity[];
+		const all = body.activities as Activity[];
+		const items = onChain(all);
+		expect(all.slice(0, items.length)).toEqual(items);
 		expect(items).toHaveLength(activities.length);
 		items.forEach((item, i) => {
 			const row = activities[i]!;
@@ -438,7 +454,7 @@ describe("GET /v1/activity", () => {
 	it("references each proposal by its DAOIP-2 id and names the plugin as the member of an execution", async () => {
 		const proposalIds = new Map((await list()).map((p) => [p.slug, p.id]));
 		const { body } = await getJson("/v1/activity");
-		for (const item of body.activities as Activity[]) {
+		for (const item of onChain(body.activities as Activity[])) {
 			expect(item.proposal.type).toBe("proposal");
 			expect(item.proposal.id).toBe(proposalIds.get(item.proposal.slug));
 			const plugin = proposals.find((p) => p.slug === item.proposal.slug)!.plugin;
