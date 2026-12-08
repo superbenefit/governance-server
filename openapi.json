@@ -553,7 +553,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Activity"
-            }
+            },
+            "description": "Archived proposals only: every creation, vote or approval, and execution, in block and log order."
           }
         },
         "required": [
@@ -564,8 +565,7 @@
           "slug",
           "source",
           "links",
-          "actions",
-          "activities"
+          "actions"
         ]
       },
       "Action": {
@@ -1209,7 +1209,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Extension: one proposal with its description, decoded actions and activities.",
+            "description": "Extension: one proposal with its description, decoded actions and, once archived, its activities.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1246,7 +1246,7 @@
         "summary": "The activity log",
         "responses": {
           "200": {
-            "description": "The DAOIP-2 activity log: every proposal creation, vote, approval and execution.",
+            "description": "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.",
             "content": {
               "application/json": {
                 "schema": {

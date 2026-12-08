@@ -230,7 +230,7 @@ describe("legacy records", () => {
 		expect(legacyDescription("a\nb\r\n\r\n  \n\nc")).toBe("<p>a<br>b</p><p>c</p>");
 		expect(legacyDescription(" \n ")).toBeUndefined();
 		expect(detail.actions).toEqual([]);
-		expect(detail.activities.map((a) => a.id)).toEqual([`https://snapshot.org/#/superbenefit.eth?voteId=${hex("b4")}`]);
+		expect(detail.activities?.map((a) => a.id)).toEqual([`https://snapshot.org/#/superbenefit.eth?voteId=${hex("b4")}`]);
 		expect(legacyDetailOf("4-L", data)).toBeNull();
 		expect(legacyDetailOf("GCP-1", data)).toBeNull();
 	});

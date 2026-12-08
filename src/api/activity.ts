@@ -3,8 +3,9 @@
 // one batch: the DAO's name, then every activity with its
 // proposal's plugin and on-chain id.
 //
-// One entry per proposal creation, vote, approval and execution log, in
-// (block, log index) order. The id is `eip155:1:<tx hash>:<log index>`; the
+// One entry per creation, vote, approval and execution log of each archived
+// proposal (the archive step writes them with the final record; an open
+// proposal has none), in (block, log index) order. The id is `eip155:1:<tx hash>:<log index>`; the
 // proposal is referenced by its DAOIP-2 id (and, as an extension, its slug).
 // `member` is the creator, voter or approver. An execution log names no
 // account, so for `executed` the member is the plugin that emitted
@@ -67,7 +68,7 @@ export const activityRoute = createRoute({
 	path: "/v1/activity",
 	summary: "The activity log",
 	responses: {
-		200: { description: "The DAOIP-2 activity log: every proposal creation, vote, approval and execution.", content: { "application/json": { schema: activityLogResponse } } },
+		200: { description: "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.", content: { "application/json": { schema: activityLogResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
 	},
 });

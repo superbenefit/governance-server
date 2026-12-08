@@ -14,8 +14,9 @@
 // (creation log, and execution log once archived) and links ({aragon: the
 // Aragon app URL}). The list carries summaries only;
 // the detail route adds description (sanitized HTML, as stored), actions
-// (decoded with the vendored ABIs; raw when unknown) and the proposal's
-// activities. Empty values are omitted. Legacy Snapshot records (#21,
+// (decoded with the vendored ABIs; raw when unknown) and, once archived, the
+// proposal's activities. The list is in creation order (the ProposalCreated
+// log's block and log index). Empty values are omitted. Legacy Snapshot records (#21,
 // src/api/legacy.ts) are appended to the list after the on-chain ones and
 // served on their `-L` slugs; they have source "snapshot", links {snapshot},
 // no body and no evidence.
@@ -28,7 +29,7 @@ import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { getAddress } from "viem";
 import { DAO_ADDRESS } from "../sync/dao";
-import { aragonAppUrl } from "../sync/proposals";
+import { OPEN_STATUS, aragonAppUrl } from "../sync/proposals";
 import { ACTIVITY_COLUMNS, type ActivityQueryRow, activityOf, activitySchema } from "./activity";
 import { CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { SNAPSHOT_SOURCE, legacyDetailOf, legacyProposals } from "./legacy";
@@ -124,7 +125,7 @@ export const proposalDetailResponse = z
 		...proposalFields,
 		description: z.string().optional().openapi({ description: "Sanitized HTML; omitted when there is none." }),
 		actions: z.array(actionSchema),
-		activities: z.array(activitySchema),
+		activities: z.array(activitySchema).optional().openapi({ description: "Archived proposals only: every creation, vote or approval, and execution, in block and log order." }),
 	})
 	.openapi("ProposalDetail");
 
@@ -157,7 +158,7 @@ export const proposalRoute = createRoute({
 		}),
 	},
 	responses: {
-		200: { description: "Extension: one proposal with its description, decoded actions and activities.", content: { "application/json": { schema: proposalDetailResponse } } },
+		200: { description: "Extension: one proposal with its description, decoded actions and, once archived, its activities.", content: { "application/json": { schema: proposalDetailResponse } } },
 		404: { description: "No proposal has this slug, or the slug is malformed.", content: { "application/json": { schema: errorSchema } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
 	},
@@ -202,8 +203,14 @@ const PROPOSAL_COLUMNS = `p.plugin, p.proposal_id, p.slug, p.status, p.proposal_
 p.actions, p.tally, p.start_date, p.end_date, p.created_tx, p.created_log_index, p.executed_tx, p.metadata_cid,
 (SELECT a.log_index FROM activities a WHERE a.plugin = p.plugin AND a.proposal_id = p.proposal_id AND a.kind = 'executed' AND a.tx = p.executed_tx ORDER BY a.block, a.log_index LIMIT 1) AS executed_log_index`;
 
-/** Every proposal in creation order (the rebuild inserts them in that order). */
-export const PROPOSALS_QUERY = `SELECT ${PROPOSAL_COLUMNS} FROM proposals p ORDER BY p.rowid`;
+/**
+ * Every proposal in creation order: the position of its ProposalCreated log.
+ * Not rowid order, since the rebuild re-inserts open rows after the archived
+ * ones. A row whose log is not stored comes last.
+ */
+export const PROPOSALS_QUERY = `SELECT ${PROPOSAL_COLUMNS} FROM proposals p
+LEFT JOIN events e ON e.tx = p.created_tx AND e.log_index = p.created_log_index
+ORDER BY e.block IS NULL, e.block, e.log_index, p.rowid`;
 
 /** The proposal with slug ?1; no row when there is none. */
 export const PROPOSAL_QUERY = `SELECT ${PROPOSAL_COLUMNS}, p.description FROM proposals p WHERE p.slug = ?1`;
@@ -304,7 +311,7 @@ export function proposalDetailOf(row: ProposalDetailRow | null, activities: read
 		...proposal,
 		description: present(row.description),
 		actions: storedActions(row.actions).map(actionOf),
-		activities: activities.map(activityOf),
+		activities: row.status === OPEN_STATUS ? undefined : activities.map(activityOf),
 	};
 }
 

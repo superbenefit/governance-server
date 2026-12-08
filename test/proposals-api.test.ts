@@ -412,6 +412,16 @@ describe("GET /v1/proposals/{slug}", () => {
 		expect((body.activities as Activity[]).map((a) => a.kind)).toEqual(["created", "executed"]);
 	});
 
+	it("returns an open proposal without tally or activities", async () => {
+		const { response, body } = await getJson("/v1/proposals/SBP-9");
+		expect(response.status).toBe(200);
+		expect(proposalDetailResponse.safeParse(body).success).toBe(true);
+		expect(body.status).toBe("OPEN");
+		expect(body).not.toHaveProperty("tally");
+		expect(body).not.toHaveProperty("activities");
+		expect(body).not.toHaveProperty("executable");
+	});
+
 	it("answers HEAD without a body", async () => {
 		const response = await request("/v1/proposals/GCP-1", { method: "HEAD" });
 		expect(response.status).toBe(200);

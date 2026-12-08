@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { type AbiEvent, type Hex, decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionResult, stringToHex } from "viem";
 import { beforeEach, describe, expect, it } from "vitest";
 import { multisigAbi, tokenVotingAbi } from "../abi";
+import { PROPOSALS_QUERY } from "../src/api/proposals";
 import { rebuild } from "../src/sync/apply";
 import { archive, archiveStatements, finalRecord } from "../src/sync/archive";
 import { type TimedEvent, decodeTimed } from "../src/sync/discovery";
@@ -308,5 +309,25 @@ describe("writes", () => {
 		await expect(env.DB.batch(archiveStatements(env.DB, record))).rejects.toThrow();
 		expect(await row("GCP-2")).toMatchObject({ status: "OPEN", tally: null, executed_tx: null });
 		expect(await activities(GCP, "7")).toEqual([]);
+	});
+});
+
+describe("after a rebuild", () => {
+	it("an open proposal re-inserted by the rebuild is still listed in creation order, before a later archived one", async () => {
+		await setup([created(GCP, 9n, LAST + 10, { endDate: BigInt(T_F + 1) }), created(SBP, 1n, LAST + 20)]);
+		await archive(mockClient({ "1": { tally: [0n, 1n, 0n], hasSucceeded: true } }).client, env.DB, PIN);
+		await rebuild(env.DB);
+		const rowidOrder = (await env.DB.prepare("SELECT slug FROM proposals ORDER BY rowid").all<{ slug: string }>()).results.map((r) => r.slug);
+		expect(rowidOrder.indexOf("GCP-2")).toBeGreaterThan(rowidOrder.indexOf("SBP-1"));
+		const listed = (await env.DB.prepare(PROPOSALS_QUERY).all<{ slug: string; status: string }>()).results;
+		expect(listed.map((r) => [r.slug, r.status])).toEqual([
+			["ADMIN-1", "EXECUTED"],
+			["ADMIN-2", "EXECUTED"],
+			["ADMIN-3", "EXECUTED"],
+			["GCP-1", "EXPIRED"],
+			["ADMIN-4", "EXECUTED"],
+			["GCP-2", "OPEN"],
+			["SBP-1", "ACCEPTED"],
+		]);
 	});
 });
