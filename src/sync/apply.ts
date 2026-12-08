@@ -1,11 +1,13 @@
-// The rebuild of the derived identity, body and member tables (docs/PLAN.md
-// §4 Sync step 5, §4 "Derived data", §5 `dao`, `plugins`, `members`).
+// The rebuild of the derived identity, body, member and permission tables
+// (docs/PLAN.md §4 Sync step 5, §4 "Derived data", §5 `dao`, `plugins`,
+// `members`, `permissions`).
 //
 // Everything here is a pure function of the stored `events` (in block and log
 // order) and the verified `metadata`, so a rebuild from the same rows always
-// produces the same rows. rebuild() replaces the three tables in one D1
-// batch(); later steps (permissions, proposals, activities) add their own
-// statements to the same batch through rebuildStatements().
+// produces the same rows. rebuild() replaces the four tables in one D1
+// batch(); later steps (proposals, activities) add their own statements to
+// the same batch through rebuildStatements(). Permissions are derived in
+// permissions.ts.
 //
 // Encodings (the plan is silent on them):
 // - `plugins.kind` is the DiscoveredPlugin kind (admin, multisig,
@@ -30,12 +32,14 @@
 //   or votes. A member who leaves and comes back gets the later log.
 
 import { type Hex, keccak256, toBytes } from "viem";
+import { actionTargets } from "./actions";
 import { DAO_ADDRESS } from "./dao";
-import { type DiscoveredPlugin, SUPPORTED_BUILDS, discover, isSupported } from "./discovery";
+import { type DiscoveredPlugin, SUPPORTED_BUILDS, discover, discoveredTargets, isSupported } from "./discovery";
 import type { DecodedEvent } from "./events";
+import { type PermissionRow, derivePermissions } from "./permissions";
 
 /** Bump when the derivation changes, so stored rows are rebuilt (§4 step 5). */
-export const REBUILD_VERSION = 1;
+export const REBUILD_VERSION = 2;
 
 /** The fixed proposal prefix of Admin plugins, which have no on-chain metadata (§3). */
 export const ADMIN_SLUG = "ADMIN";
@@ -85,6 +89,7 @@ export interface Derived {
 	dao: DaoRow;
 	plugins: PluginRow[];
 	members: MemberRow[];
+	permissions: PermissionRow[];
 }
 
 /** Verified metadata by CID: the `metadata.json` text of each row. */
@@ -300,9 +305,9 @@ function tokenOf(plugin: DiscoveredPlugin): Hex | null {
 }
 
 /**
- * Derives the `dao`, `plugins` and `members` rows from the stored events and
- * metadata. Plugins are in prepare order; members are sorted by plugin then
- * address.
+ * Derives the `dao`, `plugins`, `members` and `permissions` rows from the
+ * stored events and metadata. Plugins are in prepare order; members are
+ * sorted by plugin then address; permissions by where, who and permission id.
  */
 export function derive(events: readonly DecodedEvent[], metadata: MetadataByCid): Derived {
 	const sorted = [...events].sort(byPosition);
@@ -326,7 +331,8 @@ export function derive(events: readonly DecodedEvent[], metadata: MetadataByCid)
 		}
 	}
 	members.sort((a, b) => (a.plugin < b.plugin ? -1 : a.plugin > b.plugin ? 1 : a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
-	return { dao: deriveDao(sorted, metadata), plugins, members };
+	const permissions = derivePermissions(sorted, actionTargets(discoveredTargets(discovery)));
+	return { dao: deriveDao(sorted, metadata), plugins, members, permissions };
 }
 
 /** Reads every stored event, in block and log order. */
@@ -343,13 +349,14 @@ export async function loadMetadata(db: D1Database): Promise<Map<string, string>>
 	return new Map(results.map((row) => [row.cid, row.json]));
 }
 
-/** The statements that replace `dao`, `plugins` and `members` with `derived`. */
+/** The statements that replace `dao`, `plugins`, `members` and `permissions` with `derived`. */
 export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedStatement[] {
 	const { dao } = derived;
 	return [
 		db.prepare("DELETE FROM dao"),
 		db.prepare("DELETE FROM plugins"),
 		db.prepare("DELETE FROM members"),
+		db.prepare("DELETE FROM permissions"),
 		db.prepare("INSERT INTO dao (name, description, metadata_cid, dao_uri) VALUES (?, ?, ?, ?)").bind(dao.name, dao.description, dao.metadata_cid, dao.dao_uri),
 		...derived.plugins.map((p) =>
 			db
@@ -363,10 +370,17 @@ export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedS
 				.prepare("INSERT INTO members (plugin, address, role, weight, balance, delegate, since_tx, since_log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
 				.bind(m.plugin, m.address, m.role, m.weight, m.balance, m.delegate, m.since_tx, m.since_log_index),
 		),
+		...derived.permissions.map((p) =>
+			db
+				.prepare(
+					"INSERT INTO permissions (where_addr, who_addr, permission_id, condition_addr, condition_state, granted_tx, granted_log_index) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				)
+				.bind(p.where_addr, p.who_addr, p.permission_id, p.condition_addr, p.condition_state, p.granted_tx, p.granted_log_index),
+		),
 	];
 }
 
-/** Recomputes `dao`, `plugins` and `members` from `events` and `metadata`, replacing them in one batch(). */
+/** Recomputes `dao`, `plugins`, `members` and `permissions` from `events` and `metadata`, replacing them in one batch(). */
 export async function rebuild(db: D1Database): Promise<Derived> {
 	const [events, metadata] = await Promise.all([loadEvents(db), loadMetadata(db)]);
 	const derived = derive(events, metadata);
