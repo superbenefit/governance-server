@@ -102,11 +102,12 @@ One function, `sync()`, run by the cron. It is built so that an idle run (no new
    - If a chunk adds an address to the watch list (see "Discovery"), the same chunk is fetched again for that address before it is applied.
    - For each block that has logs, the block's timestamp is fetched once (`eth_getBlockByNumber`) and stored with its events; activities take their time from it.
    - Each chunk's decoded events and the new cursor are written in **one D1 `batch()`**, so they can never disagree. A long backfill spreads over several runs.
-4. **Rebuild**, only if this run stored events (or the stored `rebuild_version` is older than the code's): recompute plugins, members, permissions, proposals and activities from all stored events. Proposals are created in a first pass and activities attached in a second, so event order within a transaction does not matter.
-5. **Read state** at `F` in one Multicall3 batch. Skipped when there is nothing to read. It needs the rebuild's output, so it follows step 4; when the run has no new logs, that is straight after the pin. A run that is still backfilling skips it until the cursor reaches `F`.
+4. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. Files that are not a single block stay "metadata pending". The verified content is stored as fetched in `metadata`. Proposal descriptions (the Aragon app writes HTML) are **sanitized when the proposal row is built**, against a tag allow-list, so only sanitized HTML ever reaches `proposals` and the API.
+5. **Rebuild**, only if this run stored events or new metadata (or the stored `rebuild_version` is older than the code's): recompute plugins, members, permissions, proposals and activities from all stored events. Proposals are created in a first pass and activities attached in a second, so event order within a transaction does not matter.
+6. **Read state** at `F` in one Multicall3 batch. Skipped when there is nothing to read. It needs the rebuild's output, so it follows step 5; when the run has no new logs, that is straight after the pin. A run that is still backfilling skips it until the cursor reaches `F`.
    - For every **open** proposal: `getProposal`, `hasSucceeded`, and for an `ACCEPTED` one a simulated `execute(id)`.
-   - **Checks**, only when the run rebuilt: `isListed(m)` for every derived signer and `addresslistLength()` per multisig; `getVotes(h)` for every derived token member and `totalSupply()`; `hasPermission` for every derived admin. On a mismatch the run is recorded as failed (`last_error`) and R6's warning shows.
-6. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. Files that are not a single block stay "metadata pending". The verified content is stored as fetched in `metadata`. Proposal descriptions (the Aragon app writes HTML) are **sanitized when the proposal row is built**, against a tag allow-list, so only sanitized HTML ever reaches `proposals` and the API; that happens only on a rebuild.
+   - Reads are written to `proposal_reads`, which a rebuild does not touch; a settled proposal's last read stays there for good.
+   - **Checks**, whenever `checks_pending` is set (a rebuild sets it; passing checks clear it, so a backfill's last rebuild is still checked once the cursor reaches `F`): `isListed(m)` for every derived signer and `addresslistLength()` per multisig; `getVotes(h)` for every derived token member and `totalSupply()`; `hasPermission` for every derived admin. On a mismatch the run is recorded as failed (`last_error`) and R6's warning shows.
 7. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Refresh after 7 days, at most 20 names per run.
 8. **Record** `cursor`, `synced_at`, `last_error` and release the lease.
 
@@ -164,7 +165,7 @@ SuperBenefit's Proposal Policy adopts the DAOIP-4 categories, so every proposal 
 
 Nothing on chain records the type, so it is resolved in this order and the source is kept:
 
-1. **Declared** by the proposer: a line `Proposal type: <type>` in the proposal's description (any case, anywhere in the text, read from the verified metadata before sanitizing). It is visible to voters in the Aragon app. A value outside the list is ignored and reported on `/v1/status`.
+1. **Declared** by the proposer: a line `Proposal type: <type>` in the proposal's description (any case, anywhere in the text, read from the verified metadata before sanitizing). The first such line wins. It is visible to voters in the Aragon app. A value outside the list is ignored and reported on `/v1/status`.
 2. **Derived** from the decoded actions, by the first rule that matches:
 
    | Actions include | Type |
@@ -178,7 +179,7 @@ Nothing on chain records the type, so it is resolved in this order and the sourc
 
 Admin proposals have no description and are always derived. Legacy Snapshot proposals follow the same order (a declaration line in their text, otherwise no type) and are never reported as untyped.
 
-**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with a `Proposal type:` line set to the category's commonest type (`treasury/grant`, `protocol/small-change`, `metagov/small-change`) with the category's other types listed beneath it to swap in, so a proposal written from a template is always typed. The Proposal Policy links to them, and the site renders them with the rest of the submodule.
+**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with a `Proposal type:` line set to the category's commonest type (`treasury/grant`, `protocol/small-change`, `metagov/small-change`) with the category's other types listed beneath it on a line that begins `Other types:`, to swap in, so a proposal written from a template is always typed. The Proposal Policy links to them, and the site renders them with the rest of the submodule.
 
 ### Providers
 
@@ -211,10 +212,11 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 
 | Table | Contents |
 |---|---|
-| `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version` |
+| `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version`, `checks_pending` |
 | `dao` | one row: `name`, `description`, `metadata_cid`, `dao_uri` (the on-chain value, from `NewURI`) |
 | `events` | `block`, `time`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
 | `plugins` | `address`, `kind`, `build`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported`, `installed_block`, `uninstalled_block`, `helpers` (JSON) |
+| `proposal_reads` | `plugin`, `proposal_id`, `status`, `executable`, `tally` (JSON), `read_block`: the latest getter results per proposal; not rebuilt |
 | `proposals` | `plugin`, `proposal_id`, `slug`, `status`, `executable`, `proposal_type`, `proposal_type_source` (declared / derived), `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
 | `activities` | `kind` (created / vote / approval / executed), `proposal_slug`, `member`, `option`, `weight`, `current` (the voter's latest vote), `block`, `time`, `tx`, `log_index` |
 | `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate`, `since_tx`, `since_log_index` (the event that made them a member) |
@@ -222,7 +224,7 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 | `metadata` | `cid`, `json`, `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
 
-`dao`, `plugins`, `proposals`, `activities`, `members` and `permissions` are rebuilt from `events`, `metadata` and the latest reads. The rebuild replaces them in one `batch()`. D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
+`dao`, `plugins`, `proposals`, `activities`, `members` and `permissions` are rebuilt from `events`, `metadata` and `proposal_reads`. The rebuild replaces them in one `batch()`. D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
 
 ---
 
