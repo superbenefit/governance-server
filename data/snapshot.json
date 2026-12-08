@@ -1,0 +1,1428 @@
+{
+  "space": "superbenefit.eth",
+  "source": "https://hub.snapshot.org/graphql",
+  "proposals": [
+    {
+      "id": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "ipfs": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "author": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1646322483,
+      "start": 1646322384,
+      "end": 1646586000,
+      "snapshot": 14314744,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP1: [Treasury] Authority to convert and manage balance of stables",
+      "body": "## Summary\nGrant the Treasury Squad the authority to convert up to 50% of ETH received into stable coins using the SuperBenefit hot wallet.\n\n## Background\nIn order to pay out expenses and bounties in USDC or other stablecoins, treasury will need to convert ETH in to stablecoins from time to time. Performing token swaps using a multi-sig is difficult as the required numbers of signers need to be available at the same time in order to execute the swap with minimal slippage. In order to avoid this situation, it would be useful to transfer assets from the multi-sig to the SuperBenefit hot wallet to perform the swap and then send the stables back to the multi-sig for disbursement. Further, to avoid doing swaps for every stablecoin disbursement it would be helpful to maintain a balance of stables in the treasury to meet future anticipated needs of the DAO.\n\n## Proposal\nThis a proposal to grant the Treasury Squad the authority convert and manage a balance of stablecoins in the SuperBenefit Treasury. The parameters of that authority are:\n1. The Treasury Squad can convert up to 50% of ETH contributions received by SuperBenefit\n2. The Treasury Squad can manage and swap existing balances of stable coins as desired in order to serve the needs and interests of the DAO\n3. The Treasury Squad can initiate multi-sig transactions to move ETH (subject to 1 above) or stables to the SuperBenefit Hot Wallet ```0x9C3e186d24432f07847460aFa741f98a039AD57d``` (or other hardware wallet controlled by the Treasury Squad Lead)\n4. Upon completion of the transaction,  Treasury Squad will promptly perform desired swap(s)\n5. Upon completion of the desired swap(s), Treasury Squad will promptly send the resulting tokens to the SuperBenefit multi-sig ```0x731c837121C15e1e7e3cfc0E2588f4d0B35FdD48```",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        100000,
+        0,
+        25000
+      ],
+      "scores_total": 125000,
+      "votes": 5,
+      "discussion": ""
+    },
+    {
+      "id": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "ipfs": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "author": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1646323239,
+      "start": 1646323146,
+      "end": 1646586000,
+      "snapshot": 14314926,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP2: [Treasury] Reimbursement of Rev0 Expenses",
+      "body": "## Summary\nA variety of expenses were incurred by members of the SuperBenefit community in the setup of SuperBenefit and the completion of work for Revolution 0. Now that SuperBenefit is receiving contributions from initial NFT sales, the DAO is able to reimburse those expenses.\n\n## Action\nTreasury Squad to execute transactions as required to reimburse the following expenses:\n- Reimburse ```flaschner.eth``` 1541.16+50=1591.16USDC for NFT artwork (to be adjust based on exchange rate at time of transaction)\n- Reimburse ```michellebaldwin.eth```: 0.0271148224859069 ETH for multi-sig gas fees\n- Reimburse ```igniter.eth```: 0.205318833131048 ETH for setup loan\n- Reimburse ```0xAcC89b21449b6CBB5101D5267F730C25E02E2409``` (Lewwwk) 0.402876395594443 ETH account setup loan\n\nSupporting details are available here:\nhttps://app.clarity.so/superbenefit/work/198\n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        100000,
+        0,
+        25000
+      ],
+      "scores_total": 125000,
+      "votes": 5,
+      "discussion": ""
+    },
+    {
+      "id": "0x163c2bd331d5063dd72a7448108c06994c21a6fb2c3b6bb649e2a19f6bea50cf",
+      "ipfs": "QmS1F8xggJ8gcjXj7zvHEgKyEFXCGdrYPGv2jeuWeub8tD",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1648767149,
+      "start": 1648767094,
+      "end": 1649026294,
+      "snapshot": 14496617,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP3: Proposal for Governance Research Project (Rev1)",
+      "body": "## Summary\n\nWith this project we will to pull together a view of the landscape of governance innovation happening currently in web3. This will have a special focus on concepts like systemic resilience, meta-governance and approaches emerging to deal with key challenges that are showing up in DAO governance.\n\n\n### Vision (what we are hoping for this project?)  \nWe intend to develop a useful high-level map of the governance innovation landscape in web3. This will be a valuable tool for us at SuperBenefit to better understand the problems and opportunities in web3 as we work towards invitations 2, 3 & 4. We also intend that it will produce insights that can be shared with the broader community via mirror posts and in collaboration with other players in the ecosystem.  \n\n### Design insight (what insights are we leveraging to do this?) \nThere are tensions appearing in governance models being used across the web3 space. This includes things like DAO governance being hijacked by players manipulating voting rules, tension about how to address bad behaviour in DAO management, voting mechanisms becoming overloaded by the decision-making requirements of growing DAOs etc. There is now a wave of governance innovation happening to try to solve these problems. With this project we intend to review and understand what is being experimented in real time, to help make sense of it and surface insights about what promising directions are emerging. Exploring and applying concepts like meta-governance, inverted and fractal governance models.\n\n### Energetic momentum (what commitment and forward momentum does this project this have?) \n@Rowan, @Heenal and @MBaldwin are on board and committed to push this forward and design work has already begun. We have networks into folks in CCS who we will engage to partner in this work. \n@Lewwwk has offered us the use of his jet. \n\n## Proposal\nSuperBenefit allocates 10,000 $SPRB to the project\n- Core team members will decide on where the tokens will be allocated based on contribution as the project progresses\n- Tokens to transferred to a multi-sig set up for use by the project (simple set up, possibly one signer to begin with)\n\n\n\n\n\n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        125000,
+        0,
+        0
+      ],
+      "scores_total": 125000,
+      "votes": 5,
+      "discussion": ""
+    },
+    {
+      "id": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "ipfs": "QmaBU37LZpVY8V1ubickNN7739PvVZE12J7duCYhx2Ab68",
+      "author": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1649164880,
+      "start": 1649164796,
+      "end": 1649433600,
+      "snapshot": 14526072,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP4: Initiate the Governance Conversations project (Rev 1)",
+      "body": "## Summary\nWith this project, we will host a series of 3 Twitter Spaces featuring people active in web3 governance, as well as with people practising governance innovation outside of web3, in fields including Indigenous governance, co-operatives, holacracy, sociocracy, self-managed organizations, and anticipatory governance.\n\n### Vision (what are we hoping for this project?)\nWe intend to host a series of Twitter spaces with web3 leaders and with experienced practitioners of governance in diverse fields. These discovery conversations will be a valuable tool for the web3 community to better understand the problems and opportunities in the space, and the potential for crossover with governance theory and practice outside of web3. We intend that this work will produce insights that can be shared with the broader community via Mirror posts and in collaboration with other players in the ecosystem, as well as being of value to SuperBenefit as we work towards invitations 2, 3 & 4.\n\n### Design insight (what insights are we leveraging to do this?)\nThere are tensions appearing in governance models being used across the web3 space and there is a wave of governance innovation happening to try to solve these problems. There is value in documenting, enquiring into and making sense of the innovations and shifts taking place. We will also tap into governance theory and practice throughout human history to explore the limits and potential of different approaches, surface ideas and insights about what web3 makes possible, and explore practical solutions to challenges that DAOs currently face.\n\n### Energetic momentum (what commitment and forward momentum does project this have?)\n@Heenal, @MBaldwin and @AlexH are on board and committed to push this forward and work has already begun. We have networks into folks in other DAOs and outside of the web3 space who we will engage to partner in this work. \n\n## Proposal\nSuperBenefit allocates 10,000 $SPRB to the project\n- Core team members will decide on where the tokens will be allocated as the project progresses, with an allocation of  $SPRB to each host and speaker and the remainder distributed among the contributors.\n- Tokens transferred to a new multi-sig wallet set up for use by the project\n\t- @MBaldwin @AlexH @heenal will be the signers on the wallet and 2/3 signatures will be required\n\n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        150000,
+        0,
+        0
+      ],
+      "scores_total": 150000,
+      "votes": 6,
+      "discussion": ""
+    },
+    {
+      "id": "0xea9e21e6fa554defcaeeda76e47bc59f63bcdec8177a4dba63b68511c87dc364",
+      "ipfs": "QmRu9BHzzwj85RBqCThwN9gT7RgKcU7NJPrB6w3sU5uHKR",
+      "author": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1649593278,
+      "start": 1649593256,
+      "end": 1649865600,
+      "snapshot": 14557906,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP5: Proposal Contributor Guide (Rev 1)",
+      "body": "## Summary\nAs Revolution 1 commences, we are proposing the development of a Contributor Guide to support the mission and work of SuperBenefit and to enable the mission to move faster. This guide will provide clarity to the SuperBenefit about how they can contribute to the mission and harness their gifts and skills. Broadening the range of contributors to SuperBenefit will enable SuperBenefit to move more swiftly towards achieving its mission, allow for the distribution of $SPRB to more individuals in an open and transparent fashion, and make SuperBenefit more resilient and diverse.\n\n### Vision (what are we hoping for this project?)\nWe are proposing the development of a Contributor Guide to support the mission and work of SuperBenefit and to enable the mission to move faster. The Contributor Guide will provide clarity to the SuperBenefit community about the opportunities available to take up existing bounties that interest them or to make proposals they think are aligned with the #Ethos and #Invitations. Broadening the range of contributors to SuperBenefit will allow for the distribution of $SPRB to more individuals in an open and transparent fashion, and will make SuperBenefit more resilient and diverse.\n\nThe Contributor Guide will include what is SuperBenefit, onboarding protocols, bounties template and process, types of bounties and other ways for members get involved outside of bounties, and an outline of the tools we use to coordinate contributions. The Contributor Guide will be revised regularly and will evolve in future Revolutions. An initial phase of research will be completed as background and then a draft Contributor Guide will be developed for input from current contributors and the wider community. The Contributor Guide will be open source and will be freely offered as a template for other DAOs to benefit from.\n\n### Design insight (what insights are we leveraging to do this?)\nTo build a dynamic and engaged DAO community, it is important for members to have both freedom and autonomy, and to clearly understand the ways they can make meaningful contributions toward the DAO's mission. Often, new members have a long incubation period in DAOs and we are looking for ways to accelerate people from new members to contributors within 15-30 days. With the #Invitations outlined in SuperBenefit's Come, Make Better Faster post https://superbenefit.mirror.xyz/8Icbwygio4EJfEvh8we9Xz4IcZxzWfjyzmlMGXlxxjc, this is an opportune moment to create micro-tasks and bounties for the SuperBenefit community and guest contributors to help move these proposals and projects forward in pursuit of our purpose and mission.\n\n### Energetic momentum (what commitment and forward momentum does project this have?)\nAs a next step from the #193 Community Experience: Revolution 1 plan, the #Community Experience Squad feels an urgency for initiatives to onboard new contributors.\n@MBaldwin & @heenal have done some preliminary research and scoping for this project and will contribute to its development and execution. @CarynTan from Crypto Culture & Society and Clarity has offered a contributor guide template and to review the guide. Many SuperBenefit community members have identified roles and have expressed interest in engaging in the various invitations. We are at a good acceleration point for engaging new members into SuperBenefit as well.\n\n### Proposal\nSuperBenefit allocates 10,000 $SPRB to the project\nCore team members will decide on where the tokens will be allocated as the project progresses with an allocation of $SPRB to all contributors.\nTokens transferred to a new multi-sig wallet set up for use by the project.",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        125000,
+        0,
+        0
+      ],
+      "scores_total": 125000,
+      "votes": 5,
+      "discussion": ""
+    },
+    {
+      "id": "0x648b9dbacdf3c99ce546d04410368caf0c577958d7e5616a257f69088a00f42e",
+      "ipfs": "Qmeh5zgTZJz1LSn3K2WbxR3aXgu5kcsscsiwFznvwoDcS8",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1649622856,
+      "start": 1649622853,
+      "end": 1649882053,
+      "snapshot": 14560098,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP6: Monthly budget for internal activities (Rev1)",
+      "body": "## Background\nIn order to fund the ongoing activities of the individuals and teams within SuperBenefit, we need a regular amount of funding that can flexibly be applied to where it is needed. This can cover work being done by both core team members and others who are contributing to work that is not otherwise being funded. \n\nThis needs to be a large enough amount of tokens to incentivise what we need but no so large that it will require burdensome process around it. Over time we anticipate adjusting this amount via a Treasury proposal. \n\nWe also needs to have a decentralised way of allocating the tokens that can fairly reflect the work being done, as well as being a process that can scale. \n## Proposal \nEach month Treasury will allocate 10,000 $SPRB to a coordinape process for allocation to people working on internal SuperBenefit activities.\n- Note: \"Internal\" activities refers to activities that are not funded through either a bounty or an existing project that has its own funded budget.\n\nMembers of the general circle (to start with) and later the wider SB team will allocate the funds via the coordinape process.\n\n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        100000,
+        0,
+        0
+      ],
+      "scores_total": 100000,
+      "votes": 4,
+      "discussion": ""
+    },
+    {
+      "id": "0x8e89784b520c90e43299c40fa1751b0a1ed01711259a0bdcf57bfc90bf201b01",
+      "ipfs": "QmSbZRjsXq4QYsKBh4DLHRJUcbQQEi2S1nv2RopCttszUD",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1649623485,
+      "start": 1649623475,
+      "end": 1649882675,
+      "snapshot": 14560114,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP7: Establish a budget to fund bounties (Rev 1)",
+      "body": "## Background\nIn order for us to drive momentum and progress we need to have a budget to fund community bounties.\n\nThese bounties will be offered to the community to deliver specific activities for SuperBenefit.\n\nThis budget will be used to fund bounties for activities that don't fall under projects that have their own budgets already allocated.\n\nThis can also include micro-community bounties, small rewards to community members for contributions that do not come under official bounties. This will help engage more community members and broaden the proposal voting pool.\n\nThis needs to be managed by a process that is reasonably low friction so that this can happen smoothly and not become a burden/bottleneck. \n\n## Proposal\nTreasury will allocate 100,000 $SPRB to a fund for community bounties and micro-community bounties/rewards.\n\nThis will go into a separate newly created bounties wallet\n- This will be a multi-sig wallet with all current general circle members as signers \n- Transactions will require any 2 signers to confirm\n- The wallet with be in GnosisSafe and on the Polygon network\n\nBounties will be proposed by squad leads and then approved via a general circle using the fist-to-five decision process in the general circle discord channel  \n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        100000,
+        0,
+        0
+      ],
+      "scores_total": 100000,
+      "votes": 4,
+      "discussion": ""
+    },
+    {
+      "id": "0x2655966a94aca19a82e2a0e0806cf0bdea8974ce5a159b9c8fc6bbf0b5ec3c63",
+      "ipfs": "bafkreidkbgmbewfdkdtouc5nskwhtpmxb7cwlcmq5gmqqcdbt5mjas6qx4",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1656883840,
+      "start": 1656883807,
+      "end": 1657143007,
+      "snapshot": 15072011,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP8: DAO Primitive Project (P1)",
+      "body": "# Background\nThe DAO primitive concept is a line of thinking that has the potential to become a core approach to how we do DAOs and DAO networks. \n\nWe want to push forward the DAO primitive work that is already underway by creating a formal project with token funding to build a community of contributors and momentum.  \n\nThis is to be a “creative cell” with maximum freedom to explore, and thus this proposal is for a relatively small amount of token funding. This means that as this project evolves and progress is made, more funding can be proposed as needed. Making this a “safe to fail” bet for SuperBenefit (Check out https://tinyurl.com/5fftvxyu for more context). \n\nCurrent work on the DAO primitive models can be seen here:\nhttps://miro.com/app/board/uXjVODY0_-c=/\n\nNote: This proposal follows the Purpose | Design | Momentum format that we have been experimenting with for the DAO primitive concept. \n\n# Purpose\nOur goal is to develop the DAO primitive concept so that it can become a useful infrastructure for building successful DAO networks. \n\nOur medium-term vision is to develop the DAO primitive concept into a framework that can be used to launch DAO cells (from a cold start) and also launch them within existing DAO networks. And to be able to do this in a principled way so that these DAO networks can successfully scale and evolve into the DAO networks the world needs. \n\nThis aligns with SuperBenefit’s ToC and our Purpose of embedding abundance into the core infrastructure of the future. \n\n# Design\nA DAO primitive out of which all DAO networks can grow (Including those that are vastly complex) is a key design approach that we think is missing currently in Web3. \n\nDAO research so far has largely focused on specific structures to implement instead of the fundamental levers that DAOs can use to shape their communities. We need to refocus onto the basics that allow DAOs to become multiple different things.\n\nWe have a starting point from the work that has already been done but are yet to seriously/rigorously explore the different ways that current DAOs are implementing the different parts of a DAO primitive (Team structure, treasury management, project management etc). This project will start by working on synthesising the best of what is currently happening in DAOs and forming this up into sets of options for ways to build DAO cells that can perform the varied roles that DAOs need. \n\nThe main features of this work will be:\n1.  Continuing to develop the fundamental DAO primitive model\n2. Researching the different patterns emerging that other DAOs have used to deliver the archetypal features that every new DAO needs\n3.  Out of this start to map what approaches are successful for what circumstances and develop some theories around which approaches (and tools) are best suited for what\n4. Test these theories through building our own DAO cells via the nascent SB Consulting and Incubation that SB is planning\n5. In time we build our own tooling to implement these experiments in DAO primitives and make them available to others to use in building their DAOs and DAO cells.  \n\n# Momentum\nThis work is already ongoing and has been for several months. \n\n@Rowan has already done a lot of work on designing the starting DAO primitive model with input from other SB community members. The articles that @Rowan has published under SuperBenefit has been part of the development of these ideas as well. Plus the ongoing progress on SB Consulting and Incubation. \n\n@Ananth’s has done significant previous work on the Rabbithole governance library and Rabbithole’s metagovernance pod to add to this project, as well as @Ananth’s networks and experience in this community. We also have the governance contributions to SBs web3 library that came out of the governance research project.  \n\n@Ananth and @Rowan are committed to working on this project and there is interest from several other members of the SB community keen to be involved. \n\n# First Steps\nThe initial scope for this first allocation of tokens is to spend the next 1-2 months getting the project underway: starting work on research into current practice, pulling in contributors, developing relationships around possible experiments, refining the primitive model so that it can be used in experiments. \n\nThen when we have a sense of the scope the different projects shaping up around these different activities and the size and makeup of the core team/contributors, we will put in a proposal for more tokens.\n\n*Note: this initial loose scope is a deliberate attempt to experiment with setting up a creative network cell.* \n\n# Details\nSuperBenefit allocates 10,000 $SPRB to the project\n\n- Core team members will decide on where the tokens will be allocated as the project progresses\n- Tokens transferred to a multi-sig set up for use by the project \n- Core team will set up a DAO-cell nucleus doc so that there is transparency into the work that is being done and how tokens are being allocated\n\n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        125000,
+        0,
+        0
+      ],
+      "scores_total": 125000,
+      "votes": 5,
+      "discussion": ""
+    },
+    {
+      "id": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "ipfs": "bafkreigbw663ol4vh2wqxbtoq6tr7bzd5hma75bcaljkhm4l5qwcdf47fm",
+      "author": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1663260037,
+      "start": 1663260036,
+      "end": 1663519236,
+      "snapshot": 15540329,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP 9: Krause House Collaboration",
+      "body": "# Context\nKrause House is a DAO that formed around the mission to buy an NBA team. As it has progressed, it has realized that it's work is aligned with bringing forth the future of sport. \n\nAs a Krause House Steward, initiator of the Purpose and Values team, and Capital Coordination lead, Lewwwk believes that Krause House could benefit from the development of 'transformation map', building on the learning from SuperBenefit's own theory of change work.\n\n**This is a proposal to collaborate with Krause House in developing a transformation map for the future of sport.**\n\n# Purpose\nThe purpose of this project is to prototype DAO2DAO collaborations with DAOs that have transformative potential, where we might be able to assist through collaborative sense making and direction setting related to transformation.\n\n# Design \n[A proposal](https://www.notion.so/krausehousework/Roadmapping-the-future-of-sport-4d586308921b414dbd4d80ce429f7e62 ) has been prepared by the Krause House Purpose and Values team based on a draft provided by AlexH and Lewwwk. A token swap approach was initially suggested by a Krause House Steward. The former Director of Operations for Seedclub will be leading this project within Krause House and AlexH would lead the work for SuperBenefit.\n\n# Momentum\nThis has been in draft for a few months waiting for the appropriate time to introduce it. With completion of the Purpose and Values team's initial work stream and the introduction of an updated '[Game Plan](https://snapshot.org/#/krausehouse.eth/proposal/0x97f85099d9e0727fe49f31638e9e42d4148478ace5f88aab5147efc29494fd11)' for Krause House, the timing seems appropriate.\n\n# Action\nWith this proposal we seek to approve an allocation of upto 50,000 $SPRB to support this work based on the discretion of AlexH. \n\nThe current proposed allocation is as follows:\n- Token Swap: 20,000 $SPRB in exchange for 10,000 $KRAUSE\n- Optional Bonus Swap at Krause House discretion: 20,000 $SPRB for 10,000 $KRAUSE\n- Internal Team Budget: 10,000 $SPRB\n\nAs project lead, Alex H will have final authority to accept or reject the final collaboration terms and determine SuperBenefit team setup, provided that total $SPRB allocation commitments do not exceed 50,000 $SPRB.\n\nUpon agreement of final terms with Krause House, Alex H will invite SuperBenefit team members to the project, establish a multi-sig on Polygon, and request Treasury allocates the Internal Team Budget of 10,000 $SPRB (Polygon) to the team multi-sig. \n\nAdditionally:\n- Any and all $KRAUSE received through the scope of this proposal will be deposited directly into the primary SuperBenefit multi-sig at: \n\t- [0x731c837121C15e1e7e3cfc0E2588f4d0B35FdD48](http://etherscan.io/address/0x731c837121C15e1e7e3cfc0E2588f4d0B35FdD48)\n- By request to treasury, any agreed token swap issuance of $SPRB to Krause House committed through the scope of this proposal will issued directly from Polygon $SPRB held in SuperBenefit treasury wallet at: \n\t- [0x9C3e186d24432f07847460aFa741f98a039AD57d](https://polygonscan.com/address/0x9c3e186d24432f07847460afa741f98a039ad57d)",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        117195.35,
+        0,
+        25250
+      ],
+      "scores_total": 142445.35,
+      "votes": 11,
+      "discussion": ""
+    },
+    {
+      "id": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "ipfs": "bafkreied5ysp35ycq53onbhiqnm5r3lnxjy4uz2z3uhw44rhfhfuxpuzty",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1663539480,
+      "start": 1663538861,
+      "end": 1663718400,
+      "snapshot": 15563296,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP10: Partnership for grant application with Windfall",
+      "body": "## Background\n- SuperBenefitDAO and [Windfall Ecology Centre](https://windfallcentre.ca) have been in discussions to partner on the development of a stakeholder-led dynamic energy-labelling NFT protocol.\n- Windfall has developed industry leading tools that allow residential users to measure and assess their energy usage, efficiency and emissions. \n- With the development of an NFT energy-labelling protocol; what is currently a large set of discrete individual users (with their own data sets) will be networked together to create an ecosystem of innovation around environmentally conscious energy usage. Crucially this will utilise the tools and ethos of web3: \n   - Users' data sovereignty will be designed into the system in a principled way. \n   - And the system as a whole will be designed as open-source and composable \n     web3 infrastructure.\n- To kick this off we are proposing that SuperBenefit submit a grant application in partnership with Windfall to this Canadian government climate grants [programme](https://www.nrcan.gc.ca/energy-efficiency/homes/toward-net-zero-homes-and-communities/toward-net-zero-homes-and-communities-applicant-guide/24508).\n- This application is due on __Sept 21 so this is time critical__.\n\n# Proposal\n## Purpose \n- This project is deeply aligned with SuperBenefit's overarching purpose \"to embed universal abundance into the core infrastructure of the future.\"\n- It is about supporting the development of infrastructure that will unlock currently closed networks of energy consumption data and allow for communities to develop the tools they need to transform the energy sector.   \n\n## Design\n- If we are successful in this application SuperBenefit will support the spinning up of a DAO that will develop a dynamic energy-labeling NFT protocol.\n- We will recommend allocating a minimum of $120,000 of funding over one year to establish and coordinate the DAO including establishing: governance, transparency, stakeholder engagement, co-design, planning and resourcing. \n- We will do this using combined insights emerging from the DAO Primitive project and Transformation Mapping work as well as other knowledge and insights from across the SuperBenefit network and beyond.\n\n## Momentum\n- Talks have been ongoing with Windfall. @Lewwwk, as well as being part of the SuperBenefit general circle, also sits on the governance board of Windfall. \n- @Mbaldwin, @AlexH and @Rowan are also involved in pushing this application forward. \n- We have indications that there is a good likelihood of our application being successful, and regardless of the application's success, there is good likelihood of interest, participation, and support from others.\n\n## Action\n- SuperBenefit will partner with Windfall to apply for this grant program to raise grant funding for the project.\n- @Mbaldwin, @AlexH, @Rowan and @Lewwwk will collectively work on the application process. \n- If successful, or if there is interest in proceeding in advance of the grant decision, we will propose the set up of the project separately. \n",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        115787.21,
+        0,
+        25250
+      ],
+      "scores_total": 141037.21000000002,
+      "votes": 8,
+      "discussion": ""
+    },
+    {
+      "id": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "ipfs": "bafkreievi56hjfgerz26lhmvrazzjp4segu4tjvydrkztpql5x7bmm6cdu",
+      "author": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1664461912,
+      "start": 1664461680,
+      "end": 1664881200,
+      "snapshot": 15639588,
+      "state": "closed",
+      "type": "basic",
+      "title": "Proposal SPRB11: DAO Systems Transformation Repository/Library ",
+      "body": "**PURPOSE:**\n\nTo build a repository of projects and DAOs that align with “systems transformation” and go beyond charity/philanthropy impact and include and demonstrate the interdependence and interplay of the following properties:\n- Equitable access to opportunity, support, services, and resources.\n- Regenerative and distributive economies.\n- Self-determination, rights, and sovereignty of identity.\n- Care and conservation of all life, ecosystems, knowledge, and cultures\n\nThe projects and DAOs will be guided by the following conditions (developed by Shaping Innovation Futures project) to be considered “systems transformation”:\n\n![image](ipfs://bafkreifck7eqpszuendy3zszekfl7p3qv3i2gouseylda222ecdol2pdru)\n  \n**DESIGN:**\n\nA core team for the project will be developed to include the following functions of project management, research, synthesis, mapping, technical design & formatting. The format of the repository will be determined by the contributors and could include one or more of the following - library, starter pack, design map etc. \nFour phases 1) Systems Transformation & web3 framework 2) Research projects and DAOs aligned with the systems transformation framework 3) Development of systems transformation repository tool 4) Synthesis and analysis of what has enabled and constrained the systems transformation projects and DAOs.\n\n**MOMENTUM:**\n\n@MBaldwin will support the co-creation and shaping of this with a team of contributors@AlexH @Ashraful.Impactrio @heenal @Nate  @Lewwwk @Rowan . We currently have projects in process and exploration with Northpine Foundation, Windfall Ecology Centre and Krause House. The Systems Transformation Repository will support the current work of SuperBenefit to better understand about what has enabled and constrained the projects and DAOs. The repository will also serve as a starting infrastructure for others in the web3 space who are looking for use cases and examples of \"systems transformation projects and DAOs in the ecosystem.\n\n**TIMELINE:**\n\nStarting October 2022 with 4-6 weeks per phase. \n\n**DETAILS:**\n\nSuperBenefit allocates 20,000 $SPRB to the project\n- The project will have 4 phases including:\n1) Systems Transformation & web3 framework (5000 $SPRB) \n2) Research projects DAOs aligned with systems transformation framework (5000 $SPRB) \n3) Development of systems transformation repository tool (5000 $SPRB) \n4) Synthesis and analysis of what has enabled and constrained the systems transformation projects and DAOs (5000 $SPRB)\n\nCore team members will decide on where the tokens will be allocated as the project progresses.\n- Tokens transferred to a multi-sig set up for use by the project. \n\n**CONTRIBUTORS:**\n\nAll Welcome.\n@MBaldwin proposal development, project management and stewardship of co-creation and design.\n@Nate deep synthesis and analysis of two systems transformation projects and DAOs to explore what has enabled and constrained them. Connect to Crypto Culture & Society (CCS)\n@Ashraful.Impactrio TBD\n@AlexH discrete workshops or discussions, light touch\n@heenal connect to Crypto, Culture & Society workshop and elective\n@Rowan  @Lewwwk interested in discussions and framing related to systems transformation \n@PeterGulka synchronicities with Indigenous Knowledge Bank and possible future collaborations\n\nAny questions please reach out to @MBaldwin.\n\n\n\n\n    ",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        86203.49,
+        0,
+        30000
+      ],
+      "scores_total": 116203.49,
+      "votes": 10,
+      "discussion": ""
+    },
+    {
+      "id": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "ipfs": "bafkreid77xdibittvtgd5ezgcw3z32xxkbsvtxket4srjxg7737buieqh4",
+      "author": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1675729346,
+      "start": 1675729322,
+      "end": 1675988522,
+      "snapshot": 16573293,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP12: Design resourcing for the Future of Sport Roadmapping Project",
+      "body": "**Context**\nAs part of the Krause House collaboration approved in SB9, Alex H and Lewwwk wish to engage Shadoe from Five and Dime to illustrate and design the \"transformation map\", the primary Future of Sport project output.\n\nThis will be of significant value in helping to communicate the substance of the output and ensure a quality representation of the input and contributions to the project.  It will also serve as valuable reference example of the work of the SuperBenefit community, and could potentially provide a template for comparable work in different contexts.\n\n**Details**\nWe request a budget set-aside of $1,000 USDC for the completion of this work. Alex H will manage the relationship and budget, with final costs to be requested from treasury upon completion, up to a maximum of $1,000 USDC.",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        139000,
+        0,
+        0
+      ],
+      "scores_total": 139000,
+      "votes": 7,
+      "discussion": "https://discord.com/channels/874697948838101092/922582745102827531/1072310873298833548"
+    },
+    {
+      "id": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "ipfs": "bafkreigjb2ao7gscypuviamqrytvopjk5mlbowf56bcr6as4be6g3inhbm",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1676166628,
+      "start": 1676166475,
+      "end": 1676512020,
+      "snapshot": 16609489,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP13 - Allocating SPRB & USDC to projects to fund interim Rev 1 contributor rewards ",
+      "body": "# Background\nSuperBenefit is moving into an execution phase. We are still exploring and experimenting but there are several projects where we are executing against deadlines and are relying on contribution from our community to make this happen.\n\nThis proposal comes out of the General Circle - which is acting as the \"cell of cells\" (team of teams) with representation from each of the projects running at SuperBenefit. \n\n*Note - Over time this cell of cells will become better defined as we evolve our governance model. But it acts as the starting point for the sociocratic governance structure that will govern the operational side of SuperBenefit. Feel free to reach out to @rowan or any members of the DAO primitive team if you want to know more about how this is shaping up (or to become involved)*\n\n# Purpose\nAs a result, for this next iteration of SuperBenefit we want to ensure that everyone contributing to SuperBenefit is rewarded appropriately and has the ability to genuinely participate in our governance.  We also want to ensure that we don't fail to progress on our plans because of financial constraint on any of our key contributors.  \n\n# Design\nTo achieve this we propose 2 things:\n1. Allocating meaningful rewards of #$SPRB for people contributing across SB's different projects (for work that has been done to date and going into the future).\n2. Providing the two most contributor active projects with the greatest current need - the DAO Primitive/AIFS governance project and the System Transformation project - with some small amounts of USDC to reward the contributors that are crucial to these projects, so that we can ensure that we have the talent we need to execute.     \n\nEach allocation of $SPRB and USDC will be made to the cells/projects/teams themselves (listed below) and they will have autonomy over how the resources are allocated within their cell/project/team (in line with the CELL primitive model we are developing).\n\nIt is intended that the USDC funds are allocated on the basis of need - where it is necessary to support contributors to maintain or increase their level of contribution. Whereas the allocation of $SPRB is intended to more closely reflect the overall level and value of contribution made by contributors over  #Revolution 1: Genesis. \n\n# Momentum\nThere is roughly USD9k (proceeds of previous NFT sales) currently in the SB treasury. Also, @MBaldwinand & @heenal have been collaborating with partner orgs to facilitate the purchase of additional SuperBenefit NFTs . This should contribute the equivalent of approximately CAD10k to the treasury in the next two weeks.\n\nThe #General Circle, team acting as the \"team of teams\" (cell of cells) has agreed on the allocation schedule in this proposal based on the needs of the different cells/projects/teams they represent.  \n\n*Note - This allocation is in line with the direction that SuperBenefit governance is moving, where overall governance authority dilutes to a larger community of stakeholders and current contributors (rather than being dominated by founders). And this \"Community Governance\" then empowers CELLS (teams) to coordinate between themselves on strategy and budgets (\"Operational Governance\") with final decisions on rewarding contributions made at the level of individual CELLS. *\n\n# Timeline\nThis Proposal addresses immediate needs. Once this Proposal passes the allocations of SPRB can be transferred immediately. \n\n50% of the USDC may be transferred from the #Treasury immediately, the remaining can be transferred once funds from new NFT purchases have been received (greater than 4 ETH).\n\n# Details\n1. Allocate a total of 100,000 $SPRB from from the SuperBenefit treasury to the corresponding cells/projects/teams:\n- #P-264 Systems Transformation Project 25k\n- #P-257 DAO Primitive development 45k\n- Transformation mapping project 10k\n- #P-193 Community Experience 10k\n- *Note - above allocations of $SPRB are in addition to already approved budgets that the projects may have. *\n\n2. Allocate the following amounts of USDC to the corresponding CELLS from the SB treasury - 50% allocated immediately and 50% allocated when the above timeline conditions are met.\n- #P-264 Systems Transformation Project - USDC3k Total\n- #P-257 DAO Primitive development - USDC6k Total",
+      "choices": [
+        "For",
+        "Against",
+        "Abstain"
+      ],
+      "scores": [
+        113300,
+        0,
+        0
+      ],
+      "scores_total": 113300,
+      "votes": 8,
+      "discussion": ""
+    },
+    {
+      "id": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "ipfs": "bafkreibxgj4nbusflgrnk56jhx7bbu4r563beb7ofl55w3vez2dmzbhoim",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1688521369,
+      "start": 1688521369,
+      "end": 1688780559,
+      "snapshot": 17624480,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP14 - Establish and fund an initial Cell to work on the Reimagining Power project",
+      "body": "Authors: Rowan, Rathermercurial, Ananth\n\n## Background\n\nFor the past 6 months SuperBenefit has been establishing a partnership with the Ontario Trillium Foundation (OTF), Equality Fund, Reimagine Institute and All in for Sport to continue the work that SuperBenefit has been doing on governance design and systems transformation.\n\nAs this collaboration ramps up we need to set up an initial team that can start to scope and implement the early phases of the project.\n\nThis proposal will authorise a Cell to be created and funded to do this initial work. As the project progresses this Cell will evolve and coordinate with other Cells to execute the project based on community proposals for how the project should proceed.\n\n## Purpose\n\n(what is the proposal for?)\nTo create and fund a Cell to kick off the Reimagining Power project.\nThe Cell team will work on:\n- Initial governance design\n- Early overarching project design\n- Coordinating stakeholder partners and the set up of the stakeholder module and early project decision-making\n- Then it will evolve its role as needed as the project takes shape and more operational Cells are created\n\n## Practice\n\n(how will this get done?)\n\n\n### Core Team\n\n- The core team for the Cell will be composed from the contributor list below and other SuperBenefit members and partners based on the starting needs of the project.\n- The core team will change as the project evolves.\n- The DAO Primitive team will support the set up of the core team.\n\n### Cell State\n\nOnce this proposal is approved, the core team will set up a Cell State. This will create transparency around all the core functions of the Cell. It will define how:\n\n- Decisions are made\n- Treasury is governed and administered\n- Changes to the Cell State are made\n- Contributors are rewarded\n- Tasks are managed\n\n### Treasury\n\n- After approval, the Cell will set up a multisig wallet to manage its treasury.\n- The DAO Primitive team will take responsibility for setting up the multisig and transfer ownership of this to the core team as it is established.\n\n## Progress\n\n(what progress has already been made?)\n\n- Funding for the project is close to approval. We should have confirmation soon after July 13.\n- There are several other projects and potential funding that is imminent that will also contribute to the work that this project will engage in.\n- We have already done a lot of work across other projects on the core governance primitives and practices that we will be leveraging for this initial project set up.\n\n### Contributors\n\nThe following SuperBenefit contributors are already engaged in the project along with other partners:\n\n- @MBaldwin\n- @heenal\n- @Lewwwk\n- @Rowan\n- @ShannyNFT\n- @rathermercurial\n- @Ananth\n\n## First Steps\n\nThe initial work that the Cell will do is to scope the potential governance designs for the project itself. Because the project itself is also an experiment in designing for reimagining power, there is initial work to do prior to actually executing on the official set-up of the partnership and funding of the project. Because of this we are proposing resourcing this Cell to be able do this early work on the project.\n\n\n## Details\n\n- SuperBenefit allocates 5,000 USDC (or equivalent in Eth) to the project\n- Core team members will decide on where the tokens will be allocated as the project progresses\n- Tokens will be transferred to a multi-sig set up for use by the project\n- Core team will set up a DAO-cell and Cell State so that there is transparency into the work that is being done and how tokens are being allocated",
+      "choices": [
+        "For",
+        "Against"
+      ],
+      "scores": [
+        146529.07,
+        0
+      ],
+      "scores_total": 146529.07,
+      "votes": 8,
+      "discussion": ""
+    },
+    {
+      "id": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "ipfs": "bafkreiag5lwlhciczlt6ocoa36gnceqjiqqqpechyn5qg4o5ihhaueakmi",
+      "author": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1692225157,
+      "start": 1692225156,
+      "end": 1692484356,
+      "snapshot": 17930381,
+      "state": "closed",
+      "type": "basic",
+      "title": "SPB15 - Establish an initial Cell to work on the Windfall NFT Project ",
+      "body": "Authors: @Rowan @rathermercurial @Ananth \n\n## Purpose\n\nTo create a Cell to kick off the Windfall NFT Project. \n\nSuperBenefit is partnered with Windfall Ecology Centre in Canada to work on developing an NFT tool and platform for owners and occupiers of real-estate (residential and commercial) to manage, share and leverage the energy usage data generated by their properties. \n\nA funding partnership is close to being secured which can fund some of the Cells activities. Additional funding will be sought to compliment this and fund the execution phase of the design.  \n\nThe initial use case will be for a specific region in Canada, but the goal will be to build a platform that can support an ecosystem of innovation around this data as well as new ways to utilise it to create positive social and environmental impact. \n\nThe initial scope will be to focus on delivering a lightpaper outlining possible design for the NFT solution, but as the project develops a wider protocol design will be engaged in in parallel. \n\nThe Cell team will work on:\n- Initial governance design\n- Early overarching project design and project management\n- Coordinating stakeholder partners and the set up of the stakeholder module and early project decision-making\n- And then evolve its role as needed as the project takes shape and more operational Cells are created\n\n## Practice\n\n### Core Team\n\nThe DAO Primitive team plus @Lewwwk  will make up the initial core team and will onboard additional core team members part of the initial set up of the Cell. They will also drop out of the core team when/if it is appropriate. \n\n### Initial Core Team Members \n- @Lewwwk \n- @Rowan \n- @rathermercurial \n- @Ananth \n\n### Cell State\n\nOnce this proposal is approved, the core team will set up a Cell State. This will create transparency around all the core functions of the Cell. It will define:\n- How decisions are made\n- How its treasury is governed and administered\n- How changes to its Cell State are made\n- How contributors are rewarded\n- How tasks are managed\n\n### Treasury\nAfter approval of this proposal and after funding is confirmed the Cell will set up a multisig wallet to manage its treasury.\n\nThe DAO Primitive team will take responsibility for setting up the multisig and transfer ownership of this to the core team.\n\n## Progress\n\nFunding for the project is close to approval. We should have confirmation in the next few weeks. Potential follow-on funding for the execution phase will be explored as part of this project. \n\nWe have already done a lot of work across other projects on the core governance primitives and practices that we will be leveraging for this initial project set up.\n\nWindfall as a partner, has already developed and deployed a lot of the technical tooling around energy assessment needed for this to work.\n\nWindfall already has many of the key partnership relationships in place needed for this project to progress. \n\n### Contributors\n\nThe following SuperBenefit contributors are already engaged in the project along with other partners and SuperBenefit team members.  \n- @Lewwwk \n- @Rowan  \n- @rathermercurial\n- @Ananth \n\n## First Steps\nThe initial work that the Cell will do is to scope the governance design for the project. This will involve:\n- Setting up token enabled governance\n- Initial governance tooling and processes\n- Identifying and engaging with key stakeholders \n- Developing community participation in the project\n- Scope establishment of funding to fund execution of the designs\n\nFollowing this the Cell will evolve to coordinate the follow-on activities of the project including:\n- Designing the technical architecture for the initiative\n- Specifying the energy labelling component \n- And developing the protocol litepaper \n\n## Details\n- The DAO primitive team will set up a DAO-cell and Cell State \n- The DAO primitive team will coordinate establishing the core team for the Cell and the early practices and tooling that the Cell will use.",
+      "choices": [
+        "For",
+        "Against"
+      ],
+      "scores": [
+        145829.07,
+        0
+      ],
+      "scores_total": 145829.07,
+      "votes": 6,
+      "discussion": ""
+    },
+    {
+      "id": "0x404acde25b27aea2cc585bf9ddb5a01b386d5d120d57aaa4c300f088d37bab91",
+      "ipfs": "bafkreigam7t2tbjt3wx4fewwk5jmsu6p4xb3fehmv6awohcse3rnskzjiy",
+      "author": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1698779185,
+      "start": 1698779184,
+      "end": 1699038384,
+      "snapshot": 18472072,
+      "state": "closed",
+      "type": "basic",
+      "title": "SBP 16 - Revolution 1 SPRB Allocation",
+      "body": "### Proposal\n\nAllocate one million $SPRB to an allocation pool for the current revolution that is wrapping up. From that amount, further allocate the following:\n* 100K to a Coordinape pool for core contributors over this period including Rowan, Michelle, Rather, Heenal, Naan and Alex. That group can choose to invite others to the Coordinape as they see fit.\n* 100K to a retroactive contribution pool to be allocated by the Coordinape participants in the above allocation. The allocations may be made to anyone who did meaningful ongoing work during the current revolution (more than a single contribution).\n* 100K to the DAO primitive cell for use in an ongoing incentive experimentation pool.\n\nThe remaining 700k would remain available for future Rev 1 allocations.\n\n### Action\n\n If this proposal is passed, the DAO primitive cell will be responsible for facilitating the above actions with Treasury. If not, no action will be taken.",
+      "choices": [
+        "Approve",
+        "Reject"
+      ],
+      "scores": [
+        103550,
+        0
+      ],
+      "scores_total": 103550,
+      "votes": 4,
+      "discussion": ""
+    }
+  ],
+  "votes": [
+    {
+      "id": "QmX3hyLk9ze4q57PmvCYV7pX9Sw3FXcUiPtYS4sLs95K7M",
+      "ipfs": "QmX3hyLk9ze4q57PmvCYV7pX9Sw3FXcUiPtYS4sLs95K7M",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1646322555,
+      "proposal": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "choice": 3,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "Qma3JncJtH4fJXLG51MX39BSiC3QtUExsT73LVxEXvoPAJ",
+      "ipfs": "Qma3JncJtH4fJXLG51MX39BSiC3QtUExsT73LVxEXvoPAJ",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1646323263,
+      "proposal": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "choice": 3,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x14bd90d08009fbd8b37d155b45ae895058ba5dbe6ab3a56c54fa4af5325e00a3",
+      "ipfs": "QmS2mw8iU2kjrqsBtSwhFn2VgESz5Q3S61EQMxjf2qC5hA",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1646334063,
+      "proposal": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x79495c1756ee3acf1107df9ebd262c5384309d5c8b848263cbb39ba7de048289",
+      "ipfs": "Qmf9yE9zk2X6c5ZPothwv4sYN9sKQ9XZbb8TKDQEX6bTuF",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1646334145,
+      "proposal": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x433df5f1a5342b1ee20d9d73865ba705f26ebe43142fb7ff53af5b99daf51cd5",
+      "ipfs": "QmNvZ7au3WGtGZkL34nvXRJcr8o855t5VJY7b1UsFUh8C7",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1646337438,
+      "proposal": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x2ae3aad588999c83b4c6f1a9433b50ad47207ca8b6e65f210750555e85ee4486",
+      "ipfs": "QmTw2p2armpJeHHdR7ZDaaHrMNkd5B9tgEzHQ1KiZU9nJk",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1646337469,
+      "proposal": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xf73981195cc0b96d8ff3a11c96c26c0ba8e4600819f9f41990cca18574ae32bf",
+      "ipfs": "QmTH1CdRUCo6o6A1UhEg2zhC5UekYoy9ji3EzS5bYd3rwH",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1646340754,
+      "proposal": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xc2e9e250b9649f955c28cc569563b4979691491277ed234d310b845836ab2e79",
+      "ipfs": "QmTa2z5PAcDYQucTu8kuUw3HNeB136MzudbPnKnJB3raCX",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1646340805,
+      "proposal": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xfaace9845d5a344656f6c044bbb039c33f63a03a5949008c7950199a388ecbe5",
+      "ipfs": "QmVAFiYG5sD7zaA6Mbb3r7Gew6cZnGn2JR9ocYPgdev1uL",
+      "voter": "0xB69c4BFDDeE37EC3f4043804a06C3c393443483f",
+      "created": 1646341393,
+      "proposal": "QmPj8MMEtqyKmPTZMJAMhfJGDRKmPHtdDybuBKhfr6VQyf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xd4298b44797b6f8cdccbb911b9337ac7a3c7591d14d59b34ff510c1bce63d8ab",
+      "ipfs": "QmfZrkPHNwRPpZRtaNBC7jVD4VPi35ZLMDCD8bnbRYXsF4",
+      "voter": "0xB69c4BFDDeE37EC3f4043804a06C3c393443483f",
+      "created": 1646341410,
+      "proposal": "QmY2tFVbVc7qQMazSHk38aBRXy9ZyPiH32k5MgiFoMHWSu",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "QmYDS5mZQKKeVwkrstyaq7qDxy6aFHyzbr5fE7i4LM3Rst",
+      "ipfs": "QmYDS5mZQKKeVwkrstyaq7qDxy6aFHyzbr5fE7i4LM3Rst",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1648770829,
+      "proposal": "0x163c2bd331d5063dd72a7448108c06994c21a6fb2c3b6bb649e2a19f6bea50cf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x6b48a098cbff8b8656d42ef18b237f9dcd787e83661e0d1baad94e566588201c",
+      "ipfs": "QmRhL29xr6EhGFL93jscucpDhXSpahY18DkyPUYY2WLBvC",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1648792009,
+      "proposal": "0x163c2bd331d5063dd72a7448108c06994c21a6fb2c3b6bb649e2a19f6bea50cf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x04a866b4259e3c02b02e1fcd52a014569d168290361cb5cec02197fdf5122178",
+      "ipfs": "QmbKHXT8TdLnfRRxFreqRqETFnNiubqnJ6Cs11YjrrcpfG",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1648848190,
+      "proposal": "0x163c2bd331d5063dd72a7448108c06994c21a6fb2c3b6bb649e2a19f6bea50cf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xfc27274ed23d3dae7abf57173bd4e0a85e795cfa6515533a2e991bde1c3815cf",
+      "ipfs": "Qmf9Rtqbsf8zsr9Hnv1HavvsoQAcNvm5D2jLZ2njo7igMQ",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1648907890,
+      "proposal": "0x163c2bd331d5063dd72a7448108c06994c21a6fb2c3b6bb649e2a19f6bea50cf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x0fd79bb2742dfa95ab40c6c823a16b3e8afe578d93c30a93590ca726025b3c31",
+      "ipfs": "Qmem18pSLU3oeQ7LkyphQ2c1d32n53ewygjuexeSmZefYi",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1648962249,
+      "proposal": "0x163c2bd331d5063dd72a7448108c06994c21a6fb2c3b6bb649e2a19f6bea50cf",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "QmPWtGToQwxGh2Gds4bUCC2jhUMknpQhqRKJKtpYFV5aHP",
+      "ipfs": "QmPWtGToQwxGh2Gds4bUCC2jhUMknpQhqRKJKtpYFV5aHP",
+      "voter": "0x94EF4078c207e60560cC8583aDB62884a125555b",
+      "created": 1649166542,
+      "proposal": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "QmaF6QVVV5f6NNNjD8m8jatSLtU4EtccS3EEdSA8MNh33f",
+      "ipfs": "QmaF6QVVV5f6NNNjD8m8jatSLtU4EtccS3EEdSA8MNh33f",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1649166795,
+      "proposal": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x8e107ba41ef9065ea164a8c2010b7bc6d1f0f9f1a5942be0fded80cc53a4ca76",
+      "ipfs": "QmR17K6DxFmFyxrAXdFRWdXqf5HJbpUfWVSLRRNoCxcA3k",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1649168898,
+      "proposal": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xb41a82eba55f6b4f0673d18f8b87ae6343ae216c643a42aae516a1f0cb31b0b9",
+      "ipfs": "QmayTBmsWufhYfMmxwUozims2kPutt1CBCo2qykFEdHvnX",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1649195555,
+      "proposal": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x4f28c91d6582817f19454954453abcec32221145a797971f93bd794ab518daf0",
+      "ipfs": "QmY6FdeYWNfnAoFcbtaZmUG84r2NeCgcJ5g92tzeDxca1j",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1649196565,
+      "proposal": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xe687aa7f4cf864f259efa573e052a22564b916d462b765ed912bff17a4ea694a",
+      "ipfs": "QmSYxyQTx17Km5EQQ3mQiKFDYfT1dSsT2xbfjW4DCiNEbS",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1649299247,
+      "proposal": "0x9ebbe3691c77702045f2bc54b1802a0dca611973625b81b87c3dc61bd12b2df9",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "QmXLLfB7maTTJtVAfvUxLSBisU2yFSjoAAgR5FtUANHZ26",
+      "ipfs": "QmXLLfB7maTTJtVAfvUxLSBisU2yFSjoAAgR5FtUANHZ26",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1649594575,
+      "proposal": "0xea9e21e6fa554defcaeeda76e47bc59f63bcdec8177a4dba63b68511c87dc364",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x061c4800b7d28538137332c6149506854961f6d09aba9f306639f23b483c747e",
+      "ipfs": "QmY5MLphGeurg5uoRupaiR4vnARr9MgtQ79RJVxyn53KFf",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1649597036,
+      "proposal": "0xea9e21e6fa554defcaeeda76e47bc59f63bcdec8177a4dba63b68511c87dc364",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x67e1f175adee55d06c1912afd6a5c6b880280c9c9aed1b2d6f18a4cb4680d9e8",
+      "ipfs": "QmUH7c62C7pF9ruiYSGpMVyiHSrageHciA2we7k5ba87GF",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1649618586,
+      "proposal": "0xea9e21e6fa554defcaeeda76e47bc59f63bcdec8177a4dba63b68511c87dc364",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x6b7636a32164bb45d25c10ea9ae00712ae76bcdd217fe5bef795a81a3ff12f56",
+      "ipfs": "QmaSuTKMhUSdPv72Z6j5qfJbki3YSmwz7AqMD8GVNKzMDH",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1649620392,
+      "proposal": "0xea9e21e6fa554defcaeeda76e47bc59f63bcdec8177a4dba63b68511c87dc364",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xf1fa88e09df7911021c27448b40cc83efe992fb2da531b32876d351bb1f34c32",
+      "ipfs": "QmTVYB62EW6VKNtMH9s44As3qWNGZNuddWiXa8yKFZDyJT",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1649621578,
+      "proposal": "0xea9e21e6fa554defcaeeda76e47bc59f63bcdec8177a4dba63b68511c87dc364",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x7c3238a44cac44bee0742c37bc48063f9074da751298c76cf38b37eacc2a20e8",
+      "ipfs": "QmRWCGtx2N6xNkCdJ7TJNBrpMKSCZQLmcRVFz9bNzRjfNq",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1649624281,
+      "proposal": "0x648b9dbacdf3c99ce546d04410368caf0c577958d7e5616a257f69088a00f42e",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x6eb88815bb608efb0c21488a749bab79ddc9719548618f6af26734d48379ae12",
+      "ipfs": "QmfU2xEBxAU2UJGTVtXjVMrafcMctQuZVdjeBhti9cEykC",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1649624307,
+      "proposal": "0x8e89784b520c90e43299c40fa1751b0a1ed01711259a0bdcf57bfc90bf201b01",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "QmR1gJkLgiQPGKJgdzMrrzYsiQJniptvSjgyLxCxqYXpty",
+      "ipfs": "QmR1gJkLgiQPGKJgdzMrrzYsiQJniptvSjgyLxCxqYXpty",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1649625309,
+      "proposal": "0x648b9dbacdf3c99ce546d04410368caf0c577958d7e5616a257f69088a00f42e",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "QmX912dJXaf2TJWCTRAf1KiZP61THve2LMLkzzZvf7ZDfv",
+      "ipfs": "QmX912dJXaf2TJWCTRAf1KiZP61THve2LMLkzzZvf7ZDfv",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1649625385,
+      "proposal": "0x8e89784b520c90e43299c40fa1751b0a1ed01711259a0bdcf57bfc90bf201b01",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xf05cc19f893812f76f3f0bbfb269198e93a11ab9d9a35f3aa6fbec8c25018f29",
+      "ipfs": "QmVysP3Gi4a6BRXKHn6V5b1mgrgj4UvbmD6F7we2HLmiWm",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1649692924,
+      "proposal": "0x648b9dbacdf3c99ce546d04410368caf0c577958d7e5616a257f69088a00f42e",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x929c7370dadc79a57e76a774db24126213153dc92e3f5231b07399458b12c226",
+      "ipfs": "QmSXqgNTgu2s6pBXxhM21m4SLFSBJy9wXHq6TWc5UQGDRm",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1649692942,
+      "proposal": "0x8e89784b520c90e43299c40fa1751b0a1ed01711259a0bdcf57bfc90bf201b01",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x6441f58b6b7a1a2d72bc3880587d2a38f63781799a35481fe56f113bfb2f2f41",
+      "ipfs": "QmXEdJUD3QQQyLKE2ETZft36QUnBRQrJ6cmmyXZPf9EfCr",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1649709755,
+      "proposal": "0x8e89784b520c90e43299c40fa1751b0a1ed01711259a0bdcf57bfc90bf201b01",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xe05902f830a9ae72442a3b87ac81878799727a8df7b463146e8a26139e376e59",
+      "ipfs": "QmcUiFK5T3kTSbyPMwEL9nzWDUg4rzSAcGuRztD8fPGqXa",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1649709782,
+      "proposal": "0x648b9dbacdf3c99ce546d04410368caf0c577958d7e5616a257f69088a00f42e",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xfbf69a69893dc0a36ad87926741934f0e0e299c2b642162be9de46ac00add75d",
+      "ipfs": "bafkreiesatohgp23bokykbjkgo4twhjqnrg5onvagotlzvo7ayluwj3vlq",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1656924197,
+      "proposal": "0x2655966a94aca19a82e2a0e0806cf0bdea8974ce5a159b9c8fc6bbf0b5ec3c63",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "bafkreihcv2phjidjall4bdvf4gsqnpgacopmbizgget73arvr6mjb3n2hi",
+      "ipfs": "bafkreihcv2phjidjall4bdvf4gsqnpgacopmbizgget73arvr6mjb3n2hi",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1656978931,
+      "proposal": "0x2655966a94aca19a82e2a0e0806cf0bdea8974ce5a159b9c8fc6bbf0b5ec3c63",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "bafkreickcuhjfts45donote7wazt3edzqjje4a44gu6gp5q2uf3ytau3oa",
+      "ipfs": "bafkreickcuhjfts45donote7wazt3edzqjje4a44gu6gp5q2uf3ytau3oa",
+      "voter": "0x94EF4078c207e60560cC8583aDB62884a125555b",
+      "created": 1657065596,
+      "proposal": "0x2655966a94aca19a82e2a0e0806cf0bdea8974ce5a159b9c8fc6bbf0b5ec3c63",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xa8c12a97d6c91abe69c62068da51c8b1376ac87b4a53daf90b4c4688e28a4b0f",
+      "ipfs": "bafkreibfze2fitybjspupcnpzwe7ktgyt2hquilvylnnl73wfrwvep34ta",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1657065655,
+      "proposal": "0x2655966a94aca19a82e2a0e0806cf0bdea8974ce5a159b9c8fc6bbf0b5ec3c63",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0x71932db7b278be224033f6a967759709cfbf0933be64bbe2ba3e3cfacca18e46",
+      "ipfs": "bafkreig3bwxfj3u42llgfa4kgbcp667cd5ubchi4n5esknuntdkofz4t54",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1657138614,
+      "proposal": "0x2655966a94aca19a82e2a0e0806cf0bdea8974ce5a159b9c8fc6bbf0b5ec3c63",
+      "choice": 1,
+      "vp": 25000,
+      "reason": ""
+    },
+    {
+      "id": "0xf38024ea0c0f424c9fde77f4c6c32e2a33c8d9084392929922f94d3e7f100ea2",
+      "ipfs": "bafkreih4kbalhznrsizmj7hjkd4mclzfbldutdlixjshg7twntzom5eop4",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1663260870,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 3,
+      "vp": 25250,
+      "reason": ""
+    },
+    {
+      "id": "0x3b2af75042e963a1693af69c102110d864f52f6fe8230aa67930b105cfff26c2",
+      "ipfs": "bafkreih4u4txhxopth6v6wwqctm7wzapw3ppr2km5ugnmhhgkqg3ss7alu",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1663263497,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 30000,
+      "reason": ""
+    },
+    {
+      "id": "0x7d0c23fbbebdd3ca5160c25531cf72f84d543d1b6adba2cedd096618d437834c",
+      "ipfs": "bafkreihpqiycibtu2gncea3qndxhxytstdgaubej2346owoj6xtw6fmrk4",
+      "voter": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+      "created": 1663272416,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 379.07,
+      "reason": ""
+    },
+    {
+      "id": "0xc2f6ff5fd8023771164378a168fda36496e74936a7b7967ec97e774806b2e968",
+      "ipfs": "bafkreiddfdnlwa32l55hb6qfuk5ublec2njx2w6heytfoudf2wppfynoqa",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1663274134,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 27000,
+      "reason": ""
+    },
+    {
+      "id": "0x5dd90c9748b2163026cea95e774b2a9f4097e55e80dbe5514ba540753509c3e8",
+      "ipfs": "bafkreigvtegzpyszzwhhayx3zuza7qhmp7bdgnynrex3hvsyepfpukus4q",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1663278575,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 25750,
+      "reason": ""
+    },
+    {
+      "id": "0x7efb38ac8aebf75c401a6955929ac65829ab7eac12e591d06717690581e018fb",
+      "ipfs": "bafkreibeupizvvrrhwnmoq3p3fhhftyhjzt7pgutgqlqk5sdjpmssrrc7e",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1663279465,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 150,
+      "reason": ""
+    },
+    {
+      "id": "0x5c3c6c9f0e26b19fa868611b3a872e396d37b11c7bca8210224ec5c910dc1405",
+      "ipfs": "bafkreibdknj5fijuttgdcceovc3mog5lxhwqxqb77fhuoqykqmovjo6bey",
+      "voter": "0x9eD3650217aE2Ba6326c927E9BDdbe8841B22B6E",
+      "created": 1663335521,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 1258.14,
+      "reason": ""
+    },
+    {
+      "id": "0x4bd1de3e607f4cbb7a3d9cfac1130f40cc6ece8a0ff2e1577c26f4cbe649c93c",
+      "ipfs": "bafkreiftyk4uawdysok5k5tvgdjzukri6cd4yi66fwxm5k7w4fq7pv5ts4",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1663336717,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 29000,
+      "reason": ""
+    },
+    {
+      "id": "0x0f203780ef2d218856b4956c6107a126a71d6a18894e8f5691ee992fa9a480a2",
+      "ipfs": "bafkreiaqm7yw4z6gvbeg2sqolawc5dxqyob6ybhdm63cktjn3hltnr3ybu",
+      "voter": "0x1673169Fe4E06c72f85F1fC88fCdCB34e2aD2Aed",
+      "created": 1663338961,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 500,
+      "reason": ""
+    },
+    {
+      "id": "bafkreiajboh5zo2qkhevpkkq66sd54pzxio62mipaa6fr3aud4qximcqbu",
+      "ipfs": "bafkreiajboh5zo2qkhevpkkq66sd54pzxio62mipaa6fr3aud4qximcqbu",
+      "voter": "0xC1aeBd6f0D37611d744B0ECD0865984fbCb4B4c4",
+      "created": 1663344309,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 650,
+      "reason": ""
+    },
+    {
+      "id": "0x55cca93726cf8698c3baa23065ec09c96a9ed4f3b1064314837ddd2559dd658f",
+      "ipfs": "bafkreigtwrkp76ganl42l46yaa6etyqbezl3zhidlirlvuccbi6eabn7j4",
+      "voter": "0xb507EcE3132875277d05045Bb1C914088A506442",
+      "created": 1663346630,
+      "proposal": "0x2301700340ba5308ae61346ce43ac4d22ab853b9f53603e7a3da050b3f11adbd",
+      "choice": 1,
+      "vp": 2508.14,
+      "reason": ""
+    },
+    {
+      "id": "0x506dca9b6a0d153fb99fee4de3724d46998d3d272e2ba0c31c1e07a251e81156",
+      "ipfs": "bafkreihz7aovdqu7ebvbqqhgex7rhvktp2ifzot6entxpz6rmawsg7doii",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1663539800,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 25750,
+      "reason": ""
+    },
+    {
+      "id": "0x103d8397aeb4c82550416b27629f77134fc9cee10689071bf7cf1f03e93c50d5",
+      "ipfs": "bafkreigak7oarfiux54sqfyjit7uuw7ibb3ith3mys57mdsvq6ynetwl3m",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1663541420,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 1150,
+      "reason": ""
+    },
+    {
+      "id": "0x4322607016202cb32031ae3f56f105af25504b1d2cff81103888507e3ff03f2d",
+      "ipfs": "bafkreifwl45hh4enr6g6mqqrt2qncvnqcmzfmscuxaj6v2vgs5xxokbjfq",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1663548984,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 30000,
+      "reason": ""
+    },
+    {
+      "id": "0x5349d2ec6fe884be60196ec54acb984fc461a87c63078e3f06b689467a78af36",
+      "ipfs": "bafkreiglm26cq24jh6xa24qnb3ct5dfafjecrb2tchkfgotjgv3eqnalx4",
+      "voter": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+      "created": 1663549364,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 379.07,
+      "reason": ""
+    },
+    {
+      "id": "0xa86507ffa505f8b9f54af0d797b6256c3b5171e6ae0d32b0ea97d86f5e0b5ef3",
+      "ipfs": "bafkreigxbxksgav6bayxmhzep6xf6bkeag6xthtak6dmbrzy7ettlp5kzm",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1663550477,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 3,
+      "vp": 25250,
+      "reason": ""
+    },
+    {
+      "id": "0x31a6445e9654fa8b3881abcef0fa646d43949a8d6453d721b8db097d34964c23",
+      "ipfs": "bafkreibaef5paw6hbe4t4yvlynfqv3h57ggghp74e3pwattze6pzdotuzq",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1663552447,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 27000,
+      "reason": ""
+    },
+    {
+      "id": "0xf8fb819ba0cf76ebb8451c39d35a302458176692edd224ab3ae4b319887e9fd9",
+      "ipfs": "bafkreifpir53kqiwpkhmxshticwij7gb2nznt5nstiqlnb2vpu66htmslm",
+      "voter": "0xb507EcE3132875277d05045Bb1C914088A506442",
+      "created": 1663612200,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 2508.14,
+      "reason": ""
+    },
+    {
+      "id": "0xdaa3847036f6d6d3d6471a76166f58d7b193f8d18eb3fad3cfc07857edcbae14",
+      "ipfs": "bafkreiaqxrbknjwrj6p4kl5esrf5p4xgwu767jdexweqvjvkwos2m2cw3q",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1663633039,
+      "proposal": "0x6420220ff7a19d6669942475776ef298daa70f4267ccb92a344afc91ceff64e7",
+      "choice": 1,
+      "vp": 29000,
+      "reason": ""
+    },
+    {
+      "id": "0x8d2e139d0db2ddbe992b24b47dbf6c9439c9462d1a6092dd629131f34bf58ef8",
+      "ipfs": "bafkreia2xqzfr7i66unb6bdynjmxkxifscwh5teulzzkt2sw75aenok3ja",
+      "voter": "0x00F6af273885f403Dc04619274aCa30f444EDeBE",
+      "created": 1664462671,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 258.14,
+      "reason": ""
+    },
+    {
+      "id": "0xcae3cfdbfaf282d15f449bcc217aca31f7dcedcba54792d818a2da9744023b0d",
+      "ipfs": "bafkreiflyump55mrwhetc5ak5mbftegtspq7mdlo3whw6wk7hjbqwa2ylu",
+      "voter": "0xb507EcE3132875277d05045Bb1C914088A506442",
+      "created": 1664463259,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 2508.14,
+      "reason": ""
+    },
+    {
+      "id": "0xbd0eac61a1a73e915821596cb976d19f16ad4459c6b1b8853153d924494433dd",
+      "ipfs": "bafkreifg23qbjruoaztxipczsgv6cyvlq5f67ze6jkig533idjugjogjsi",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1664469222,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 25250,
+      "reason": ""
+    },
+    {
+      "id": "0x1ad61b65c5d03ade40270412fe85491c0dfd7922119c2dc673e8c23cf545caac",
+      "ipfs": "bafkreibzqp2tzvyjnipixuqhvurnymvlnyko4debc4cesvryq5uiwt2mw4",
+      "voter": "0x9eD3650217aE2Ba6326c927E9BDdbe8841B22B6E",
+      "created": 1664471359,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 1258.14,
+      "reason": ""
+    },
+    {
+      "id": "0xf142f0529769dbc764969ecad5f1b1c8d95913935e2132597bbf38420b70960e",
+      "ipfs": "bafkreics43zovj4x2rur5bxdjweva5djnbmeqvje2cc42ymv2hh7dmtx6u",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1664473081,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 29000,
+      "reason": ""
+    },
+    {
+      "id": "0xaa7395af151904ed9df00aa93d21208b586735d0e5f6bb70c7a8095d58f2fbb5",
+      "ipfs": "bafkreidgbplpdtbcjuxmt3fsdggwd53hgp6lse6pvuqruyiezbhhxrpolm",
+      "voter": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+      "created": 1664475418,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 529.07,
+      "reason": ""
+    },
+    {
+      "id": "0x86f756d182892ebae6aa2f4d9d8b6cc495dcda0ff6fd58dd19196aa863d6e07d",
+      "ipfs": "bafkreiaswl5ekuwoqxg75gctnrhff6nisz7rvliqhssyxrkuklafu32sh4",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1664480290,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 25750,
+      "reason": ""
+    },
+    {
+      "id": "bafkreidudo6orjspmuf2aynuitef7zp5ac2fc3mgqi44opltdaxfdyjfhe",
+      "ipfs": "bafkreidudo6orjspmuf2aynuitef7zp5ac2fc3mgqi44opltdaxfdyjfhe",
+      "voter": "0xC1aeBd6f0D37611d744B0ECD0865984fbCb4B4c4",
+      "created": 1664496167,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 650,
+      "reason": ""
+    },
+    {
+      "id": "0x0e4ece4d6698b0b6db80bb21297ac7a91f7576546b5e739139b53ebb55edd0f6",
+      "ipfs": "bafkreicaqchh2uc6lqu54yv3cxvmmr5ykivnt2ahnvt5feozefevzjyrzm",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1664548186,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 3,
+      "vp": 30000,
+      "reason": ""
+    },
+    {
+      "id": "0xdaeee141050611d65deac336ca716e79a73344a887c02f49f1ca4fa7daa36e4b",
+      "ipfs": "bafkreih2kdpzo7y6x4sbuv5mtcfvndpoieaje3oejfvwtuvsnrakanfe24",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1664732872,
+      "proposal": "0xac14863c9e78397efe863507044d1f56bcaaff636798a1a3b6c81d99200af81d",
+      "choice": 1,
+      "vp": 1000,
+      "reason": ""
+    },
+    {
+      "id": "0xb09ace676fce90366c2fd567aede6bc3f45d432f86e9570cc16cd4835c6962b2",
+      "ipfs": "bafkreifa2fhmr6dc2tu67np5r4k3ihvpmhbricl5uypjvahxtxwkw76jvq",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1675729412,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 25350,
+      "reason": ""
+    },
+    {
+      "id": "0x6525b75b7c3bc53016615cdbd6b67d39fa5c0cbd05f321a08030bfd2b43bd29e",
+      "ipfs": "bafkreicn7cmoo644yiz7fpqjamya4nui4hrgkatly7urt3sw6qdolt763q",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1675732219,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 30250,
+      "reason": ""
+    },
+    {
+      "id": "0x1db8b9d2adbbba3695eb899d93e643a46812ce880ede601dbda20c2dea28f0d7",
+      "ipfs": "bafkreid6spzcijtjiq5mcfh225dxnleberk4wxu2htkr6fpwpilkg3vjiq",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1675804425,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 25850,
+      "reason": ""
+    },
+    {
+      "id": "0xc94f1cedc255dc96d6a40aab221362944423863067eea29ffff3e192a66e3859",
+      "ipfs": "bafkreicthbkdr2hygj6yyfkixazonk6dyjyxvphl7xvduupuds6e3arwoq",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1675805704,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 29250,
+      "reason": ""
+    },
+    {
+      "id": "0xe683ad5b9d2f4e1bcedcbae5ac73f7a59904604ce98f3502fc6ea35d46bf3aa2",
+      "ipfs": "bafkreiflc5o5m2lx2wp56asaoaft4mne3iaiuxrtyvlspmnkvcnhq2g4yi",
+      "voter": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+      "created": 1675806391,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 27100,
+      "reason": ""
+    },
+    {
+      "id": "0x168b00040c5036f0ad736ed3ddff04099189dcd9fba51a2e3a082dfd0da957f6",
+      "ipfs": "bafkreidd6b7lakafbnwdjdz7cmcngyfobrsv6gftcjy5fnd7x4jygpcswq",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1675836309,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 1100,
+      "reason": ""
+    },
+    {
+      "id": "0xb2b5884352d098eeb1dcfca7bbaac454714dc4328cc8e683b7d96a8b6835c48d",
+      "ipfs": "bafkreih73veotp5p4lsanwdtry44atimiex3o5ohbkiwug2tan2fg4akdi",
+      "voter": "0x44D9d8F1154359CE0a2b5125bCFFcfa1B6fA09b6",
+      "created": 1675874646,
+      "proposal": "0x01945919505c4ea17fbdc0611e65330c525a0b5a014cc5eff56c05d6416fb849",
+      "choice": 1,
+      "vp": 100,
+      "reason": ""
+    },
+    {
+      "id": "0x1d22f15e6da78fc719f5bc3794d76f96926137900101ea56120bde752bc4a91e",
+      "ipfs": "Qma8BxC4N7rtr1SH8aZhNQSdzeWJVYrhR4PRv8JeDwb1oT",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1676166665,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 25850,
+      "reason": ""
+    },
+    {
+      "id": "0x1a8a5085bb4ccba49ef6b918f0834e40472a93dd5ccf999c060d9fc6039cbac1",
+      "ipfs": "bafkreicwixlov4q3vsulqtc7bnsgpn2yxs25ztkpqmk6myvqeuur6s7doi",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1676170625,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 29250,
+      "reason": ""
+    },
+    {
+      "id": "0x35e453c7cc1f6190552e1b8fe4a36b3588dc76c72542d49cdc5497bfa05841c2",
+      "ipfs": "bafkreidkxy7vzk2n327qnpvaxebalagy5ul6kelrqbajdrik45pu2g44wy",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1676210348,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 30250,
+      "reason": ""
+    },
+    {
+      "id": "0x02f9a9638326c397282130a69b260f49800dee8b67dc7e6f3c111b4c1e1e9111",
+      "ipfs": "bafkreifmhf2w4jqw7p7m4q75tthonqhounuvchh5zv3cik54n6wj5yowgu",
+      "voter": "0x44D9d8F1154359CE0a2b5125bCFFcfa1B6fA09b6",
+      "created": 1676246061,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 100,
+      "reason": ""
+    },
+    {
+      "id": "0xa9bc36d20c22132a806f76ac0c8bdd1847a5666517d04fff274fb6a90d750be7",
+      "ipfs": "bafkreic2l6cagciwacnjltli6ztxtkrq2klq6xrab4nolnwxbl5wswvusu",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1676276444,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 1100,
+      "reason": ""
+    },
+    {
+      "id": "0x18079fb5dbbb353e54d3073e7444b0b2dd622d4167549125e5fa88cc4d2018a6",
+      "ipfs": "bafkreibz7gvslfp47zfo6l62u4yqgsoy3j7lupc3cn7nqrt3amdnklve24",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1676295440,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 25350,
+      "reason": ""
+    },
+    {
+      "id": "0xbfa43726e3cf61fb6b180dfa766f6ef168555a5a88144aaf65bc4db4bbf04da6",
+      "ipfs": "bafkreiapwzp2m5s32hhyumfrc7spcs2ijaenbni3nhirbhlqwnewt2er4i",
+      "voter": "0x1673169Fe4E06c72f85F1fC88fCdCB34e2aD2Aed",
+      "created": 1676299606,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 500,
+      "reason": ""
+    },
+    {
+      "id": "0x7b8632ebe1ef50b578efa41d263d33fdeb713ae910881f9c6126d3d10caa97a3",
+      "ipfs": "bafkreifviqetvgdewsylathegg3apratoejtj6nqirrblxpfypscuyjg7m",
+      "voter": "0xC1aeBd6f0D37611d744B0ECD0865984fbCb4B4c4",
+      "created": 1676495901,
+      "proposal": "0x877a1bed548b7ee6e50a2ec677b2510754deef5fa50209c9b65fec726d880506",
+      "choice": 1,
+      "vp": 900,
+      "reason": ""
+    },
+    {
+      "id": "0xfbc9929dad0e627dd2639c4b87de3fd23080a035a55153759314937af927a4d5",
+      "ipfs": "bafkreiegv5x3hy2klebwwwsulil4iltrtjcagzkrmutbpiv65rh4gc6ws4",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1688532067,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 32850,
+      "reason": ""
+    },
+    {
+      "id": "0x6f7cba5fde6adbd4a463870594252c51e96f9321c142b88627d84c63b5758d07",
+      "ipfs": "bafkreifxbur67zdnwshid3lshia7xxega3iheuq7yoz6pxafzuzmf6ny7e",
+      "voter": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+      "created": 1688533806,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 529.07,
+      "reason": ""
+    },
+    {
+      "id": "0x590ae47b473320ca454b2d5af8473d8ffb15fae7adc3d1e9aacce5ac9f51431d",
+      "ipfs": "bafkreiakeyu5mrvcctswwakyojqddyj4olqzsxjzrad2vtnhlgmbnxr3zy",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1688567723,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 44250,
+      "reason": ""
+    },
+    {
+      "id": "0xa396194f7b87ec9f761f83289668ece4acf9c5c5848ce5b11d513701ed75ed1b",
+      "ipfs": "bafkreigm2h36uwhaz5cm6xsy3eh6inoqvjjl7nr4iek4257tqzxblbjseq",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1688570088,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 41750,
+      "reason": ""
+    },
+    {
+      "id": "0x44afe5a122b4371deb751ba20ca5414811358e736457f2a6d3a2d430c689e44d",
+      "ipfs": "bafkreiaauk3jmneachwtmzeuihenovfrxbaknrrllf2azunp5ekisbqeay",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1688667955,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 1100,
+      "reason": ""
+    },
+    {
+      "id": "0xe3a63d045e69496078f422b54fed8ea6667812c546e421ecd8e131fe66ee9e3d",
+      "ipfs": "bafkreiazojuud6am5vpqewjpp6puaftcgdfc6huzpqb7mp2lnpv7yolo7u",
+      "voter": "0x4D66897E617b2cb52795eE5699239F969a12cCc4",
+      "created": 1688675270,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 500,
+      "reason": ""
+    },
+    {
+      "id": "0x8fecae493499e604584daea60fe3cdba45ead8a3eb92ef1808d3c6892775d0b8",
+      "ipfs": "bafkreic2nmmgkkfval5tfp7oaznabpnkeopogf4jvzvd4ryt5lnoeueffy",
+      "voter": "0x92056c538daC29D71A8D1E6Fa9dbbEb328B723A1",
+      "created": 1688679011,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 200,
+      "reason": ""
+    },
+    {
+      "id": "0x665fd32b4641a5f854221cdfbec6f9edd3a606bf94d673679c2bd53cba91c5f4",
+      "ipfs": "bafkreic5u67inr3mkbvev5iqmskmxc53db6weahfdodc55wi76opdlxnii",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1688750866,
+      "proposal": "0xdee77e3d0c41591bec2b880928755295a3bb4658a7950a95a7e954cac6c189c2",
+      "choice": 1,
+      "vp": 25350,
+      "reason": ""
+    },
+    {
+      "id": "0xb477b721af53886e442f99881b90ba1420b684ec3b651163f6f4a1b280b78c9e",
+      "ipfs": "bafkreifnsrpw2fghq4e3mpk2bjeawab43tfihngo445jjvzxoj62lpayey",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1692225539,
+      "proposal": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "choice": 1,
+      "vp": 32850,
+      "reason": ""
+    },
+    {
+      "id": "0x654c2bfc3396e756ad87d193e0ddce0c2c8cdf07a8c7cfd5da34c8b5f5df3368",
+      "ipfs": "bafkreigibwbnggjrky6es4geb5lyibjzfofedjkltzoqu6ynpywqre64m4",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1692228533,
+      "proposal": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "choice": 1,
+      "vp": 25350,
+      "reason": ""
+    },
+    {
+      "id": "0xf8bd0d6b823f1c4c7386091cd442c5669c02c3cc983917d226c394262deeeae2",
+      "ipfs": "bafkreif5aawnzbpf3jxolnd3volun54qbzxiyvu3udpwjsgs5b3jxw67se",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1692233906,
+      "proposal": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "choice": 1,
+      "vp": 44250,
+      "reason": ""
+    },
+    {
+      "id": "0x3a77e23d723e8b9f54f78bbb499d7aa936e6c47c90d9138d9a3ac63604868b1c",
+      "ipfs": "bafkreidogyiips73dne43sq4srara2mfqbz6527ifgdduh4dcntfgjn5xu",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1692329923,
+      "proposal": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "choice": 1,
+      "vp": 1100,
+      "reason": ""
+    },
+    {
+      "id": "0x595e48a64d799e5810d9e8ca389b968f60cf5fc29511a6499cb594f7d1c3c579",
+      "ipfs": "bafkreic6f2lpoa2qvihlk2mu5ibedlhnh2yeybqfhyeseyyo7i2aoy7eee",
+      "voter": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+      "created": 1692459812,
+      "proposal": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "choice": 1,
+      "vp": 41750,
+      "reason": ""
+    },
+    {
+      "id": "0xf936a89a4dbcd751c808b1dbd0e8e3d42ad61384f76cff0e639e512eff4bfb96",
+      "ipfs": "bafkreihppprd4yldsecqsm7wevxkjv3knapeii4rwg6o5jhax4jztofkem",
+      "voter": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+      "created": 1692479846,
+      "proposal": "0x9dd77215645359e1d5b0abe9e2e1fe89ad7f184cd86d1af1bcc3724e7eaaf5e0",
+      "choice": 1,
+      "vp": 529.07,
+      "reason": ""
+    },
+    {
+      "id": "0x3d6dd74142c2ed7a5c822104571deaac2dd3653cdbf0d112ade8bd2e8c041f2a",
+      "ipfs": "bafkreihxeaqc6otpxbeamet5mdcpnoriolczf3ip2co4vzvj6zxzf4cmzu",
+      "voter": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+      "created": 1698779299,
+      "proposal": "0x404acde25b27aea2cc585bf9ddb5a01b386d5d120d57aaa4c300f088d37bab91",
+      "choice": 1,
+      "vp": 25350,
+      "reason": ""
+    },
+    {
+      "id": "0x6b614fa381ce7ac7e49e20728c90984e74d82e79684d58427596caec3a4534bf",
+      "ipfs": "bafkreihug24tke5zlvapgfjnskqtwo5fqbqoxfu4pw6wdo4hwhb4ipa6o4",
+      "voter": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+      "created": 1698785065,
+      "proposal": "0x404acde25b27aea2cc585bf9ddb5a01b386d5d120d57aaa4c300f088d37bab91",
+      "choice": 1,
+      "vp": 32850,
+      "reason": ""
+    },
+    {
+      "id": "0x139a09eea1530e94eea50d708f82aeca86a3f76da3e08a2e75d7211ccca3f3a4",
+      "ipfs": "bafkreibi7aatklmbctey6hn6cqprviegaw4uw4cbuzsixzcetfz4miz6u4",
+      "voter": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+      "created": 1698785231,
+      "proposal": "0x404acde25b27aea2cc585bf9ddb5a01b386d5d120d57aaa4c300f088d37bab91",
+      "choice": 1,
+      "vp": 1100,
+      "reason": ""
+    },
+    {
+      "id": "0xa2c8dca0cdbc2c1e7448b222a79232910f0059f66ab844f7f4c286ea3b04061d",
+      "ipfs": "bafkreifjswaioi7pjp7hyzlroit2in47jolko54ohdxqwwerpnatubwnje",
+      "voter": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+      "created": 1698828649,
+      "proposal": "0x404acde25b27aea2cc585bf9ddb5a01b386d5d120d57aaa4c300f088d37bab91",
+      "choice": 1,
+      "vp": 44250,
+      "reason": ""
+    }
+  ]
+}

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "cf-typegen": "wrangler types --include-runtime=false --strict-vars=false",
     "db:migrate:local": "wrangler d1 migrations apply governance-db --local",
-    "openapi": "node scripts/openapi.mjs"
+    "openapi": "node scripts/openapi.mjs",
+    "export-snapshot": "node scripts/export-snapshot.ts"
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.4",
