@@ -193,7 +193,7 @@ function pluginRow(plugin: DiscoveredPlugin, events: readonly DecodedEvent[], me
 		address: plugin.address,
 		kind: plugin.kind ?? "unknown",
 		build: plugin.release === null || plugin.build === null ? null : `${plugin.release}.${plugin.build}`,
-		slug: admin ? ADMIN_SLUG : text(content?.processKey),
+		slug: admin ? ADMIN_SLUG : slugKey(text(content?.processKey)),
 		name: text(content?.name),
 		settings: settingsOf(events),
 		metadata_cid: cid,
@@ -535,4 +535,11 @@ export async function rebuild(db: D1Database): Promise<Derived> {
 	const derived = derive(events, metadata, reads);
 	await db.batch(rebuildStatements(db, derived));
 	return derived;
+}
+
+// A process key becomes a proposal slug's prefix and a URL segment, so only
+// plain letters and digits are accepted; anything else falls back to the
+// plugin's address, as while the metadata is pending.
+function slugKey(key: string | null): string | null {
+	return key !== null && /^[A-Za-z0-9]{1,64}$/.test(key) ? key : null;
 }

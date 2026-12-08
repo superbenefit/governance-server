@@ -157,7 +157,7 @@ Status comes from contract getters at `F`; the rules below are from the verified
 - Tallies come from `getProposal`; the vote list comes from the `VoteCast` (latest per voter, since vote-replacement mode allows re-voting) and `Approved` activities.
 - Open proposals (`PENDING`, `ACTIVE`, `EXECUTABLE`, `ACCEPTED`) are re-read every run. Settled ones are never re-read.
 - `canExecute` is never used for status (on Admin it is always `true`).
-- Numbering is per plugin, in creation order (`GCP-1`, `SBP-1`, `ADMIN-1`, …), matching the Aragon app's slugs. The Aragon app URL is `https://app.aragon.org/dao/ethereum-mainnet/sb.dao.eth/proposals/{SLUG}`.
+- Numbering is per plugin, in creation order (`GCP-1`, `SBP-1`, `ADMIN-1`, …), matching the Aragon app's slugs. A plugin's prefix is its metadata's `processKey` when that is 1 to 64 letters and digits; otherwise, and while the metadata is pending, it is the plugin's address. The Aragon app URL is `https://app.aragon.org/dao/ethereum-mainnet/sb.dao.eth/proposals/{SLUG}`.
 
 ### Proposal type
 
@@ -295,7 +295,7 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 - Content type `application/json` (`text/markdown` for the governance document).
 - Descriptions are returned as stored: already sanitized HTML.
-- `Cache-Control: public, max-age=60, stale-if-error=86400` (no `s-maxage` or `must-revalidate`, which would switch the stale behaviour off). Workers Cache also covers the site's calls through the service binding. The short `max-age` keeps it from adding to the site's page cache; `stale-if-error` is what keeps the site working when the server or D1 is down.
+- `Cache-Control: public, max-age=60, stale-if-error=86400` (no `s-maxage` or `must-revalidate`, which would switch the stale behaviour off). Workers Cache also covers the site's calls through the service binding. The short `max-age` keeps it from adding to the site's page cache; `stale-if-error` is what keeps the site working when the server or D1 is down. A 5xx response is sent with `Cache-Control: no-store`, so an error never replaces the last good copy.
 
 **Cheap requests:** each handler is one or two D1 queries. The slug parameter is validated; responses are not re-validated at request time (they were validated when written). `openapi.json` is generated at build time (`npm run openapi`), committed, and served as a static module; CI fails if it is out of date.
 
