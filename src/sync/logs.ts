@@ -4,7 +4,9 @@
 // A chunk is a block range fetched with eth_getLogs from two providers that
 // can serve it. Each provider's logs are reduced to a canonical form and
 // hashed with SHA-256; the chunk is returned only when the two hashes agree.
-// Ranges start at 5,000 blocks and halve on a range error. Every block that
+// Ranges start at 5,000 blocks and halve on a range error, when a range error
+// left fewer than two providers answering; every capable provider is tried
+// first. Every block that
 // has logs gets its timestamp from one eth_getBlockByNumber call.
 //
 // Canonical form (the plan names the fields, not the encoding): the logs
@@ -137,13 +139,21 @@ function sortLogs<T extends RpcLog>(logs: readonly T[]): T[] {
 }
 
 /**
+ * Messages that name a request budget (rate limits, daily or monthly
+ * request quotas, credits) rather than the size of the range. A smaller
+ * range does not help with these, so they are ordinary provider failures.
+ */
+const BUDGET_ERROR = /\brate\b|rate[- ]?limit|quota|daily|monthly|per (second|minute|hour|day|month)|requests? limit|requests? per|too many requests|credits?\b|capacity|throttl/i;
+
+/**
  * Whether an error means the range (or its result) is too large for the
- * provider, so a smaller range may succeed. Rate limits are not.
+ * provider, so a smaller range may succeed. Rate limits and request quotas
+ * are not.
  */
 export function isRangeError(error: RpcError): boolean {
 	if (error.kind === "too_large") return true;
 	if (error.kind !== "rpc") return false;
-	if (/rate/i.test(error.message)) return false;
+	if (BUDGET_ERROR.test(error.message)) return false;
 	return error.code === -32005 || /range|limit|too many|too large|exceed|more than|max/i.test(error.message);
 }
 
@@ -265,11 +275,15 @@ async function fetchVerified(client: RpcClient, filters: readonly LogFilter[], f
 			answers.push({ host: provider.host, logs, hash: await hashLogs(logs) });
 		} catch (error) {
 			if (!(error instanceof RpcError)) throw error;
-			if (isRangeError(error)) return { kind: "range", error };
+			// A range error from one provider does not stop the others: two
+			// that can serve the range are enough (§4 Providers, §8 "One RPC
+			// down"). The range halves only when fewer than two answered.
 			failures.push(error);
 		}
 	}
 	if (answers.length < REQUIRED_PROVIDERS) {
+		const rangeError = failures.find(isRangeError);
+		if (rangeError) return { kind: "range", error: rangeError };
 		const detail = failures.map((failure) => failure.message).join("; ");
 		throw new LogFetchError("providers", `eth_getLogs ${from}..${to}: fewer than ${REQUIRED_PROVIDERS} providers answered: ${detail}`, failures);
 	}

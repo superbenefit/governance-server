@@ -9,12 +9,13 @@ import {
 	canonicalLogs,
 	fetchChunk,
 	hashLogs,
+	isRangeError,
 	logChunks,
 	pluginSetupProcessorFilters,
 	refetchChunk,
 } from "../src/sync/logs";
 import { BLOCKPI_HOST, MEV_BLOCKER_HOST, POCKET_HOST, PUBLICNODE_HOST, parseRpcUrls } from "../src/sync/providers";
-import { RpcClient } from "../src/sync/rpc";
+import { RpcClient, RpcError } from "../src/sync/rpc";
 import fixture from "./fixtures/aragon/logs.json";
 
 // The production RPC_URLS from wrangler.jsonc: PublicNode, Pocket, MEV Blocker, BlockPI.
@@ -101,14 +102,16 @@ describe("chunk size", () => {
 	it("starts at 5,000 blocks and halves to 2,500 then 1,250 on range errors", async () => {
 		const rangeLimit = (filter: Filter) =>
 			Number(filter.toBlock) - Number(filter.fromBlock) + 1 > 1_250 ? { code: -32602, message: "block range is too large" } : undefined;
-		const { client, calls } = mockChain({ [POCKET_HOST]: { error: rangeLimit } });
+		// Two of the three archive providers are limited, so only one answers until the range fits.
+		const { client, calls } = mockChain({ [POCKET_HOST]: { error: rangeLimit }, [MEV_BLOCKER_HOST]: { error: rangeLimit } });
 
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS, ADMIN] });
 
 		const spans = getLogs(calls).map(span);
 		expect(INITIAL_CHUNK_BLOCKS).toBe(5_000);
-		expect(spans.slice(0, 3)).toEqual([5_000, 2_500, 1_250]);
-		expect(new Set(spans.slice(2))).toEqual(new Set([1_250]));
+		expect(spans[0]).toBe(5_000);
+		// Each size is tried on every capable provider before it halves.
+		expect([...new Set(spans)]).toEqual([5_000, 2_500, 1_250]);
 		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 1_249, size: 1_250 });
 		expect(chunk.logs.length).toBeGreaterThan(0);
 	});
@@ -116,7 +119,7 @@ describe("chunk size", () => {
 	it("keeps the smaller size for the following chunks and covers the range without gaps", async () => {
 		const rangeLimit = (filter: Filter) =>
 			Number(filter.toBlock) - Number(filter.fromBlock) + 1 > 2_500 ? { code: -32005, message: "query exceeds limit" } : undefined;
-		const { client } = mockChain({ [MEV_BLOCKER_HOST]: { error: rangeLimit } });
+		const { client } = mockChain({ [MEV_BLOCKER_HOST]: { error: rangeLimit }, [BLOCKPI_HOST]: { error: rangeLimit } });
 		const chunks = [];
 		for await (const chunk of logChunks(client, { fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 9_999, head: OLD_HEAD, watch: [] })) {
 			chunks.push(chunk);
@@ -125,9 +128,67 @@ describe("chunk size", () => {
 	});
 
 	it("gives up when a single block still gets a range error", async () => {
-		const { client } = mockChain({ [POCKET_HOST]: { error: () => ({ code: -32005, message: "too many results" }) } });
+		const tooMany = { error: () => ({ code: -32005, message: "too many results" }) };
+		const { client } = mockChain({ [POCKET_HOST]: tooMany, [MEV_BLOCKER_HOST]: tooMany, [BLOCKPI_HOST]: tooMany });
 		const error = await rejection(fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }));
 		expect(error.kind).toBe("range");
+	});
+
+	it("does not halve when two other capable providers serve the range a third rejects as too large", async () => {
+		const { client, calls } = mockChain({ [POCKET_HOST]: { error: () => ({ code: -32005, message: "query returned more than 10000 results" }) } });
+		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
+		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, size: 5_000 });
+		expect(chunk.providers).toEqual([MEV_BLOCKER_HOST, BLOCKPI_HOST]);
+		expect(new Set(getLogs(calls).map(span))).toEqual(new Set([5_000]));
+	});
+
+	it("treats a request quota as a provider failure, not a range error, and uses the other providers", async () => {
+		// Pocket's answer to every request once its daily allowance is spent.
+		const daily = { error: () => ({ code: -32000, message: "daily request limit reached for this endpoint" }) };
+		const { client, calls } = mockChain({ [POCKET_HOST]: daily });
+
+		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
+
+		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, size: 5_000 });
+		expect(chunk.providers).toEqual([MEV_BLOCKER_HOST, BLOCKPI_HOST]);
+		expect(getLogs(calls).filter((c) => c.host === POCKET_HOST)).toHaveLength(1);
+		expect(new Set(getLogs(calls).map(span))).toEqual(new Set([5_000]));
+	});
+
+	it("reports a request quota with only one other answering provider as a providers error, without halving", async () => {
+		const daily = { error: () => ({ code: -32000, message: "daily request limit reached for this endpoint" }) };
+		const { client, calls } = mockChain({ [POCKET_HOST]: daily, [BLOCKPI_HOST]: { down: true } });
+		const error = await rejection(fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }));
+		expect(error.kind).toBe("providers");
+		expect(new Set(getLogs(calls).map(span))).toEqual(new Set([5_000]));
+	});
+});
+
+describe("isRangeError", () => {
+	const rpc = (message: string, code = -32000) => new RpcError("rpc", message, POCKET_HOST, code);
+
+	it("recognises range and result-size errors", () => {
+		for (const message of ["block range is too large", "query returned more than 10000 results", "exceed maximum block range: 5000", "too many results"]) {
+			expect(isRangeError(rpc(message)), message).toBe(true);
+		}
+		expect(isRangeError(rpc("anything", -32005))).toBe(true);
+		expect(isRangeError(new RpcError("too_large", "response too large", POCKET_HOST))).toBe(true);
+	});
+
+	it("does not treat rate limits or request quotas as range errors", () => {
+		for (const message of [
+			"daily request limit reached for this endpoint",
+			"rate limit exceeded",
+			"Too Many Requests",
+			"monthly quota exceeded",
+			"exceeded the maximum number of requests per second",
+			"not enough credits",
+			"over capacity",
+		]) {
+			expect(isRangeError(rpc(message)), message).toBe(false);
+			expect(isRangeError(rpc(message, -32005)), message).toBe(false);
+		}
+		expect(isRangeError(new RpcError("timeout", "max time exceeded", POCKET_HOST))).toBe(false);
 	});
 });
 
