@@ -191,13 +191,19 @@ export function checksDue(state: CheckState, pin: Pick<Pin, "number">): boolean 
  * (including any this run's rebuild just wrote). A due plan can be empty
  * (no supported plugin); it then passes without a call.
  */
-export async function pendingChecks(db: D1Database, pin: Pick<Pin, "number">): Promise<CheckPlan | null> {
-	const state = await db.prepare("SELECT cursor_block, checks_pending FROM sync_state").first<CheckState>();
-	if (!state || !checksDue(state, pin)) return null;
+export async function pendingChecks(db: D1Database, pin: Pick<Pin, "number">, cursor?: number | null): Promise<CheckPlan | null> {
+	const stored = await db.prepare("SELECT cursor_block, checks_pending FROM sync_state").first<CheckState>();
+	if (!stored) return null;
+	// A cursor the caller has reached but not written yet (sync.ts defers the cursor of chunks with no events).
+	const state = cursor == null || (stored.cursor_block !== null && stored.cursor_block >= cursor) ? stored : { ...stored, cursor_block: cursor };
+	if (!checksDue(state, pin)) return null;
 	return planChecks(await loadCheckTargets(db));
 }
 
 const show = (value: bigint | boolean) => String(value);
+
+/** How a check failure's `last_error` starts; sync.ts keeps such an error until the checks run again. */
+export const CHECK_FAILURE_PREFIX = "checks failed: ";
 
 /** Compares each check's result with its expected value; `results` are the plan's calls' results, in order. */
 export function checkOutcome(plan: CheckPlan, results: readonly StateResult<unknown>[]): CheckOutcome {
@@ -212,7 +218,7 @@ export function checkOutcome(plan: CheckPlan, results: readonly StateResult<unkn
 		const actual = result.result as bigint | boolean;
 		if (actual !== check.expected) failures.push(`${call} returned ${show(actual)}, derived ${show(check.expected)}`);
 	});
-	return { failures, error: failures.length === 0 ? null : `checks failed: ${failures.join("; ")}` };
+	return { failures, error: failures.length === 0 ? null : `${CHECK_FAILURE_PREFIX}${failures.join("; ")}` };
 }
 
 /** Records the outcome: a failure sets `last_error` and keeps `checks_pending`; a pass clears both. */
@@ -234,11 +240,12 @@ export interface PinReads {
  * check outcome are written in one D1 batch. Makes no RPC call when there is
  * nothing to read. Throws readState's aggregate RpcError when no state
  * provider answers, writing nothing. Skipping reads while backfilling is the
- * caller's (#15).
+ * caller's (#15). `cursor` is the cursor the caller has reached when it has
+ * not written it to `sync_state` yet; checks are due by the later of the two.
  */
-export async function readAtPin(client: RpcClient, db: D1Database, pin: Pin): Promise<PinReads> {
+export async function readAtPin(client: RpcClient, db: D1Database, pin: Pin, cursor?: number | null): Promise<PinReads> {
 	const proposals = planReads(readTargets(await loadReadCandidates(db)));
-	const checks = await pendingChecks(db, pin);
+	const checks = await pendingChecks(db, pin, cursor);
 	const calls = [...proposals.calls, ...(checks?.calls ?? [])];
 	if (calls.length === 0 && checks === null) return { reads: [], checks: null };
 	const results = (await readState(client, pin.number, calls)) as StateResult<unknown>[];

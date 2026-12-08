@@ -1,10 +1,16 @@
 // Worker entry point (docs/PLAN.md §6): the read-only API and the cron sync.
-// Both are stubs until the API (src/api/) and sync() (src/sync/) exist.
+// The API (src/api/) is a stub until #16.
+
+import { sync } from "./sync/sync";
 
 export default {
 	async fetch(_request, _env, _ctx): Promise<Response> {
 		return new Response(null, { status: 404 });
 	},
 
-	async scheduled(_controller, _env, _ctx): Promise<void> {},
+	// §4: one sync() per cron tick. sync() never throws; it records failures
+	// in sync_state.last_error and its log line.
+	async scheduled(_controller, env, _ctx): Promise<void> {
+		await sync(env);
+	},
 } satisfies ExportedHandler<Env>;
