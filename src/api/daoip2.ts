@@ -40,6 +40,11 @@ export function caip10(address: string): string {
 	return `eip155:${CHAIN_ID}:${getAddress(address)}`;
 }
 
+/** §6 Ids: an Aragon proposal's id, `eip155:1:<plugin address>?proposalId=<on-chain id, decimal>`. */
+export function aragonProposalId(plugin: string, proposalId: string): string {
+	return `${caip10(plugin)}?proposalId=${BigInt(proposalId).toString()}`;
+}
+
 /** True when `id` is a CAIP-10 mainnet id whose address carries its EIP-55 checksum. */
 export function isChecksummedCaip10(id: string): boolean {
 	if (!CAIP10_PATTERN.test(id)) return false;

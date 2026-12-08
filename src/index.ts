@@ -1,9 +1,11 @@
 // Worker entry point (docs/PLAN.md §6): the read-only API and the cron sync.
 
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { bodiesHandler, bodiesRoute } from "./api/bodies";
 import { contractsHandler, contractsRoute } from "./api/contracts";
 import { daoHandler, daoRoute } from "./api/dao";
 import { type ApiEnv, errorResponse, shared } from "./api/http";
+import { statusHandler, statusRoute } from "./api/status";
 import { sync } from "./sync/sync";
 
 /**
@@ -16,6 +18,8 @@ export const app = new OpenAPIHono<ApiEnv>();
 app.use("*", shared);
 app.openapi(daoRoute, daoHandler);
 app.openapi(contractsRoute, contractsHandler);
+app.openapi(bodiesRoute, bodiesHandler);
+app.openapi(statusRoute, statusHandler);
 app.notFound(() => errorResponse("not_found"));
 app.onError((error) => {
 	// No upstream details in the response; the log has them.

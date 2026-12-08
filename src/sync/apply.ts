@@ -380,41 +380,67 @@ export async function loadMetadata(db: D1Database): Promise<Map<string, string>>
 }
 
 /**
- * Slugs of the stored proposals without a type, in plugin and proposal id
- * order: the rebuild's `untyped` list as the tables record it.
+ * One query for both stored type reports (untyped proposals and invalid
+ * declarations): every proposal with its type, its plugin's kind and its
+ * verified metadata text (NULL while pending). typeReport() turns the rows
+ * into the two lists; /v1/status runs it as one of its two queries.
  */
-export async function loadUntyped(db: D1Database): Promise<string[]> {
-	const { results } = await db.prepare("SELECT plugin, proposal_id, slug FROM proposals WHERE proposal_type IS NULL").all<StoredProposal>();
-	return results.sort(byPluginAndId).map((row) => row.slug);
+export const TYPE_REPORT_QUERY = `SELECT p.plugin AS plugin, p.proposal_id AS proposal_id, p.slug AS slug,
+	p.proposal_type AS proposal_type, pl.kind AS kind, m.json AS json
+	FROM proposals p
+	LEFT JOIN plugins pl ON pl.address = p.plugin
+	LEFT JOIN metadata m ON m.cid = p.metadata_cid`;
+
+/** A row of TYPE_REPORT_QUERY. */
+export interface TypeReportRow extends StoredProposal {
+	proposal_type: string | null;
+	kind: string | null;
+	json: string | null;
+}
+
+export interface TypeReport {
+	/** Slugs of the proposals without a type. */
+	untyped: string[];
+	invalidTypes: InvalidTypeDeclaration[];
 }
 
 /**
- * The invalid `Proposal type:` declarations of the stored proposals, in
- * plugin and proposal id order: the rebuild's `invalidTypes` as the tables
- * record it. §5 has no column for them, and none is needed: a declaration
- * depends only on the raw description in the proposal's verified `metadata`
- * row, which is stored and never sanitized, so the same declaredType() the
- * rebuild applies is applied to it here. Admin proposals are skipped, as in
- * the rebuild (their type is always derived).
+ * The rebuild's `untyped` and `invalidTypes` lists as the tables record them,
+ * in plugin and proposal id order. §5 has no column for invalid declarations,
+ * and none is needed: a declaration depends only on the raw description in
+ * the proposal's verified `metadata` row, which is stored and never
+ * sanitized, so the same declaredType() the rebuild applies is applied to it
+ * here. Admin proposals are skipped, as in the rebuild (their type is always
+ * derived), and so are proposals whose metadata is pending.
  */
-export async function loadInvalidTypes(db: D1Database): Promise<InvalidTypeDeclaration[]> {
-	const { results } = await db
-		.prepare(
-			`SELECT p.plugin AS plugin, p.proposal_id AS proposal_id, p.slug AS slug, m.json AS json
-			 FROM proposals p
-			 JOIN plugins pl ON pl.address = p.plugin
-			 JOIN metadata m ON m.cid = p.metadata_cid
-			 WHERE pl.kind <> 'admin'`,
-		)
-		.all<StoredProposal & { json: string }>();
-	const out: InvalidTypeDeclaration[] = [];
-	for (const row of results.sort(byPluginAndId)) {
+export function typeReport(rows: readonly TypeReportRow[]): TypeReport {
+	const untyped: string[] = [];
+	const invalidTypes: InvalidTypeDeclaration[] = [];
+	for (const row of [...rows].sort(byPluginAndId)) {
+		if (row.proposal_type === null) untyped.push(row.slug);
+		if (row.kind === "admin" || row.kind === null || row.json === null) continue;
 		const description = jsonObject(row.json)?.description;
 		for (const value of declaredType(typeof description === "string" ? description : null).invalid) {
-			out.push({ slug: row.slug, plugin: row.plugin as Hex, proposal_id: row.proposal_id, value });
+			invalidTypes.push({ slug: row.slug, plugin: row.plugin as Hex, proposal_id: row.proposal_id, value });
 		}
 	}
-	return out;
+	return { untyped, invalidTypes };
+}
+
+/** Reads typeReport() from the stored tables with one query. */
+export async function loadTypeReport(db: D1Database): Promise<TypeReport> {
+	const { results } = await db.prepare(TYPE_REPORT_QUERY).all<TypeReportRow>();
+	return typeReport(results);
+}
+
+/** Slugs of the stored proposals without a type: the rebuild's `untyped` list as the tables record it. */
+export async function loadUntyped(db: D1Database): Promise<string[]> {
+	return (await loadTypeReport(db)).untyped;
+}
+
+/** The invalid `Proposal type:` declarations of the stored proposals: the rebuild's `invalidTypes`. */
+export async function loadInvalidTypes(db: D1Database): Promise<InvalidTypeDeclaration[]> {
+	return (await loadTypeReport(db)).invalidTypes;
 }
 
 interface StoredProposal {

@@ -55,6 +55,9 @@ export interface ContractRow {
 	helpers: string | null;
 }
 
+/** The plugin columns pluginLabel() and pluginDescription() read. */
+export type PluginLabelRow = Pick<ContractRow, "address" | "kind" | "build" | "slug" | "name">;
+
 const KIND_LABELS: Record<string, string> = {
 	admin: "Admin",
 	multisig: "Multisig",
@@ -64,11 +67,11 @@ const KIND_LABELS: Record<string, string> = {
 const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 /** The plugin's display name: its metadata name, else its slug, else its kind and short address. */
-function pluginLabel(row: ContractRow): string {
+export function pluginLabel(row: PluginLabelRow): string {
 	return present(row.name) ?? present(row.slug) ?? `${KIND_LABELS[row.kind ?? ""] ?? "Unknown"} plugin ${short(row.address)}`;
 }
 
-function pluginDescription(row: ContractRow): string {
+export function pluginDescription(row: PluginLabelRow): string {
 	const kind = KIND_LABELS[row.kind ?? ""];
 	const what = kind ? `Aragon ${kind} plugin` : "Aragon plugin of an unsupported repository";
 	const build = present(row.build) ? ` ${row.build}` : "";
