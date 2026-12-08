@@ -18,7 +18,7 @@ The server owns the data and the site only renders it. The site reads the server
 |---|---|
 | R1 | **Structure:** governance bodies (Admin, the two multisigs, token voting), their settings and who can do what. "Who can do what" includes grants to anyone (`ANY_ADDR`) and the current state of permission conditions. |
 | R2 | **Members** of each body (admins, signers, token holders), with ENS names. A token holder's **voting power** is their delegated votes, shown next to their balance and delegate. |
-| R3 | **Proposals** from Aragon (with status, votes and actions) and from the retired Snapshot space. |
+| R3 | **Proposals** from Aragon (with status, votes and actions) and from the retired Snapshot space, each with its **proposal type** (the DAOIP-4 categories the Proposal Policy adopts). |
 | R4 | **Evidence:** every on-chain record links to its transaction and log on Etherscan and Blockscout. |
 | R5 | **Act:** each Aragon proposal links to its page in the Aragon app, where voting happens for now. |
 | R6 | **Data age** is shown on every page, with a warning when sync has stalled or failed a check. |
@@ -157,6 +157,26 @@ Status comes from contract getters at `F`; the rules below are from the verified
 - `canExecute` is never used for status (on Admin it is always `true`).
 - Numbering is per plugin, in creation order (`GCP-1`, `SBP-1`, `ADMIN-1`, …), matching the Aragon app's slugs. The Aragon app URL is `https://app.aragon.org/dao/ethereum-mainnet/sb.dao.eth/proposals/{SLUG}`.
 
+### Proposal type
+
+SuperBenefit's Proposal Policy adopts the DAOIP-4 categories, so every proposal carries one of DAOIP-4's types: `treasury/grant`, `treasury/budget`, `treasury/investment`, `treasury/other`, `protocol/small-change`, `protocol/major-change`, `protocol/other`, `metagov/small-change`, `metagov/major-change`, `metagov/delegate-governance`, `metagov/spinout`, `metagov/merger`, `metagov/other`.
+
+Nothing on chain records the type, so it is resolved in this order and the source is kept:
+
+1. **Declared** by the proposer: a line `Proposal type: <type>` in the proposal's description (any case, anywhere in the text, read from the verified metadata before sanitizing). It is visible to voters in the Aragon app. A value outside the list is ignored and reported on `/v1/status`.
+2. **Derived** from the decoded actions, by the first rule that matches:
+
+   | Actions include | Type |
+   |---|---|
+   | plugin install, update or uninstall; `grant`/`revoke` (other than the Admin plugin's `EXECUTE_PROPOSAL`); an upgrade; a condition change (`allowSelectors`, …) | `metagov/major-change` |
+   | member or admin changes; multisig or voting settings; `setMetadata`; `setDaoURI` | `metagov/small-change` |
+   | token `mint`, an ERC-20 transfer, or a call carrying ETH | `treasury/other` |
+   | anything else, or no actions | none |
+
+3. **None:** the field is omitted, and the proposal is listed on `/v1/status` as untyped so it can be given a declaration next time.
+
+Admin proposals have no description and are always derived. The 16 Snapshot proposals get their types from a column in the import script's input, assigned by hand once.
+
 ### Providers
 
 `RPC_URLS` is an ordered list of keyless providers. Measured 2026-12-07:
@@ -187,7 +207,7 @@ The retired space (16 proposals, 101 votes) is imported once by a local script, 
 | `sync_state` | one row: `cursor_block`, `cursor_hash`, `synced_at`, `last_error`, `lease_until`, `rebuild_version`, `onchain_dao_uri` |
 | `events` | `block`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
 | `plugins` | `address`, `kind`, `build`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported`, `installed_block`, `uninstalled_block`, `helpers` (JSON) |
-| `proposals` | `source` (aragon/snapshot), `plugin`, `proposal_id`, `slug`, `status`, `executable`, `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
+| `proposals` | `source` (aragon/snapshot), `plugin`, `proposal_id`, `slug`, `status`, `executable`, `proposal_type`, `proposal_type_source` (declared / derived / assigned), `title`, `summary`, `description` (sanitized HTML), `actions` (JSON), `tally` (JSON), `start_date`, `end_date`, `created_tx`, `executed_tx`, `metadata_cid`, `read_block` |
 | `activities` | `source`, `kind` (created / vote / approval / executed), `proposal_slug`, `member`, `option`, `weight`, `current` (the voter's latest vote), `block`, `time`, `tx`, `log_index` |
 | `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate` |
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
@@ -206,12 +226,12 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 |---|---|---|
 | `GET /v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI` |
 | `GET /v1/members` | membersURI | `type: "DAO"`, `name`, `members: [{ id }]`, one entry per address |
-| `GET /v1/proposals` | proposalsURI | `proposals: [{ type: "proposal", id, name, contentURI, status, calls }]`, Aragon and Snapshot |
+| `GET /v1/proposals` | proposalsURI | `proposals: [{ type: "proposal", id, name, contentURI, status, "proposal-type", calls }]`, Aragon and Snapshot |
 | `GET /v1/activity` | activityLogURI | `activities: [{ id, type: "activity", proposal: { type, id }, member: { id } }]` |
 | `GET /v1/contracts` | contractsURI | `contracts: [{ id, name, description }]` |
 | `GET /v1/governance.md` | governanceURI | Markdown (`text/markdown`) |
 | `GET /v1/bodies` | extension (`bodiesURI`) | `bodies: [...]`: each governance body with its settings and permissions |
-| `GET /v1/status` | extension (`statusURI`) | `status: {...}`: cursor block, `synced_at`, `last_error`, unsupported plugins, daoURI registration |
+| `GET /v1/status` | extension (`statusURI`) | `status: {...}`: cursor block, `synced_at`, `last_error`, unsupported plugins, untyped proposals, daoURI registration |
 | `GET /v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and activities |
 | `GET /v1/openapi.json` | extension | the OpenAPI document |
 
@@ -227,28 +247,29 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 - **Complete documents.** DAOIP-2 has no paging, so every list route returns the whole list with no required parameters. The data is small (57 members, a few dozen proposals); the proposal list carries summaries, not descriptions.
 - **Empty fields are omitted,** never `null` or `""` (for example `discussionURI`, which we do not have).
 - **Proposal fields:** `name` is the title; `contentURI` is `ipfs://<metadata CID>` (the Snapshot URL for legacy ones); `status` is our status from §4 verbatim (the spec leaves it free text), or Snapshot's `state`; `calls` are `{ type: "CallDataEVM", operation: "call", from: <DAO>, to, value, data }` with raw calldata.
+- **Proposal type:** DAOIP-4's `"proposal-type"` field, spelled and valued exactly as DAOIP-4 has it, resolved as in §4 and omitted when unknown.
 - **Contracts listed:** the DAO, every installed plugin, their helpers (the token) and condition contracts. Not the PluginSetupProcessor, which is Aragon's.
 - **Governance document:** generated from the same data: each body, its settings, its members count and its permissions in plain language, then links to the agreements and policies on the site (`SITE_URL`). It is the standard's human-readable counterpart to R1.
 - **Extensions** follow the spec's own rules, which invite them ("the choice of JSON-LD allows for easier extension"; "we encourage extensions of the Membership JSON-LD Schema"):
   - they are extra fields on the standard objects, never changes to a standard field;
   - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI` and `statusURI` do exactly that; nothing else of ours ends in `URI`;
-  - no extension uses a name the DAOIPs define: `members`, `proposals`, `activityLog`, `governance`, `contracts` on the daoURI document (those would mean an embedded standard document), `proposal-type`, `attestationIssuersURI`, `grantPoolsURI`, `legalURI`, `taxURI`.
+  - no extension uses a name the DAOIPs define: `members`, `proposals`, `activityLog`, `governance`, `contracts` on the daoURI document (those would mean an embedded standard document), `attestationIssuersURI`, `grantPoolsURI`, `legalURI`, `taxURI`.
 - **Extension fields:**
   - every document: `asOf` (block and time);
   - daoURI: `homepage` (the site);
   - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate }]`;
-  - proposal: `slug`, `body`, `source`, `executable`, `summary`, `tally`, `startDate`, `endDate`, `evidence` (tx and log index for creation and execution), `links` (Aragon app or Snapshot), and on the detail route `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and `activities`;
+  - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `executable`, `summary`, `tally`, `startDate`, `endDate`, `evidence` (tx and log index for creation and execution), `links` (Aragon app or Snapshot), and on the detail route `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and `activities`;
   - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`.
 - **Compliance is tested.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. CI runs every list route's output through them and checks every id against the formats above.
 
 ### Other DAOIPs
 
-All were read against this design (`metagov/daostar` `DAOIPs/`, DAOIP-1 to DAOIP-10; DAOIP-2 is in Review, the rest are Draft).
+All were read against this design (`metagov/daostar` `DAOIPs/`, DAOIP-1 to DAOIP-10; DAOIP-2 is in Review, the rest are Draft, which is why only DAOIP-2 and DAOIP-4 are relied on).
 
 | DAOIP | What it adds | Here |
 |---|---|---|
 | 3 Attestations | `attestationIssuersURI`, required only of DAOs that claim DAOIP-3 | Not claimed; field absent. |
-| 4 Proposal types | optional `proposal-type` on proposals (`treasury/grant`, `metagov/small-change`, …) | Not emitted: the type is an editorial judgement nothing on chain records. The name is left free for it. |
+| 4 Proposal types | `proposal-type` on proposals (`treasury/grant`, `metagov/small-change`, …) | **Used:** the Proposal Policy adopts these categories. Only DAOIP-4's own values are emitted. |
 | 5 Grants | `grantPoolsURI` | Not applicable. |
 | 6 daoURI via ENS | a `daoURI` text record | Not available (see Registration). |
 | 7 EAS schema registry | schemas for DAOIP-3 attestations | Not applicable. |
@@ -279,7 +300,7 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 - **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies). The adapter is configured with `session: false`, so it does not provision a KV namespace.
 - **Live collections** (`src/live.config.ts`): `bodies`, `proposals`, `members`, `activities` and `status`, mirroring the server's documents and all backed by one live loader, `src/loaders/governance.ts`.
   - The loader is the only code that knows the server. It calls the `GOVERNANCE` service binding (`import { env } from 'cloudflare:workers'`), or `GOVERNANCE_URL` in local dev.
-  - `loadCollection` fetches the whole document and filters it in the loader (`getLiveCollection('proposals', { body: 'gcp', status: 'ACTIVE' })`); the documents are small and cached. `loadEntry` fetches `/v1/proposals/{slug}` for a proposal and picks from the document for a body or member.
+  - `loadCollection` fetches the whole document and filters it in the loader (`getLiveCollection('proposals', { body: 'gcp', status: 'ACTIVE', type: 'treasury/grant' })`); the documents are small and cached. `loadEntry` fetches `/v1/proposals/{slug}` for a proposal and picks from the document for a body or member.
   - Types come from `/v1/openapi.json` (`npm run api:types`) through the `LiveLoader<…>` generics, so there is no second schema in the site.
   - Each entry returns a `cacheHint`: `tags` (`proposals`, `proposal:GCP-1`, `members`, …) and `lastModified` (the server's `synced_at`).
   - Loader errors (server down, entry not found) come back as `error` from `getLiveEntry` / `getLiveCollection`; pages render a 404 or a "data unavailable" state.
@@ -289,7 +310,8 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
   - The Cloudflare provider is still marked experimental, so Astro and the adapter are pinned to exact versions. If it changes, the fallback is the same thing done by hand: a `Cache-Control` header and `"cache": { "enabled": true }` in `wrangler.jsonc`.
   - No purge on sync in v1: pages expire within 5 min and the sync runs every 15 min.
 - **Pages:** `/governance`, `/governance/[body]`, `/proposals`, `/proposals/[slug]`, `/members`, `/members/[address]`. `/governance` links to the daoURI for other tools.
-- **Proposal page:** status, tally, votes, decoded actions, the description (server-sanitized, rendered as is), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon" for Aragon proposals.
+- **Proposal list:** filter by body, status and proposal type.
+- **Proposal page:** status, proposal type, tally, votes, decoded actions, the description (server-sanitized, rendered as is), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon" for Aragon proposals.
 - **Body page:** settings, members, and permissions in plain language, including "anyone can…" grants and what each condition currently allows.
 - **Data age:** every governance page shows "as of block N, time". A warning banner shows if `synced_at` is more than 2 h old or `last_error` is set.
 - Pages render fully without JavaScript (R9).
@@ -323,8 +345,8 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 3. Trimmed ABIs and event decoding (§4 event table).
 4. Discovery: the watch list from PluginSetupProcessor and `Granted` events, plugin identification, unsupported builds.
 5. Rebuilding plugins, settings, members and permissions (with condition state) from events, and the on-chain checks.
-6. Proposals and activities from events, status from getters (§4 table), the `execute` simulation, and numbering.
-7. IPFS metadata with raw-block verification and description sanitizing; ENS names.
+6. Proposals and activities from events, status from getters (§4 table), the `execute` simulation, numbering, and action decoding.
+7. IPFS metadata with raw-block verification and description sanitizing; proposal types (declared, then derived); ENS names.
 8. `sync()` and the cron: lease, cursor, atomic per-chunk writes, early exits, rebuild-on-change, `sync_state`, the log line.
 9. The DAOIP-2 API: the six standard documents, the three extension routes, the standard's schemas with the compliance tests, the committed OpenAPI document and caching headers.
 10. Snapshot import script and seed migration.
@@ -353,6 +375,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 | Voting power | delegated votes, from `DelegateVotesChanged` |
 | Sanitizing | once, on the server, when metadata is stored |
 | API | DAOIP-2 (`daoip-2.md`, 2025-07-15): daoURI plus members, proposals, activity log, contracts and governance documents; complete lists; our data as extension fields |
+| Proposal types | DAOIP-4 `proposal-type`: declared in the description, else derived from actions, else omitted and reported |
 | Registration | on-chain `daoURI()` set by a General Circle proposal; no ENS record |
 | Server ↔ site | the same API over a service binding (`fetch`), read by Astro live collections through one loader |
 | Caching | Workers Cache on both Workers; the server's shared across versions |
