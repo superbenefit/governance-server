@@ -5,6 +5,7 @@ import { bodiesHandler, bodiesRoute } from "./api/bodies";
 import { contractsHandler, contractsRoute } from "./api/contracts";
 import { daoHandler, daoRoute } from "./api/dao";
 import { type ApiEnv, errorResponse, shared } from "./api/http";
+import { membersHandler, membersRoute } from "./api/members";
 import { statusHandler, statusRoute } from "./api/status";
 import { sync } from "./sync/sync";
 
@@ -17,6 +18,7 @@ export const app = new OpenAPIHono<ApiEnv>();
 
 app.use("*", shared);
 app.openapi(daoRoute, daoHandler);
+app.openapi(membersRoute, membersHandler);
 app.openapi(contractsRoute, contractsHandler);
 app.openapi(bodiesRoute, bodiesHandler);
 app.openapi(statusRoute, statusHandler);

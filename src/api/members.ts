@@ -1,0 +1,128 @@
+// GET /v1/members: the DAOIP-2 members document (docs/PLAN.md §6, route
+// table and Compliance rules, "Extension fields: member"). Two D1 queries in
+// one batch: the DAO's name with asOf, then the memberships with ENS names.
+//
+// One entry per address across all bodies, in address order. A body is a
+// currently installed plugin, the same set /v1/bodies lists, so members of an
+// uninstalled or never-installed plugin are not served. Each membership names
+// its body by the plugin's CAIP-10 id, keeps the members.role verbatim
+// (admin, signer or holder), carries weight, balance and delegate only for
+// token holders, and its evidence is the log that started the membership.
+
+import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
+import { getAddress } from "viem";
+import { CONTEXT, caip10 } from "./daoip2";
+import { AS_OF_COLUMNS, type ApiEnv, asOf, asOfSchema, type AsOfRow, errorSchema, present } from "./http";
+
+export const membershipSchema = z
+	.object({
+		body: z.string().openapi({ description: "CAIP-10 id of the body (plugin), as in /v1/bodies." }),
+		role: z.string().openapi({ description: "admin, signer or holder.", example: "signer" }),
+		weight: z.string().optional().openapi({ description: "Token holders only: current voting power, decimal base units." }),
+		balance: z.string().optional().openapi({ description: "Token holders only: token balance, decimal base units." }),
+		delegate: z.string().optional().openapi({ description: "Token holders only: checksummed address the votes are delegated to; omitted when never delegated." }),
+		evidence: z
+			.object({
+				tx: z.string().openapi({ description: "Transaction hash of the event that started the membership." }),
+				logIndex: z.int().openapi({ description: "That event's log index in its block." }),
+			})
+			.openapi({ description: "The event that made the address a member." }),
+	})
+	.openapi("Membership");
+
+export const memberSchema = z
+	.object({
+		id: z.string().openapi({ description: "CAIP-10 id, checksummed.", example: "eip155:1:0x0000000000000000000000000000000000000000" }),
+		address: z.string().openapi({ description: "Extension: the checksummed address." }),
+		ensName: z.string().optional().openapi({ description: "Extension: the primary ENS name; omitted when there is none." }),
+		memberships: z.array(membershipSchema).openapi({ description: "Extension: one per body the address belongs to, in body order." }),
+	})
+	.openapi("Member");
+
+export const membersResponse = z
+	.object({
+		"@context": z.literal(CONTEXT),
+		type: z.literal("DAO"),
+		name: z.string().optional(),
+		members: z.array(memberSchema),
+		asOf: asOfSchema,
+	})
+	.openapi("Members");
+
+export type Membership = z.infer<typeof membershipSchema>;
+export type Member = z.infer<typeof memberSchema>;
+export type MembersResponse = z.infer<typeof membersResponse>;
+
+export const membersRoute = createRoute({
+	method: "get",
+	path: "/v1/members",
+	summary: "The members document",
+	responses: {
+		200: { description: "The DAOIP-2 members document: every member of every body, once.", content: { "application/json": { schema: membersResponse } } },
+		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+	},
+});
+
+/** The row of MEMBERS_HEAD_QUERY. */
+export interface MembersHeadRow extends AsOfRow {
+	name: string | null;
+}
+
+/** A row of MEMBERSHIPS_QUERY. */
+export interface MembershipRow {
+	address: string;
+	plugin: string;
+	role: string;
+	weight: string | null;
+	balance: string | null;
+	delegate: string | null;
+	since_tx: string;
+	since_log_index: number;
+	ens: string | null;
+}
+
+export const MEMBERS_HEAD_QUERY = `SELECT d.name, ${AS_OF_COLUMNS} FROM sync_state s LEFT JOIN dao d LIMIT 1`;
+
+/** Memberships in installed plugins, by address then prepare order, each with the address's ENS name. */
+export const MEMBERSHIPS_QUERY = `SELECT m.address, m.plugin, m.role, m.weight, m.balance, m.delegate, m.since_tx, m.since_log_index, n.ens
+FROM members m
+JOIN plugins p ON p.address = m.plugin AND p.installed_block IS NOT NULL AND p.uninstalled_block IS NULL
+LEFT JOIN names n ON n.address = lower(m.address)
+ORDER BY lower(m.address), p.rowid`;
+
+/** One membership as served. weight, balance and delegate are omitted when null (admins and signers). */
+export function membershipOf(row: MembershipRow): Membership {
+	const delegate = present(row.delegate);
+	return {
+		body: caip10(row.plugin),
+		role: row.role,
+		weight: present(row.weight),
+		balance: present(row.balance),
+		delegate: delegate === undefined ? undefined : getAddress(delegate),
+		evidence: { tx: row.since_tx, logIndex: row.since_log_index },
+	};
+}
+
+/** The members document from the two queries' rows. Rows must be grouped by address (MEMBERSHIPS_QUERY order). */
+export function membersOf(head: MembersHeadRow | null, rows: readonly MembershipRow[]): MembersResponse {
+	const members: Member[] = [];
+	const byAddress = new Map<string, Member>();
+	for (const row of rows) {
+		const key = row.address.toLowerCase();
+		let member = byAddress.get(key);
+		if (member === undefined) {
+			const address = getAddress(key);
+			member = { id: caip10(address), address, ensName: present(row.ens), memberships: [] };
+			byAddress.set(key, member);
+			members.push(member);
+		}
+		member.memberships.push(membershipOf(row));
+	}
+	return { "@context": CONTEXT, type: "DAO", name: present(head?.name), members, asOf: asOf(head) };
+}
+
+export const membersHandler: RouteHandler<typeof membersRoute, ApiEnv> = async (c) => {
+	const db = c.env.DB;
+	const [head, rows] = await db.batch<MembersHeadRow | MembershipRow>([db.prepare(MEMBERS_HEAD_QUERY), db.prepare(MEMBERSHIPS_QUERY)]);
+	return c.json(membersOf(((head?.results ?? [])[0] as MembersHeadRow | undefined) ?? null, (rows?.results ?? []) as MembershipRow[]), 200);
+};
