@@ -9,7 +9,7 @@
 // contentURI and links.snapshot are the proposal's Snapshot page; status is
 // Snapshot's final `state`; the proposal type is a declaration line in the
 // text, otherwise none (never derived and never reported as untyped). There
-// are no calls, actions, plugin body, evidence or executable flag. The tally
+// are no calls, actions, plugin body, proposer or evidence. The tally
 // maps each choice to its score; the dates are Snapshot's start and end.
 //
 // Each vote is one activity: id `…?voteId=<id>`, kind "vote", the voter as

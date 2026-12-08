@@ -1,12 +1,10 @@
 import { env } from "cloudflare:workers";
-import { type Abi, type Hex, decodeFunctionData, encodeFunctionResult } from "viem";
+import type { Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { daoAbi, governanceErc20Abi, multisigAbi } from "../abi";
 import { REBUILD_VERSION } from "../src/sync/apply";
 import { DAO_CREATION_BLOCK } from "../src/sync/dao";
-import { MULTICALL3_ADDRESS, multicall3Abi } from "../src/sync/multicall";
 import { sanitizeDescription } from "../src/sync/sanitize";
-import { LEASE_SECONDS, type SyncOptions, type SyncSummary, sync } from "../src/sync/sync";
+import { type SyncOptions, type SyncSummary, sync } from "../src/sync/sync";
 import blocksFixture from "./fixtures/ipfs/blocks.json";
 import history from "./fixtures/aragon/history.json";
 
@@ -50,41 +48,6 @@ interface Chain {
 	logs?: Record<string, (filter: Filter, logs: RawLog[]) => Response | RawLog[] | undefined>;
 }
 
-type SubCall = { target: Hex; allowFailure: boolean; callData: Hex };
-const CHECK_ABIS: Abi[] = [multisigAbi as Abi, governanceErc20Abi as Abi, daoAbi as Abi];
-
-/** Answers one Multicall3 sub-call: checks from the stored members (so they pass), proposal getters revert. */
-async function answer(sub: SubCall) {
-	for (const abi of CHECK_ABIS) {
-		let decoded: { functionName: string; args?: readonly unknown[] };
-		try {
-			decoded = decodeFunctionData({ abi, data: sub.callData }) as typeof decoded;
-		} catch {
-			continue;
-		}
-		const { functionName, args = [] } = decoded;
-		const target = sub.target.toLowerCase();
-		const who = String(args[0] ?? "").toLowerCase();
-		const ok = (result: unknown) => ({ success: true, returnData: encodeFunctionResult({ abi, functionName, result } as never) });
-		const members = (await env.DB.prepare("SELECT plugin, address, role, weight, balance FROM members").all<Record<string, string>>()).results;
-		switch (functionName) {
-			case "isListed":
-				return ok(members.some((m) => m.plugin === target && m.address === who && m.role === "signer"));
-			case "addresslistLength":
-				return ok(BigInt(members.filter((m) => m.plugin === target && m.role === "signer").length));
-			case "getVotes":
-				return ok(BigInt(members.find((m) => m.address === who && m.role === "holder")?.weight ?? "0"));
-			case "totalSupply":
-				return ok(members.filter((m) => m.role === "holder").reduce((sum, m) => sum + BigInt(m.balance ?? "0"), 0n));
-			case "hasPermission": {
-				const [where, member] = (args as string[]).map((a) => a.toLowerCase());
-				return ok(members.some((m) => m.plugin === where && m.address === member && m.role === "admin"));
-			}
-		}
-	}
-	return { success: false, returnData: "0x" as Hex };
-}
-
 function mockChain(chain: Chain) {
 	const calls: Call[] = [];
 	const ipfs: string[] = [];
@@ -115,14 +78,8 @@ function mockChain(chain: Chain) {
 			return ok(override ?? logs);
 		}
 		if (method === "eth_call") {
-			const [{ to, data }] = params as [{ to: Hex; data: Hex }];
-			if (to.toLowerCase() !== MULTICALL3_ADDRESS) {
-				// ENS lookups: no primary name.
-				return Response.json({ jsonrpc: "2.0", id, error: { code: 3, message: "execution reverted", data: "0x" } });
-			}
-			const { args } = decodeFunctionData({ abi: multicall3Abi, data });
-			const results = await Promise.all((args[0] as readonly SubCall[]).map(answer));
-			return ok(encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result: results }));
+			// ENS lookups: no primary name.
+			return Response.json({ jsonrpc: "2.0", id, error: { code: 3, message: "execution reverted", data: "0x" } });
 		}
 		throw new Error(`unexpected ${method}`);
 	};
@@ -139,18 +96,16 @@ async function run(chain: Chain, options: SyncOptions = {}) {
 	return { summary, ...mock };
 }
 
-const TABLES = ["events", "dao", "plugins", "members", "permissions", "proposals", "activities", "proposal_reads", "metadata", "names"];
+const TABLES = ["events", "dao", "plugins", "members", "permissions", "proposals", "activities", "metadata", "names"];
 
 async function reset() {
 	await env.DB.batch([
 		...TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
-		env.DB.prepare(
-			"UPDATE sync_state SET cursor_block = NULL, cursor_hash = NULL, synced_at = NULL, last_error = NULL, lease_until = NULL, rebuild_version = 0, checks_pending = 0",
-		),
+		env.DB.prepare("UPDATE sync_state SET cursor_block = NULL, last_run_at = NULL, last_error = NULL, rebuild_version = 0"),
 	]);
 }
 
-type State = { cursor_block: number | null; cursor_hash: string | null; synced_at: number | null; last_error: string | null; lease_until: number | null; rebuild_version: number; checks_pending: number };
+type State = { cursor_block: number | null; last_run_at: number | null; last_error: string | null; rebuild_version: number };
 const state = async () => (await env.DB.prepare("SELECT * FROM sync_state").first<State>())!;
 const count = async (table: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
 const eventKeys = async () =>
@@ -165,15 +120,11 @@ async function snapshot() {
 }
 
 const getLogs = (calls: Call[]) => calls.filter((c) => c.method === "eth_getLogs");
-const stateReads = (calls: Call[]) => calls.filter((c) => c.method === "eth_call" && (c.params[0] as { to: string }).to.toLowerCase() === MULTICALL3_ADDRESS);
 
-/** The full history synced to F, with every proposal settled and checks passed. */
+/** The full history synced to F. */
 async function synced(F = LAST + 100, ipfs = true): Promise<SyncSummary> {
 	const { summary } = await run({ F, ipfs });
 	expect(summary.outcome).toBe("synced");
-	await env.DB.prepare(
-		"INSERT OR REPLACE INTO proposal_reads (plugin, proposal_id, status, executable, tally, read_block) SELECT plugin, proposal_id, 'EXECUTED', NULL, NULL, 1 FROM proposals",
-	).run();
 	// Every member's name looked up, so later runs have none due.
 	await env.DB.prepare("INSERT OR REPLACE INTO names (address, ens, resolved_at) SELECT DISTINCT address, NULL, ? FROM members").bind(NOW).run();
 	return summary;
@@ -185,63 +136,30 @@ describe("full run", () => {
 	it("backfills the real history from the DAO creation block in one run", async () => {
 		const F = LAST + 100;
 		const { summary, calls } = await run({ F, ipfs: true });
-		expect(summary).toMatchObject({ outcome: "synced", pin: F, cursor_before: null, cursor: F, behind: 0, events: POOL.length, rebuilt: true, error: null });
-		expect(summary.checks).toBe("passed");
+		expect(summary).toMatchObject({ outcome: "synced", pin: F, cursor_before: null, cursor: F, behind: 0, events: POOL.length, rebuilt: true, archived: 0, error: null });
 		expect(getLogs(calls)[0]?.params[0]).toMatchObject({ fromBlock: hex(DAO_CREATION_BLOCK) });
 		expect(await count("events")).toBe(POOL.length);
-		expect(await state()).toMatchObject({
-			cursor_block: F,
-			cursor_hash: hashOf(F),
-			synced_at: NOW,
-			last_error: null,
-			lease_until: null,
-			rebuild_version: REBUILD_VERSION,
-			checks_pending: 0,
-		});
+		expect(await state()).toEqual({ cursor_block: F, last_run_at: NOW, last_error: null, rebuild_version: REBUILD_VERSION });
 		expect(await count("plugins")).toBe(4);
 		expect(await count("proposals")).toBeGreaterThan(0);
 		expect(await count("members")).toBeGreaterThan(0);
+		// Nothing is archived yet: every proposal is open and no activity is written.
+		const statuses = await env.DB.prepare("SELECT DISTINCT status FROM proposals").all<{ status: string }>();
+		expect(statuses.results).toEqual([{ status: "OPEN" }]);
+		expect(await count("activities")).toBe(0);
 	});
 });
 
-describe("lease", () => {
-	it("a run that finds lease_until in the future makes no RPC calls and writes nothing", async () => {
-		await env.DB.prepare("UPDATE sync_state SET lease_until = ?").bind(NOW + 60).run();
-		const before = await snapshot();
-		const { summary, calls, ipfs } = await run({ F: LAST + 100, ipfs: true });
-		expect(summary.outcome).toBe("leased");
-		expect(calls).toEqual([]);
-		expect(ipfs).toEqual([]);
-		expect(summary.requests).toBe(0);
-		expect(await snapshot()).toEqual(before);
-	});
-
-	it("takes an expired lease for 10 minutes and releases it", async () => {
-		await env.DB.prepare("UPDATE sync_state SET lease_until = ?").bind(NOW).run();
-		const seen: (number | null)[] = [];
-		const mock = mockChain({ F: LAST + 100, ipfs: false });
-		const fetch = async (url: string, init?: RequestInit) => {
-			seen.push((await state()).lease_until);
-			return mock.fetch(url, init);
-		};
-		await sync(env, { fetch, now: () => NOW, log: () => {} });
-		expect(LEASE_SECONDS).toBe(600);
-		expect(seen[0]).toBe(NOW + 600);
-		expect((await state()).lease_until).toBeNull();
-	});
-});
-
-describe("early exit", () => {
-	it("a run where F equals the stored cursor exits after the pin", async () => {
+describe("no new blocks", () => {
+	it("a run where F equals the stored cursor fetches no logs, retries pending metadata and records the run", async () => {
 		const F = LAST + 100;
 		await synced(F);
 		const before = await state();
-		const { summary, calls, ipfs } = await run({ F, ipfs: true });
-		expect(summary.outcome).toBe("unchanged");
-		expect(calls.map((c) => [c.method, c.params[0]])).toEqual([["eth_getBlockByNumber", "finalized"]]);
-		expect(ipfs).toEqual([]);
-		// Only the lease was taken and released; synced_at stays, so the data ages.
-		expect(await state()).toEqual(before);
+		const { summary, calls, ipfs } = await run({ F, ipfs: true }, { now: () => NOW + 60 });
+		expect(summary).toMatchObject({ outcome: "synced", chunks: 0, events: 0, rebuilt: false, archived: 0, error: null });
+		expect(getLogs(calls)).toEqual([]);
+		for (const cid of ipfs) expect(IPFS[cid]).toBeUndefined();
+		expect(await state()).toEqual({ ...before, last_run_at: NOW + 60 });
 	});
 });
 
@@ -265,7 +183,7 @@ describe("idle run", () => {
 		const F = LAST + 200;
 		const mock = mockChain({ F, ipfs: true });
 		const summary = await sync({ ...env, DB: db }, { fetch: mock.fetch, now: () => NOW + 900, log: () => {} });
-		expect(summary).toMatchObject({ outcome: "synced", chunks: 1, events: 0, rebuilt: false, reads: 0, checks: null, names_resolved: 0, error: null });
+		expect(summary).toMatchObject({ outcome: "synced", chunks: 1, events: 0, rebuilt: false, archived: 0, names_resolved: 0, error: null });
 
 		// RPC: the pin, then one eth_getLogs over the one range LAST+101..F.
 		expect(mock.calls[0]).toMatchObject({ method: "eth_getBlockByNumber", params: ["finalized", false] });
@@ -280,30 +198,25 @@ describe("idle run", () => {
 		expect(mock.ipfs.length).toBeGreaterThan(0);
 		for (const cid of mock.ipfs) expect(IPFS[cid]).toBeUndefined();
 
-		// D1: one row written, the sync_state row: no other table changes. Steps 1 and 8
-		// (take and release the lease) are the two UPDATEs of that row.
+		// D1: one row written, the sync_state row, by the record step: no other table changes.
 		const writes = prepared.filter((sql) => /^(INSERT|UPDATE|DELETE)/i.test(sql));
-		expect(writes.every((sql) => sql.startsWith("UPDATE sync_state"))).toBe(true);
-		expect(writes).toHaveLength(2);
+		expect(writes).toEqual(["UPDATE sync_state SET cursor_block = ?, last_run_at = ?, last_error = ?"]);
 		const after = await snapshot();
 		for (const table of TABLES) expect(after[table]).toEqual(before[table]);
-		expect(await state()).toMatchObject({ cursor_block: F, cursor_hash: hashOf(F), synced_at: NOW + 900, lease_until: null, last_error: null });
+		expect(await state()).toMatchObject({ cursor_block: F, last_run_at: NOW + 900, last_error: null });
 	});
 });
 
 describe("backfill", () => {
-	it("a run that stops with the cursor short of F makes no state-read call", async () => {
+	it("a run that stops with the cursor short of F skips the archive step", async () => {
 		const F = LAST + 100;
-		const { summary, calls } = await run({ F, ipfs: true }, { maxChunks: 2 });
-		expect(summary).toMatchObject({ outcome: "partial", chunks: 2, cursor: DAO_CREATION_BLOCK + 9_999, rebuilt: true, reads: null, checks: null });
-		expect(stateReads(calls)).toEqual([]);
-		// The rebuild left checks pending for when the cursor reaches F.
-		expect(await state()).toMatchObject({ cursor_block: DAO_CREATION_BLOCK + 9_999, checks_pending: 1, last_error: null, rebuild_version: REBUILD_VERSION });
+		const { summary } = await run({ F, ipfs: true }, { maxChunks: 2 });
+		expect(summary).toMatchObject({ outcome: "partial", chunks: 2, cursor: DAO_CREATION_BLOCK + 9_999, rebuilt: true, archived: null });
+		expect(await state()).toMatchObject({ cursor_block: DAO_CREATION_BLOCK + 9_999, last_run_at: NOW, last_error: null, rebuild_version: REBUILD_VERSION });
 
 		const next = await run({ F, ipfs: true });
-		expect(next.summary).toMatchObject({ outcome: "synced", cursor_before: DAO_CREATION_BLOCK + 9_999, checks: "passed" });
+		expect(next.summary).toMatchObject({ outcome: "synced", cursor_before: DAO_CREATION_BLOCK + 9_999, archived: 0 });
 		expect(getLogs(next.calls)[0]?.params[0]).toMatchObject({ fromBlock: hex(DAO_CREATION_BLOCK + 10_000) });
-		expect(stateReads(next.calls).length).toBeGreaterThan(0);
 	});
 
 	it("a failure after chunk 2 of 4 keeps chunks 1–2; the next run resumes at cursor + 1 with no duplicate events", async () => {
@@ -323,8 +236,8 @@ describe("backfill", () => {
 		const stored = await eventKeys();
 		expect(stored).toEqual(expected.filter((key) => Number(key.split(":")[0]) <= DAO_CREATION_BLOCK + 9_999));
 		expect(stored.length).toBeGreaterThan(0);
-		expect(await state()).toMatchObject({ cursor_block: DAO_CREATION_BLOCK + 9_999, last_error: first.summary.error, lease_until: null, synced_at: null });
-		expect(stateReads(first.calls)).toEqual([]);
+		expect(await state()).toMatchObject({ cursor_block: DAO_CREATION_BLOCK + 9_999, last_error: first.summary.error, last_run_at: NOW });
+		expect(first.summary.archived).toBeNull();
 
 		const second = await run({ F, ipfs: false });
 		expect(second.summary).toMatchObject({ outcome: "synced", cursor_before: DAO_CREATION_BLOCK + 9_999, cursor: F });
@@ -389,28 +302,22 @@ describe("rebuild triggers", () => {
 	});
 });
 
-describe("last_error", () => {
-	it("keeps a pending check failure when checks did not run, and clears other errors on success", async () => {
+describe("last_run_at and last_error", () => {
+	it("every run writes last_run_at, and a run without errors clears last_error", async () => {
 		await synced(LAST + 100);
-		await env.DB.prepare("UPDATE sync_state SET last_error = 'checks failed: x', checks_pending = 1, cursor_block = cursor_block - 1").run();
-		// A run that stops short of F does not run the checks, so their failure stays.
-		const { summary } = await run({ F: LAST + 100, ipfs: true }, { maxChunks: 0 });
-		expect(summary.outcome).toBe("partial");
-		expect((await state()).last_error).toBe("checks failed: x");
-
-		await env.DB.prepare("UPDATE sync_state SET last_error = 'logs: earlier failure', checks_pending = 0").run();
-		await run({ F: LAST + 100, ipfs: true });
-		expect((await state()).last_error).toBeNull();
+		await env.DB.prepare("UPDATE sync_state SET last_error = 'logs: earlier failure'").run();
+		await run({ F: LAST + 200, ipfs: true }, { now: () => NOW + 120 });
+		expect(await state()).toMatchObject({ last_run_at: NOW + 120, last_error: null });
 	});
 
-	it("records a failed pin without moving anything else", async () => {
+	it("records a failed pin with the run's time, without moving anything else", async () => {
 		await synced(LAST + 100);
 		const before = await state();
 		const fetch = async () => new Response("down", { status: 503 });
-		const summary = await sync(env, { fetch, now: () => NOW, log: () => {} });
+		const summary = await sync(env, { fetch, now: () => NOW + 60, log: () => {} });
 		expect(summary.outcome).toBe("failed");
 		expect(summary.error).toMatch(/^pin: /);
-		expect(await state()).toEqual({ ...before, last_error: summary.error });
+		expect(await state()).toEqual({ ...before, last_run_at: NOW + 60, last_error: summary.error });
 	});
 });
 
@@ -424,10 +331,9 @@ describe("log line", () => {
 			expect(spy).toHaveBeenCalledTimes(1);
 			outcomes.push((await sync(env, { fetch: mock.fetch, now: () => NOW })).outcome);
 			expect(spy).toHaveBeenCalledTimes(2);
-			await env.DB.prepare("UPDATE sync_state SET lease_until = ?").bind(NOW + 1).run();
-			outcomes.push((await sync(env, { fetch: mock.fetch, now: () => NOW })).outcome);
+			outcomes.push((await sync(env, { fetch: async () => new Response("down", { status: 503 }), now: () => NOW })).outcome);
 			expect(spy).toHaveBeenCalledTimes(3);
-			expect(outcomes).toEqual(["synced", "unchanged", "leased"]);
+			expect(outcomes).toEqual(["synced", "synced", "failed"]);
 			for (const [line] of spy.mock.calls) {
 				const parsed = JSON.parse(String(line)) as SyncSummary;
 				expect(parsed.event).toBe("sync");

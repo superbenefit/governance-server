@@ -1,14 +1,19 @@
-// The rebuild of the `proposals` and `activities` tables (docs/PLAN.md §4 Sync
-// step 5, §4 "Derived data" (Activities), §4 "Proposal status" (numbering,
-// URL), §5 `proposals`, `activities`, `proposal_reads`).
+// Open proposals and proposal activities (docs/PLAN.md §4 Sync step 4,
+// §4 "Derived data" (Open proposals), §4 "Archiving" (numbering, URL,
+// activities), §5 `proposals`, `activities`).
 //
-// Two passes over the stored events, so the order of logs within a
-// transaction does not matter (TokenVoting logs the creator's VoteCast before
-// ProposalCreated):
-// 1. every ProposalCreated emitted by a discovered plugin becomes a proposal,
-//    numbered per slug prefix in creation order (GCP-1, SBP-1, ADMIN-1, …);
-// 2. ProposalCreated, VoteCast, Approved and ProposalExecuted logs become
-//    activities of the proposal their (plugin, proposalId) names.
+// deriveProposals() builds the `proposals` rows of the open proposals: every
+// ProposalCreated emitted by a discovered plugin that is not archived yet,
+// numbered per slug prefix in creation order (GCP-1, SBP-1, ADMIN-1, …). An
+// archived proposal keeps its stored slug and is not rebuilt, but it counts
+// in its prefix's sequence, so open proposals are numbered after it.
+//
+// deriveActivities() builds the `activities` rows of given proposals from
+// ProposalCreated, VoteCast, Approved and ProposalExecuted logs, matched by
+// (plugin, proposalId) after every event is read, so the order of logs within
+// a transaction does not matter (TokenVoting logs the creator's VoteCast
+// before ProposalCreated). The archive step writes them with the final
+// record; the rebuild never writes activities.
 //
 // Encodings (the plan is silent on them):
 // - The slug prefix is the plugin row's slug (ADMIN, or the metadata's
@@ -17,26 +22,21 @@
 //   rebuild after the metadata arrives renames it. Numbering counts every
 //   plugin sharing a prefix together, so two plugins with the same prefix
 //   (two Admin plugins, say) never produce the same slug.
-// - `executed_tx` and the `executed` activity come from the plugin's
-//   ProposalExecuted only. The DAO's Executed is not used: its callId is not
-//   the proposal id, and the Admin plugin logs it before ProposalCreated.
+// - An open row's `status` is OPEN; `tally` and `executed_tx` are NULL (the
+//   archive step writes them). `proposer` is ProposalCreated's `creator`,
+//   lowercase; `created_tx` and `created_log_index` are its log.
 // - `title` and `summary` are the trimmed strings of the proposal's verified
 //   metadata; `description` is its `description` passed through
 //   sanitizeDescription(). All three are NULL while the metadata is pending.
 // - `actions` is JSON.stringify(decodeActions(...)) of ProposalCreated's
 //   actions with the discovered targets. `start_date`/`end_date` are the
 //   event's startDate/endDate as Unix seconds.
-// - `status`, `executable`, `tally` and `read_block` are copied from the
-//   proposal's `proposal_reads` row (NULL without one); the rebuild never
-//   writes `proposal_reads`. `proposal_type` and `proposal_type_source` come
-//   from resolveProposalType() (proposal-type.ts) over the raw metadata
+// - `proposal_type` and `proposal_type_source` come from
+//   resolveProposalType() (proposal-type.ts) over the raw metadata
 //   description and the decoded actions; untyped proposals and invalid
-//   declarations are returned alongside the rows for the status report, and
-//   apply.ts's loadUntyped() and loadInvalidTypes() read the same lists back
-//   from the stored `proposals` and `metadata` rows (§5 has no table for
-//   them). An Admin plugin's proposal is always `EXECUTED` (§4 "Proposal
-//   status": it executes in its creation transaction and has no getter), so
-//   the rebuild sets that status itself and the state read never reads it.
+//   declarations are returned alongside the rows, and apply.ts's
+//   typeReport() reads the same lists back from the stored `proposals` and
+//   `metadata` rows (§5 has no table for them).
 // - Activities: `member` is the creator (created), voter (vote) or approver
 //   (approval), NULL for executed. `option` is VoteCast's voteOption as a
 //   decimal string (1 Abstain, 2 Yes, 3 No) and `weight` its votingPower as a
@@ -49,9 +49,11 @@ import { type ActionTargets, FIXED_TARGETS, type RawAction, decodeActions } from
 import type { TimedEvent } from "./discovery";
 import { resolveProposalType } from "./proposal-type";
 import { sanitizeDescription } from "./sanitize";
-import { ADMIN_STATUS } from "./status";
 
-/** The Aragon app's proposal page; `{SLUG}` is the proposal's slug (§4 "Proposal status"). */
+/** The status of a proposal that is not archived yet (§4 "Archiving"). */
+export const OPEN_STATUS = "OPEN";
+
+/** The Aragon app's proposal page; `{SLUG}` is the proposal's slug (§4 "Archiving"). */
 export const ARAGON_APP_PROPOSAL_URL = "https://app.aragon.org/dao/ethereum-mainnet/sb.dao.eth/proposals/";
 
 /** The proposal's page in the Aragon app. */
@@ -69,42 +71,35 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityKind>> = {
 	ProposalExecuted: "executed",
 };
 
-/** A `proposal_reads` row: the latest getter results, written by the state read (#11). */
-export interface ProposalReadRow {
-	plugin: string;
-	proposal_id: string;
-	status: string;
-	executable: number | null;
-	tally: string | null;
-	read_block: number;
-}
-
 export interface ProposalRow {
 	plugin: Hex;
 	proposal_id: string;
 	slug: string;
-	status: string | null;
-	executable: number | null;
+	/** OPEN, or the outcome once archived. */
+	status: string;
 	proposal_type: string | null;
 	proposal_type_source: "declared" | "derived" | null;
 	title: string | null;
 	summary: string | null;
 	/** Sanitized HTML. */
 	description: string | null;
+	proposer: Hex;
 	/** JSON array of DecodedAction. */
 	actions: string;
+	/** JSON; archived proposals only. */
 	tally: string | null;
 	start_date: number | null;
 	end_date: number | null;
 	created_tx: Hex;
+	created_log_index: number;
 	executed_tx: Hex | null;
 	metadata_cid: string | null;
-	read_block: number | null;
 }
 
 export interface ActivityRow {
 	kind: ActivityKind;
-	proposal_slug: string;
+	plugin: Hex;
+	proposal_id: string;
 	member: Hex | null;
 	option: string | null;
 	weight: string | null;
@@ -129,7 +124,7 @@ export interface ProposalPlugin {
 	address: Hex;
 	/** The slug prefix, or null while the plugin's metadata is pending. */
 	slug: string | null;
-	/** The plugins row's kind (admin, multisig, tokenVoting or unknown); Admin proposals are EXECUTED. */
+	/** The plugins row's kind (admin, multisig, tokenVoting or unknown). */
 	kind?: string | null;
 }
 
@@ -140,8 +135,16 @@ export interface ProposalSources {
 	metadataCid: (bytes: string) => string | null;
 	/** The verified metadata of a CID as an object, or null. */
 	metadataObject: (cid: string | null) => Record<string, unknown> | null;
-	reads?: readonly ProposalReadRow[];
+	/** The archived proposals: not rebuilt, but counted in their prefix's numbering. */
+	archived?: readonly ArchivedProposal[];
 	targets?: ActionTargets;
+}
+
+/** An archived `proposals` row, as far as the rebuild needs it. */
+export interface ArchivedProposal {
+	plugin: string;
+	proposal_id: string;
+	slug: string;
 }
 
 type Args = Record<string, unknown>;
@@ -157,27 +160,33 @@ const seconds = (value: unknown): number | null => {
 };
 
 export interface DerivedProposals {
+	/** The open proposals. */
 	proposals: ProposalRow[];
-	activities: ActivityRow[];
-	/** Slugs of the proposals without a type, in creation order. */
+	/** Slugs of the open proposals without a type, in creation order. */
 	untyped: string[];
 	/** Invalid type declarations, in creation order. */
 	invalidTypes: InvalidTypeDeclaration[];
 }
 
+/** A slug's prefix and number ("GCP-3" → ["GCP", 3]). */
+function slugParts(slug: string): [string, number] {
+	const dash = slug.lastIndexOf("-");
+	return [slug.slice(0, dash), Number(slug.slice(dash + 1))];
+}
+
 /**
- * Derives the `proposals` rows (in creation order) and `activities` rows (in
- * block and log order) from the stored events. Pure; it sorts its input.
+ * Derives the `proposals` rows of the open proposals (in creation order)
+ * from the stored events. Pure; it sorts its input.
  */
 export function deriveProposals(events: readonly TimedEvent[], sources: ProposalSources): DerivedProposals {
 	const sorted = [...events].sort(byPosition);
 	const targets = sources.targets ?? FIXED_TARGETS;
 	const prefixOf = new Map(sources.plugins.map((p) => [p.address.toLowerCase(), p.slug ?? p.address.toLowerCase()]));
 	const admins = new Set(sources.plugins.filter((p) => p.kind === "admin").map((p) => p.address.toLowerCase()));
-	const reads = new Map((sources.reads ?? []).map((r) => [key(r.plugin, r.proposal_id), r]));
+	const archived = new Map((sources.archived ?? []).map((a) => [key(a.plugin, a.proposal_id), a.slug]));
 
-	// Pass 1: one proposal per ProposalCreated of a discovered plugin.
 	const proposals = new Map<string, ProposalRow>();
+	const seen = new Set<string>();
 	const untyped: string[] = [];
 	const invalidTypes: InvalidTypeDeclaration[] = [];
 	const counters = new Map<string, number>();
@@ -188,13 +197,20 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 		const args = argsOf(event);
 		const proposalId = String(args.proposalId);
 		const id = key(event.address, proposalId);
-		if (proposals.has(id)) continue;
+		if (seen.has(id)) continue;
+		seen.add(id);
+		const archivedSlug = archived.get(id);
+		if (archivedSlug !== undefined) {
+			// Archived: its slug is permanent; later proposals of its prefix are numbered after it.
+			const [archivedPrefix, n] = slugParts(archivedSlug);
+			counters.set(archivedPrefix, Math.max(counters.get(archivedPrefix) ?? 0, n));
+			continue;
+		}
 		const number = (counters.get(prefix) ?? 0) + 1;
 		counters.set(prefix, number);
 		const cid = sources.metadataCid(String(args.metadata));
 		const content = sources.metadataObject(cid);
 		const description = text(content?.description);
-		const read = reads.get(id);
 		const admin = admins.has(event.address);
 		const slug = `${prefix}-${number}`;
 		const actions = decodeActions((args.actions ?? []) as RawAction[], targets);
@@ -205,37 +221,47 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 			plugin: event.address,
 			proposal_id: proposalId,
 			slug,
-			status: admin ? ADMIN_STATUS : (read?.status ?? null),
-			executable: read?.executable ?? null,
+			status: OPEN_STATUS,
 			proposal_type: type.type,
 			proposal_type_source: type.source,
 			title: text(content?.title),
 			summary: text(content?.summary),
 			description: description === null ? null : sanitizeDescription(description),
+			proposer: lower(args.creator),
 			actions: JSON.stringify(actions),
-			tally: read?.tally ?? null,
+			tally: null,
 			start_date: seconds(args.startDate),
 			end_date: seconds(args.endDate),
 			created_tx: event.tx,
+			created_log_index: event.log_index,
 			executed_tx: null,
 			metadata_cid: cid,
-			read_block: read?.read_block ?? null,
 		});
 	}
+	return { proposals: [...proposals.values()], untyped, invalidTypes };
+}
 
-	// Pass 2: activities, attached by (plugin, proposalId) whatever their order.
+/**
+ * Derives the `activities` rows (in block and log order) of the given
+ * proposals from the stored events. Pure; it sorts its input.
+ */
+export function deriveActivities(events: readonly TimedEvent[], proposals: readonly { plugin: string; proposal_id: string }[]): ActivityRow[] {
+	const sorted = [...events].sort(byPosition);
+	const wanted = new Set(proposals.map((p) => key(p.plugin, p.proposal_id)));
 	const activities: ActivityRow[] = [];
 	const latest = new Map<string, ActivityRow>();
 	for (const event of sorted) {
 		const kind = ACTIVITY_EVENTS[event.name];
 		if (kind === undefined) continue;
 		const args = argsOf(event);
-		const proposal = proposals.get(key(event.address, String(args.proposalId)));
-		if (!proposal) continue;
+		const proposalId = String(args.proposalId);
+		const id = key(event.address, proposalId);
+		if (!wanted.has(id)) continue;
 		const member = kind === "created" ? lower(args.creator) : kind === "vote" ? lower(args.voter) : kind === "approval" ? lower(args.approver) : null;
 		const activity: ActivityRow = {
 			kind,
-			proposal_slug: proposal.slug,
+			plugin: event.address,
+			proposal_id: proposalId,
 			member,
 			option: kind === "vote" ? String(args.voteOption) : null,
 			weight: kind === "vote" ? String(args.votingPower) : null,
@@ -246,13 +272,12 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 			log_index: event.log_index,
 		};
 		if (activity.current !== null) {
-			const voter = `${proposal.slug}:${kind}:${member}`;
+			const voter = `${id}:${kind}:${member}`;
 			const previous = latest.get(voter);
 			if (previous) previous.current = 0;
 			latest.set(voter, activity);
 		}
-		if (kind === "executed" && proposal.executed_tx === null) proposal.executed_tx = event.tx;
 		activities.push(activity);
 	}
-	return { proposals: [...proposals.values()], activities, untyped, invalidTypes };
+	return activities;
 }

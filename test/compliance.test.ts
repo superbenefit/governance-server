@@ -28,6 +28,7 @@ import worker from "../src/index";
 import { rebuild } from "../src/sync/apply";
 import { decodeTimed } from "../src/sync/discovery";
 import { rpcLog } from "../src/sync/events";
+import { deriveActivities } from "../src/sync/proposals";
 import { decodeBlock, supportedCid } from "../src/sync/ipfs";
 import history from "./fixtures/aragon/history.json";
 import ipfs from "./fixtures/ipfs/blocks.json";
@@ -104,12 +105,22 @@ beforeAll(async () => {
 				.bind(e.block, e.time, e.log_index, e.tx, e.address, e.name, e.args, e.topics, e.data),
 		),
 		db.prepare("DELETE FROM metadata"),
-		db.prepare("DELETE FROM proposal_reads"),
+		db.prepare("DELETE FROM proposals"),
+		db.prepare("DELETE FROM activities"),
 		db.prepare("DELETE FROM names"),
 		...fixtureMetadata().map(([cid, json]) => db.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, json, SYNCED_AT)),
 	]);
-	await rebuild(db);
-	await db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?, last_error = NULL").bind(LAST, SYNCED_AT).run();
+	const { proposals: open } = await rebuild(db);
+	// Every proposal archived with its activities, as the archive step writes them, so on-chain activity ids are served.
+	await db.batch([
+		db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?, last_error = NULL").bind(LAST, SYNCED_AT),
+		db.prepare("UPDATE proposals SET status = 'EXECUTED'"),
+		...deriveActivities(decoded, open).map((a) =>
+			db
+				.prepare("INSERT INTO activities (kind, plugin, proposal_id, member, option, weight, current, block, time, tx, log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+				.bind(a.kind, a.plugin, a.proposal_id, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index),
+		),
+	]);
 
 	const dao = await getJson("/v1/dao");
 	documents.set("dao", dao);
@@ -141,6 +152,7 @@ describe("every list route complies with DAOIP-2", () => {
 		expect(list("members", "members").length).toBeGreaterThan(0);
 		expect(list("proposals", "proposals").length).toBeGreaterThan(0);
 		expect(list("activity", "activities").length).toBeGreaterThan(0);
+		expect(list("activity", "activities").some((a) => String(a.id).startsWith("eip155:"))).toBe(true);
 		expect(list("contracts", "contracts").length).toBeGreaterThan(0);
 		expect(list("proposals", "proposals").some((p) => (p.calls as unknown[]).length > 0)).toBe(true);
 	});

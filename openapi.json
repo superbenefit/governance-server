@@ -271,7 +271,7 @@
           },
           "status": {
             "type": "string",
-            "description": "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED, omitted before the first read; for a legacy proposal Snapshot's final state (closed).",
+            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
             "example": "EXECUTED"
           },
           "proposal-type": {
@@ -309,17 +309,17 @@
               "derived"
             ]
           },
-          "executable": {
-            "type": "boolean",
-            "description": "ACCEPTED only: whether the simulated execute succeeds."
-          },
           "summary": {
             "type": "string"
+          },
+          "proposer": {
+            "type": "string",
+            "description": "The checksummed 0x address that created the proposal; omitted for a legacy proposal."
           },
           "tally": {
             "type": "object",
             "additionalProperties": {},
-            "description": "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}; for a legacy proposal each choice's final Snapshot score."
+            "description": "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score."
           },
           "startDate": {
             "type": "integer",
@@ -342,7 +342,7 @@
             "required": [
               "created"
             ],
-            "description": "The ProposalCreated log, and the ProposalExecuted log once executed; omitted for a legacy proposal."
+            "description": "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal."
           },
           "links": {
             "type": "object",
@@ -453,7 +453,7 @@
           },
           "status": {
             "type": "string",
-            "description": "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED, omitted before the first read; for a legacy proposal Snapshot's final state (closed).",
+            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
             "example": "EXECUTED"
           },
           "proposal-type": {
@@ -491,17 +491,17 @@
               "derived"
             ]
           },
-          "executable": {
-            "type": "boolean",
-            "description": "ACCEPTED only: whether the simulated execute succeeds."
-          },
           "summary": {
             "type": "string"
+          },
+          "proposer": {
+            "type": "string",
+            "description": "The checksummed 0x address that created the proposal; omitted for a legacy proposal."
           },
           "tally": {
             "type": "object",
             "additionalProperties": {},
-            "description": "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}; for a legacy proposal each choice's final Snapshot score."
+            "description": "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score."
           },
           "startDate": {
             "type": "integer",
@@ -524,7 +524,7 @@
             "required": [
               "created"
             ],
-            "description": "The ProposalCreated log, and the ProposalExecuted log once executed; omitted for a legacy proposal."
+            "description": "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal."
           },
           "links": {
             "type": "object",
@@ -984,17 +984,13 @@
       "Status": {
         "type": "object",
         "properties": {
-          "cursor_block": {
+          "last_run_at": {
             "type": "integer",
-            "description": "The last finalized block whose logs are stored."
-          },
-          "synced_at": {
-            "type": "integer",
-            "description": "When the last run without an error finished, Unix seconds."
+            "description": "When the last sync run started, Unix seconds; omitted before the first run."
           },
           "last_error": {
             "type": "string",
-            "description": "The last run's error, or the failed on-chain checks; omitted when there is none."
+            "description": "The last run's error; omitted when there is none."
           },
           "unsupported_plugins": {
             "type": "array",
@@ -1029,7 +1025,7 @@
                 "installed"
               ]
             },
-            "description": "Plugins whose build the server cannot read: their proposals have no status and their actions decode raw."
+            "description": "Plugins whose build the server cannot read: their settings and members are not tracked and their actions decode raw."
           },
           "untyped_proposals": {
             "type": "array",

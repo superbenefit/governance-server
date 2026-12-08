@@ -2,9 +2,8 @@
 // table and Registration). Two D1 queries in one batch: sync_state with the
 // dao row and the unsupported plugins, then the proposals' type report.
 //
-// The fields named in §6 keep the plan's spelling (`cursor_block`,
-// `synced_at`, `last_error`), and the rest of the object follows it in
-// snake_case. Empty values are omitted, so `last_error` is absent after a
+// The fields named in §6 keep the plan's spelling (`last_run_at`,
+// `last_error`), and the rest of the object follows it in snake_case. Empty values are omitted, so `last_error` is absent after a
 // clean run. Registration compares the on-chain daoURI (`dao.dao_uri`, from
 // `NewURI`) with PUBLIC_URL + /v1/dao, exactly.
 
@@ -22,9 +21,8 @@ const proposalRef = {
 
 export const statusSchema = z
 	.object({
-		cursor_block: z.int().optional().openapi({ description: "The last finalized block whose logs are stored." }),
-		synced_at: z.int().optional().openapi({ description: "When the last run without an error finished, Unix seconds." }),
-		last_error: z.string().optional().openapi({ description: "The last run's error, or the failed on-chain checks; omitted when there is none." }),
+		last_run_at: z.int().optional().openapi({ description: "When the last sync run started, Unix seconds; omitted before the first run." }),
+		last_error: z.string().optional().openapi({ description: "The last run's error; omitted when there is none." }),
 		unsupported_plugins: z
 			.array(
 				z.object({
@@ -36,7 +34,7 @@ export const statusSchema = z
 					installed: z.boolean().openapi({ description: "True while the plugin is installed on the DAO." }),
 				}),
 			)
-			.openapi({ description: "Plugins whose build the server cannot read: their proposals have no status and their actions decode raw." }),
+			.openapi({ description: "Plugins whose build the server cannot read: their settings and members are not tracked and their actions decode raw." }),
 		untyped_proposals: z.array(z.object(proposalRef)).openapi({ description: "Proposals with no proposal type." }),
 		invalid_type_declarations: z
 			.array(z.object({ ...proposalRef, value: z.string().openapi({ description: "The declared value, lowercased." }) }))
@@ -83,8 +81,7 @@ interface UnsupportedPlugin {
 }
 
 export interface StatusHeadRow {
-	cursor_block: number | null;
-	synced_at: number | null;
+	last_run_at: number | null;
 	last_error: string | null;
 	dao_uri: string | null;
 	/** JSON array of UnsupportedPlugin, in prepare order. */
@@ -113,8 +110,7 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 	return {
 		"@context": CONTEXT,
 		status: {
-			cursor_block: head?.cursor_block ?? undefined,
-			synced_at: head?.synced_at ?? undefined,
+			last_run_at: head?.last_run_at ?? undefined,
 			last_error: present(head?.last_error),
 			unsupported_plugins: unsupportedOf(head?.unsupported ?? null).map((p) => ({
 				id: caip10(p.address),
@@ -132,7 +128,7 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 }
 
 /** sync_state, the dao row's daoURI and the unsupported plugins (prepare order) as a JSON array. */
-export const STATUS_QUERY = `SELECT s.cursor_block, s.synced_at, s.last_error, d.dao_uri,
+export const STATUS_QUERY = `SELECT s.last_run_at, s.last_error, d.dao_uri,
 	(SELECT json_group_array(json_object('address', address, 'kind', kind, 'build', build, 'slug', slug, 'name', name,
 		'installed_block', installed_block, 'uninstalled_block', uninstalled_block))
 	 FROM (SELECT * FROM plugins WHERE supported = 0 ORDER BY rowid)) AS unsupported

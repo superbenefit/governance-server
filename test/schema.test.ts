@@ -1,17 +1,10 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-// The §5 tables of docs/PLAN.md and their columns, in order.
+// The §5 tables of docs/PLAN.md and their columns, in the order the
+// migrations leave them (0002 appends the columns it adds).
 const SCHEMA: Record<string, string[]> = {
-	sync_state: [
-		"cursor_block",
-		"cursor_hash",
-		"synced_at",
-		"last_error",
-		"lease_until",
-		"rebuild_version",
-		"checks_pending",
-	],
+	sync_state: ["cursor_block", "last_error", "rebuild_version", "last_run_at"],
 	dao: ["name", "description", "metadata_cid", "dao_uri"],
 	events: ["block", "time", "log_index", "tx", "address", "name", "args", "topics", "data"],
 	plugins: [
@@ -27,13 +20,11 @@ const SCHEMA: Record<string, string[]> = {
 		"uninstalled_block",
 		"helpers",
 	],
-	proposal_reads: ["plugin", "proposal_id", "status", "executable", "tally", "read_block"],
 	proposals: [
 		"plugin",
 		"proposal_id",
 		"slug",
 		"status",
-		"executable",
 		"proposal_type",
 		"proposal_type_source",
 		"title",
@@ -46,11 +37,13 @@ const SCHEMA: Record<string, string[]> = {
 		"created_tx",
 		"executed_tx",
 		"metadata_cid",
-		"read_block",
+		"proposer",
+		"created_log_index",
 	],
 	activities: [
 		"kind",
-		"proposal_slug",
+		"plugin",
+		"proposal_id",
 		"member",
 		"option",
 		"weight",
@@ -91,7 +84,7 @@ async function columns(table: string): Promise<string[]> {
 }
 
 describe("migration", () => {
-	it("creates exactly the eleven §5 tables", async () => {
+	it("creates exactly the ten §5 tables", async () => {
 		const { results } = await env.DB.prepare(
 			"SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
 		).all<{ name: string }>();
@@ -108,19 +101,26 @@ describe("migration", () => {
 		expect(await columns("sync_state")).not.toContain("onchain_dao_uri");
 	});
 
+	it("drops proposal_reads and the live-data columns", async () => {
+		expect(Object.keys(SCHEMA)).not.toContain("proposal_reads");
+		const dropped = ["cursor_hash", "synced_at", "lease_until", "checks_pending", "executable", "read_block", "proposal_slug"];
+		for (const table of Object.keys(SCHEMA)) {
+			for (const column of await columns(table)) expect(dropped, `${table}.${column}`).not.toContain(column);
+		}
+	});
+
+	it("accepts a metadata row with a null json (undecodable content)", async () => {
+		await env.DB.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, NULL, ?)").bind("QmUndecodable", 1).run();
+		try {
+			expect(await env.DB.prepare("SELECT json FROM metadata WHERE cid = ?").bind("QmUndecodable").first()).toEqual({ json: null });
+		} finally {
+			await env.DB.prepare("DELETE FROM metadata WHERE cid = ?").bind("QmUndecodable").run();
+		}
+	});
+
 	it("seeds the single sync_state row", async () => {
 		const { results } = await env.DB.prepare("SELECT * FROM sync_state").all();
-		expect(results).toEqual([
-			{
-				cursor_block: null,
-				cursor_hash: null,
-				synced_at: null,
-				last_error: null,
-				lease_until: null,
-				rebuild_version: 0,
-				checks_pending: 0,
-			},
-		]);
+		expect(results).toEqual([{ cursor_block: null, last_error: null, rebuild_version: 0, last_run_at: null }]);
 	});
 });
 

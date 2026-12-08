@@ -128,7 +128,7 @@ beforeAll(async () => {
 	if (found === undefined) throw new Error("the real history has no GCP signer who is also a token holder");
 	both = found.address;
 	await db.batch([
-		db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?").bind(LAST, SYNCED_AT),
+		db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?").bind(LAST, SYNCED_AT),
 		db.prepare("INSERT INTO names (address, ens, resolved_at) VALUES (?, ?, ?)").bind(both, ENS_NAME, SYNCED_AT),
 		db
 			.prepare("INSERT INTO plugins (address, kind, build, slug, name, settings, metadata_cid, supported, installed_block, uninstalled_block, helpers) VALUES (?, 'multisig', '1.3', NULL, NULL, NULL, NULL, 1, 26400000, 26500000, '[]')")

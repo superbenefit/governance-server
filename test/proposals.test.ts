@@ -7,7 +7,7 @@ import { DAO_ADDRESS } from "../src/sync/dao";
 import { type TimedEvent, decodeTimed } from "../src/sync/discovery";
 import { rpcLog } from "../src/sync/events";
 import { decodeBlock, supportedCid } from "../src/sync/ipfs";
-import { ARAGON_APP_PROPOSAL_URL, type ProposalSources, aragonAppUrl, deriveProposals } from "../src/sync/proposals";
+import { ARAGON_APP_PROPOSAL_URL, type ProposalSources, aragonAppUrl, deriveActivities, deriveProposals } from "../src/sync/proposals";
 import history from "./fixtures/aragon/history.json";
 import ipfs from "./fixtures/ipfs/blocks.json";
 
@@ -113,6 +113,19 @@ describe("numbering", () => {
 		expect(derive(HISTORY, pending).proposals.find((p) => p.plugin === GCP)!.slug).toBe(`${GCP}-1`);
 	});
 
+	it("keeps an archived proposal's slug out of the open rows and numbers later proposals of its prefix after it", () => {
+		const events = [created(GCP, 100n, { block: 10 }), created(GCP, 200n, { block: 20 }), created(GCP, 300n, { block: 30 })];
+		const archived = [{ plugin: GCP, proposal_id: "200", slug: "GCP-2" }];
+		const { proposals } = deriveProposals(events, { ...SOURCES, archived });
+		expect(proposals.map((p) => [p.slug, p.proposal_id])).toEqual([
+			["GCP-1", "100"],
+			["GCP-3", "300"],
+		]);
+		// An archived slug under an earlier prefix (here the plugin address) still counts in that prefix.
+		const renamed = deriveProposals(events, { ...SOURCES, archived: [{ plugin: GCP, proposal_id: "100", slug: `${GCP}-1` }] });
+		expect(renamed.proposals.map((p) => p.slug)).toEqual(["GCP-1", "GCP-2"]);
+	});
+
 	it("ignores a ProposalCreated from an address that is not a discovered plugin", () => {
 		const { proposals } = deriveProposals([created(B, 1n, { block: 5 }), created(GCP, 1n, { block: 6 })], SOURCES);
 		expect(proposals.map((p) => p.slug)).toEqual(["GCP-1"]);
@@ -135,25 +148,28 @@ describe("proposal rows", () => {
 			description:
 				"<p>Proposal to remove rathermercurial's secondary signer (signer.agoraea.eth) from the General Circle multisig, to be replaced with their primary signer (rathermercurial.eth)</p>",
 			metadata_cid: GCP_1_CID,
+			proposer: "0x042711077275b356e979f0a39f3be2c3adc2a0f7",
 			executed_tx: null,
-			status: null,
+			status: "OPEN",
 			tally: null,
-			read_block: null,
 			// removeAddresses and addAddresses: member changes (#13).
 			proposal_type: "metagov/small-change",
 			proposal_type_source: "derived",
 		});
 		expect(gcp1.created_tx).toMatch(/^0x51cfb993/);
+		const creation = HISTORY.find((e) => e.name === "ProposalCreated" && e.address === GCP)!;
+		expect(gcp1.created_log_index).toBe(creation.log_index);
 		// The actions are decoded against the DAO: removeAddresses and addAddresses on the multisig.
 		const actions = JSON.parse(gcp1.actions) as { function: string | null; contract: string | null }[];
 		expect(actions.length).toBeGreaterThan(0);
 		expect(actions.every((a) => a.contract === "multisig")).toBe(true);
 	});
 
-	it("sets executed_tx from ProposalExecuted: Admin proposals execute in their creation transaction", () => {
-		const admin1 = derive(HISTORY, METADATA).proposals.find((p) => p.slug === "ADMIN-1")!;
-		expect(admin1).toMatchObject({ title: "Update admins", description: null, metadata_cid: ADMIN_1_CID });
-		expect(admin1.executed_tx).toBe(admin1.created_tx);
+	it("leaves the outcome, tally and execution to the archive step: every rebuilt proposal is OPEN", () => {
+		const { proposals } = derive(HISTORY, METADATA);
+		const admin1 = proposals.find((p) => p.slug === "ADMIN-1")!;
+		expect(admin1).toMatchObject({ title: "Update admins", description: null, metadata_cid: ADMIN_1_CID, status: "OPEN", executed_tx: null, tally: null });
+		expect(proposals.every((p) => p.status === "OPEN" && p.executed_tx === null && p.tally === null)).toBe(true);
 	});
 
 	it("leaves title, summary and description null while the proposal's metadata is pending", () => {
@@ -169,10 +185,10 @@ describe("activities", () => {
 		const proposal = created(SBP, 7n, { block, tx: 42 });
 		expect(first.log_index).toBeLessThan(proposal.log_index);
 		expect(first.tx).toBe(proposal.tx);
-		const { proposals, activities } = derive([...HISTORY, first, proposal], METADATA);
-		const sbp = proposals.find((p) => p.plugin === SBP)!;
+		const events = [...HISTORY, first, proposal];
+		const sbp = derive(events, METADATA).proposals.find((p) => p.plugin === SBP)!;
 		expect(sbp.slug).toBe("SBP-1");
-		const mine = activities.filter((a) => a.proposal_slug === "SBP-1");
+		const mine = deriveActivities(events, [sbp]);
 		expect(mine.map((a) => [a.kind, a.member, a.option, a.weight, a.current, a.log_index])).toEqual([
 			["vote", A, "2", "1000", 1, first.log_index],
 			["created", A, null, null, null, proposal.log_index],
@@ -184,7 +200,7 @@ describe("activities", () => {
 		const yes = vote(SBP, 8n, B, 2, { block: LAST + 201 });
 		const other = vote(SBP, 8n, A, 3, { block: LAST + 202 });
 		const no = vote(SBP, 8n, B, 3, { block: LAST + 203 });
-		const { activities } = derive([...HISTORY, no, other, proposal, yes], METADATA);
+		const activities = deriveActivities([...HISTORY, no, other, proposal, yes], [{ plugin: SBP, proposal_id: "8" }]);
 		const votes = activities.filter((a) => a.kind === "vote" && a.member === B);
 		expect(votes.map((a) => [a.option, a.current, a.block])).toEqual([
 			["2", 0, LAST + 201],
@@ -196,7 +212,7 @@ describe("activities", () => {
 	it("records the real creations, approvals and executions, each with its log's time, tx and log index", () => {
 		const extra = [created(SBP, 9n, { block: LAST + 300 }), vote(SBP, 9n, A, 2, { block: LAST + 301 })];
 		const events = [...HISTORY, ...extra];
-		const { activities } = derive(events, METADATA);
+		const activities = deriveActivities(events, derive(events, METADATA).proposals);
 		const byPosition = new Map(events.map((e) => [`${e.block}:${e.log_index}`, e]));
 		expect(activities.length).toBe(5 + 4 + 2 + 2);
 		for (const activity of activities) {
@@ -207,28 +223,31 @@ describe("activities", () => {
 			expect(activity.tx).toMatch(/^0x[0-9a-f]{64}$/);
 			expect(Number.isInteger(activity.log_index)).toBe(true);
 		}
-		const gcp = activities.filter((a) => a.proposal_slug === "GCP-1");
+		const id = (slug: string) => derive(events, METADATA).proposals.find((p) => p.slug === slug)!;
+		const of = (slug: string) => activities.filter((a) => a.plugin === id(slug).plugin && a.proposal_id === id(slug).proposal_id);
+		const gcp = of("GCP-1");
 		expect(gcp.map((a) => [a.kind, a.member, a.current, a.time])).toEqual([
 			["created", "0x042711077275b356e979f0a39f3be2c3adc2a0f7", null, timeOf(26_530_481)],
 			["approval", "0x042711077275b356e979f0a39f3be2c3adc2a0f7", 1, timeOf(26_530_502)],
 			["approval", "0x6c7c3806b3cae601b1d99c017e4592753ba8d41e", 1, timeOf(26_538_157)],
 		]);
-		expect(activities.filter((a) => a.proposal_slug === "ADMIN-1").map((a) => [a.kind, a.member])).toEqual([
+		expect(of("ADMIN-1").map((a) => [a.kind, a.member])).toEqual([
 			["created", "0x042711077275b356e979f0a39f3be2c3adc2a0f7"],
 			["executed", null],
 		]);
 	});
 
-	it("drops a vote or approval for a proposal that was never created", () => {
+	it("only gives activities of the proposals asked for", () => {
 		const stray = event(multisigAbi, "Approved", { proposalId: 12345n, approver: A }, GCP);
-		const { activities } = derive([...HISTORY, stray], METADATA);
+		const events = [...HISTORY, stray];
+		const activities = deriveActivities(events, derive(events, METADATA).proposals);
 		expect(activities.find((a) => a.log_index === stray.log_index && a.block === stray.block)).toBeUndefined();
 	});
 });
 
 describe("rebuild", () => {
-	const write = async (events: TimedEvent[], metadata: [string, string][], reads: unknown[][] = []) => {
-		await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM metadata"), env.DB.prepare("DELETE FROM proposal_reads")]);
+	const write = async (events: TimedEvent[], metadata: [string, string][]) => {
+		await env.DB.batch(["events", "metadata", "proposals", "activities"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 		await env.DB.batch([
 			...events.map((e) =>
 				env.DB.prepare("INSERT INTO events (block, time, log_index, tx, address, name, args, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
@@ -244,19 +263,15 @@ describe("rebuild", () => {
 				),
 			),
 			...metadata.map(([cid, json]) => env.DB.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, json, 1_800_000_000)),
-			...reads.map((r) =>
-				env.DB.prepare("INSERT INTO proposal_reads (plugin, proposal_id, status, executable, tally, read_block) VALUES (?, ?, ?, ?, ?, ?)").bind(...r),
-			),
 		]);
 	};
 	const snapshot = async () => {
-		const [proposals, activities, reads, metadata] = await Promise.all([
+		const [proposals, activities, metadata] = await Promise.all([
 			env.DB.prepare("SELECT * FROM proposals ORDER BY plugin, proposal_id").all(),
 			env.DB.prepare("SELECT * FROM activities ORDER BY block, log_index").all(),
-			env.DB.prepare("SELECT * FROM proposal_reads ORDER BY plugin, proposal_id").all(),
 			env.DB.prepare("SELECT * FROM metadata ORDER BY cid").all(),
 		]);
-		return { proposals: proposals.results, activities: activities.results, reads: reads.results, metadata: metadata.results };
+		return { proposals: proposals.results, activities: activities.results, metadata: metadata.results };
 	};
 
 	it("stores only sanitized HTML in proposals.description, while metadata keeps the original", async () => {
@@ -278,36 +293,49 @@ describe("rebuild", () => {
 		expect(after.metadata.find((m) => m.cid === GCP_1_CID)!.json).toBe(original);
 	});
 
-	it("joins a settled proposal's status and tally from proposal_reads and leaves proposal_reads unchanged", async () => {
+	it("replaces only open proposals: archived rows and activities are left exactly as they are", async () => {
+		await write(HISTORY, [...METADATA]);
 		const gcp1 = derive(HISTORY, METADATA).proposals.find((p) => p.slug === "GCP-1")!;
-		const tally = JSON.stringify({ approvals: "2", minApprovals: "3" });
-		const reads = [
-			[GCP, gcp1.proposal_id, "EXPIRED", 0, tally, 26_600_000],
-			// A read for a proposal the events do not hold is kept, not joined.
-			[SBP, "1", "ACTIVE", null, null, 26_600_000],
-		];
-		await write(
-			HISTORY,
-			[...METADATA].filter(([cid]) => cid !== SBP_CID),
-			reads,
-		);
-		const before = (await snapshot()).reads;
+		// An archived GCP-1 with a final record that differs from what the rebuild would write.
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO proposals (plugin, proposal_id, slug, status, title, tally, created_tx, created_log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+				GCP,
+				gcp1.proposal_id,
+				"GCP-1",
+				"EXPIRED",
+				"Frozen title",
+				JSON.stringify({ approvals: "2", minApprovals: "3" }),
+				gcp1.created_tx,
+				gcp1.created_log_index,
+			),
+			env.DB.prepare("INSERT INTO activities (kind, plugin, proposal_id, member, current, block, time, tx, log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+				"approval",
+				GCP,
+				gcp1.proposal_id,
+				A,
+				1,
+				1,
+				1,
+				gcp1.created_tx,
+				0,
+			),
+		]);
+		const before = await snapshot();
+		await rebuild(env.DB);
 		await rebuild(env.DB);
 		const after = await snapshot();
-		expect(after.reads).toEqual(before);
-		expect(after.proposals.find((p) => p.slug === "GCP-1")).toMatchObject({ status: "EXPIRED", executable: 0, tally, read_block: 26_600_000 });
-		// Admin proposals are EXECUTED without a read (#11); nothing else is joined.
-		const others = after.proposals.filter((p) => p.slug !== "GCP-1");
-		expect(others.every((p) => p.status === (String(p.slug).startsWith("ADMIN-") ? "EXECUTED" : null) && p.tally === null && p.read_block === null)).toBe(true);
+		expect(after.activities).toEqual(before.activities);
+		expect(after.proposals.find((p) => p.slug === "GCP-1")).toEqual(before.proposals.find((p) => p.slug === "GCP-1"));
+		expect(after.proposals.filter((p) => p.status === "OPEN").map((p) => p.slug).sort()).toEqual(["ADMIN-1", "ADMIN-2", "ADMIN-3", "ADMIN-4"]);
 	});
 
-	it("produces identical proposals and activities when rebuilt twice from the same events", async () => {
+	it("produces identical open proposals when rebuilt twice from the same events, and writes no activities", async () => {
 		const extra = [vote(SBP, 5n, A, 2, { block: LAST + 400, tx: 7 }), created(SBP, 5n, { block: LAST + 400, tx: 7 }), vote(SBP, 5n, A, 3, { block: LAST + 401 })];
-		await write([...HISTORY, ...extra].reverse(), [...METADATA], [[GCP, "1", "ACTIVE", null, null, 1]]);
+		await write([...HISTORY, ...extra].reverse(), [...METADATA]);
 		await rebuild(env.DB);
 		const first = await snapshot();
 		expect(first.proposals.length).toBe(6);
-		expect(first.activities.length).toBe(5 + 4 + 2 + 3);
+		expect(first.activities).toEqual([]);
 		await rebuild(env.DB);
 		expect(await snapshot()).toEqual(first);
 		// The DAO address never holds proposals.

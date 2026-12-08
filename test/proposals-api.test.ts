@@ -17,7 +17,7 @@ import { DAO_ADDRESS } from "../src/sync/dao";
 import { decodeTimed } from "../src/sync/discovery";
 import { rpcLog } from "../src/sync/events";
 import { decodeBlock, supportedCid } from "../src/sync/ipfs";
-import { aragonAppUrl } from "../src/sync/proposals";
+import { aragonAppUrl, deriveActivities } from "../src/sync/proposals";
 import history from "./fixtures/aragon/history.json";
 import ipfs from "./fixtures/ipfs/blocks.json";
 
@@ -79,13 +79,16 @@ interface ProposalDbRow {
 	status: string | null;
 	proposal_type: string | null;
 	metadata_cid: string | null;
+	proposer: string | null;
 	created_tx: string;
+	created_log_index: number | null;
 	executed_tx: string | null;
 	actions: string | null;
 }
 interface ActivityDbRow {
 	kind: string;
-	proposal_slug: string;
+	plugin: string;
+	proposal_id: string;
 	member: string | null;
 	block: number;
 	tx: string;
@@ -182,17 +185,32 @@ beforeAll(async () => {
 				.bind(e.block, e.time, e.log_index, e.tx, e.address, e.name, e.args, e.topics, e.data),
 		),
 		db.prepare("DELETE FROM metadata"),
-		db.prepare("DELETE FROM proposal_reads"),
+		db.prepare("DELETE FROM proposals"),
+		db.prepare("DELETE FROM activities"),
 		...fixtureMetadata().map(([cid, json]) => db.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, json, SYNCED_AT)),
 	]);
-	await rebuild(db);
+	const { proposals: open } = await rebuild(db);
+	// Every rebuilt proposal archived as the archive step writes it: the Admin
+	// ones EXECUTED with their execution, GCP-1 EXPIRED with its final tally,
+	// and the activities of each.
+	const archivedActivities = deriveActivities(decoded, open);
+	const executedTx = (p: { plugin: string; proposal_id: string }) =>
+		archivedActivities.find((a) => a.kind === "executed" && a.plugin === p.plugin && a.proposal_id === p.proposal_id)?.tx ?? null;
 	await db.batch([
-		db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?").bind(LAST, SYNCED_AT),
-		// A stored getter read on GCP-1, as status.ts writes it.
-		db.prepare("UPDATE proposals SET status = 'EXPIRED', tally = ?, read_block = ? WHERE slug = 'GCP-1'").bind(JSON.stringify(GCP_1_TALLY), LAST),
-		// A proposal with no type, no metadata, no actions and no activity.
+		db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?").bind(LAST, SYNCED_AT),
+		...open.map((p) =>
+			p.slug === "GCP-1"
+				? db.prepare("UPDATE proposals SET status = 'EXPIRED', tally = ? WHERE slug = 'GCP-1'").bind(JSON.stringify(GCP_1_TALLY))
+				: db.prepare("UPDATE proposals SET status = 'EXECUTED', executed_tx = ? WHERE slug = ?").bind(executedTx(p), p.slug),
+		),
+		...archivedActivities.map((a) =>
+			db
+				.prepare("INSERT INTO activities (kind, plugin, proposal_id, member, option, weight, current, block, time, tx, log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+				.bind(a.kind, a.plugin, a.proposal_id, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index),
+		),
+		// An open proposal with no type, no metadata, no actions and no activity.
 		db
-			.prepare("INSERT INTO proposals (plugin, proposal_id, slug, proposal_type, created_tx) VALUES (?, '9', 'SBP-9', NULL, ?)")
+			.prepare("INSERT INTO proposals (plugin, proposal_id, slug, status, proposal_type, created_tx) VALUES (?, '9', 'SBP-9', 'OPEN', NULL, ?)")
 			.bind(SBP, SEEDED_TX),
 	]);
 	proposals = (await db.prepare("SELECT * FROM proposals ORDER BY rowid").all<ProposalDbRow>()).results;
@@ -278,6 +296,20 @@ describe("GET /v1/proposals", () => {
 		expect(gcp1.name).toBe("Switch rather's GC signer addresses");
 		expect(gcp1.summary).toBe("Swap signer.agoraea.eth for rathermercurial.eth");
 		expect(items.find((p) => p.slug === "ADMIN-1")!.status).toBe("EXECUTED");
+		const open = items.find((p) => p.slug === "SBP-9")!;
+		expect(open.status).toBe("OPEN");
+		expect(open).not.toHaveProperty("tally");
+	});
+
+	it("gives the proposer as a checksummed address", async () => {
+		const items = await list();
+		for (const item of items) {
+			const row = proposals.find((p) => p.slug === item.slug)!;
+			if (row.proposer === null) expect(item).not.toHaveProperty("proposer");
+			else expect(item.proposer).toBe(getAddress(row.proposer));
+		}
+		expect(items.find((p) => p.slug === "GCP-1")!.proposer).toBe(getAddress("0x042711077275b356e979f0a39f3be2c3adc2a0f7"));
+		expect(items.find((p) => p.slug === "SBP-9")).not.toHaveProperty("proposer");
 	});
 
 	it('spells the type "proposal-type" and omits it when there is none', async () => {
@@ -312,12 +344,14 @@ describe("GET /v1/proposals", () => {
 			const row = proposals.find((p) => p.slug === item.slug)!;
 			expect(item.links).toEqual({ aragon: aragonAppUrl(item.slug) });
 			expect(item.source).toBe("aragon");
-			const created = activities.find((a) => a.proposal_slug === item.slug && a.kind === "created");
-			expect(item.evidence.created).toEqual(created === undefined ? { tx: row.created_tx } : { tx: row.created_tx, logIndex: created.log_index });
+			const own = (a: ActivityDbRow) => a.plugin === row.plugin && a.proposal_id === row.proposal_id;
+			const created = activities.find((a) => own(a) && a.kind === "created");
+			expect(item.evidence.created).toEqual(row.created_log_index === null ? { tx: row.created_tx } : { tx: row.created_tx, logIndex: row.created_log_index });
+			if (created !== undefined) expect(row.created_log_index).toBe(created.log_index);
 			if (row.executed_tx === null) {
 				expect(item.evidence).not.toHaveProperty("executed");
 			} else {
-				const executed = activities.find((a) => a.proposal_slug === item.slug && a.kind === "executed")!;
+				const executed = activities.find((a) => own(a) && a.kind === "executed")!;
 				expect(item.evidence.executed).toEqual({ tx: row.executed_tx, logIndex: executed.log_index });
 			}
 		}
@@ -446,7 +480,7 @@ describe("GET /v1/activity", () => {
 			expect(item.id).toMatch(/^eip155:1:0x[0-9a-f]{64}:\d+$/);
 			expect(item.type).toBe("activity");
 			expect([item.kind, item.block, item.tx, item.logIndex]).toEqual([row.kind, row.block, row.tx, row.log_index]);
-			expect(item.proposal.slug).toBe(row.proposal_slug);
+			expect(item.proposal.slug).toBe(proposals.find((p) => p.plugin === row.plugin && p.proposal_id === row.proposal_id)!.slug);
 			expect(isChecksummedCaip10(item.member.id)).toBe(true);
 		});
 	});

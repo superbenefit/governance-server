@@ -1,13 +1,14 @@
-// The rebuild of the derived identity, body, member and permission tables
-// (docs/PLAN.md §4 Sync step 5, §4 "Derived data", §5 `dao`, `plugins`,
-// `members`, `permissions`).
+// The rebuild of the derived tables (docs/PLAN.md §4 Sync step 4, §4
+// "Derived data", §5 `dao`, `plugins`, `members`, `permissions` and the open
+// rows of `proposals`).
 //
 // Everything here is a pure function of the stored `events` (in block and log
-// order), the verified `metadata` and the stored `proposal_reads`, so a rebuild from the same rows always
-// produces the same rows. rebuild() replaces the four tables in one D1
-// batch() through rebuildStatements(). Permissions are derived in
-// permissions.ts, proposals and activities in proposals.ts (which also joins
-// the stored `proposal_reads`, a table the rebuild never writes).
+// order), the verified `metadata` and the archived proposals' slugs, so a
+// rebuild from the same rows always produces the same rows. rebuild()
+// replaces the dao, plugins, members and permissions and the open proposals
+// in one D1 batch() through rebuildStatements(). Archived proposals and
+// activities are never touched. Permissions are derived in permissions.ts,
+// open proposals in proposals.ts.
 //
 // Encodings (the plan is silent on them):
 // - `plugins.kind` is the DiscoveredPlugin kind (admin, multisig,
@@ -38,10 +39,10 @@ import { type DiscoveredPlugin, SUPPORTED_BUILDS, type TimedEvent, discover, dis
 import type { DecodedEvent } from "./events";
 import { type PermissionRow, derivePermissions } from "./permissions";
 import { declaredType } from "./proposal-type";
-import { type ActivityRow, type InvalidTypeDeclaration, type ProposalReadRow, type ProposalRow, deriveProposals } from "./proposals";
+import { type ArchivedProposal, type InvalidTypeDeclaration, OPEN_STATUS, type ProposalRow, deriveProposals } from "./proposals";
 
-/** Bump when the derivation changes, so stored rows are rebuilt (§4 step 5). */
-export const REBUILD_VERSION = 5;
+/** Bump when the derivation changes, so stored rows are rebuilt (§4 step 4). */
+export const REBUILD_VERSION = 6;
 
 /** The fixed proposal prefix of Admin plugins, which have no on-chain metadata (§3). */
 export const ADMIN_SLUG = "ADMIN";
@@ -92,9 +93,9 @@ export interface Derived {
 	plugins: PluginRow[];
 	members: MemberRow[];
 	permissions: PermissionRow[];
+	/** The open proposals. */
 	proposals: ProposalRow[];
-	activities: ActivityRow[];
-	/** Slugs of proposals without a type; loadUntyped() reads the same list back from the stored tables. */
+	/** Slugs of open proposals without a type; loadUntyped() reads the list of all proposals back from the stored tables. */
 	untyped: string[];
 	/** Invalid `Proposal type:` declarations; loadInvalidTypes() reads the same list back from the stored tables. */
 	invalidTypes: InvalidTypeDeclaration[];
@@ -317,13 +318,13 @@ function tokenOf(plugin: DiscoveredPlugin): Hex | null {
 }
 
 /**
- * Derives the `dao`, `plugins`, `members`, `permissions`, `proposals` and
- * `activities` rows from the stored events, metadata and proposal reads.
- * Plugins are in prepare order; members are sorted by plugin then address;
- * permissions by where, who and permission id; proposals in creation order and
- * activities in block and log order.
+ * Derives the `dao`, `plugins`, `members` and `permissions` rows and the
+ * open `proposals` rows from the stored events and metadata; `archived` are
+ * the archived proposals, which are not rebuilt. Plugins are in prepare
+ * order; members are sorted by plugin then address; permissions by where, who
+ * and permission id; proposals in creation order.
  */
-export function derive(events: readonly TimedEvent[], metadata: MetadataByCid, reads: readonly ProposalReadRow[] = []): Derived {
+export function derive(events: readonly TimedEvent[], metadata: MetadataByCid, archived: readonly ArchivedProposal[] = []): Derived {
 	const sorted = [...events].sort(byPosition);
 	const byAddress = new Map<Hex, DecodedEvent[]>();
 	for (const event of sorted) byAddress.set(event.address, [...(byAddress.get(event.address) ?? []), event]);
@@ -347,14 +348,14 @@ export function derive(events: readonly TimedEvent[], metadata: MetadataByCid, r
 	members.sort((a, b) => (a.plugin < b.plugin ? -1 : a.plugin > b.plugin ? 1 : a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
 	const targets = actionTargets(discoveredTargets(discovery));
 	const permissions = derivePermissions(sorted, targets);
-	const { proposals, activities, untyped, invalidTypes } = deriveProposals(sorted, {
+	const { proposals, untyped, invalidTypes } = deriveProposals(sorted, {
 		plugins,
 		metadataCid,
 		metadataObject: (cid) => metadataObject(metadata, cid),
-		reads,
+		archived,
 		targets,
 	});
-	return { dao: deriveDao(sorted, metadata), plugins, members, permissions, proposals, activities, untyped, invalidTypes };
+	return { dao: deriveDao(sorted, metadata), plugins, members, permissions, proposals, untyped, invalidTypes };
 }
 
 /** Reads every stored event with its block time, in block and log order. */
@@ -365,17 +366,18 @@ export async function loadEvents(db: D1Database): Promise<TimedEvent[]> {
 	return results;
 }
 
-/** Reads the stored `proposal_reads` rows (the rebuild only reads them). */
-export async function loadReads(db: D1Database): Promise<ProposalReadRow[]> {
+/** Reads the archived proposals' keys and slugs (the rebuild only reads them). */
+export async function loadArchived(db: D1Database): Promise<ArchivedProposal[]> {
 	const { results } = await db
-		.prepare("SELECT plugin, proposal_id, status, executable, tally, read_block FROM proposal_reads ORDER BY plugin, proposal_id")
-		.all<ProposalReadRow>();
+		.prepare("SELECT plugin, proposal_id, slug FROM proposals WHERE status <> ? ORDER BY rowid")
+		.bind(OPEN_STATUS)
+		.all<ArchivedProposal>();
 	return results;
 }
 
-/** Reads the verified metadata. */
+/** Reads the verified metadata; a CID recorded as undecodable (NULL json) has no content. */
 export async function loadMetadata(db: D1Database): Promise<Map<string, string>> {
-	const { results } = await db.prepare("SELECT cid, json FROM metadata").all<{ cid: string; json: string }>();
+	const { results } = await db.prepare("SELECT cid, json FROM metadata WHERE json IS NOT NULL").all<{ cid: string; json: string }>();
 	return new Map(results.map((row) => [row.cid, row.json]));
 }
 
@@ -457,9 +459,9 @@ function byPluginAndId(a: StoredProposal, b: StoredProposal): number {
 }
 
 /**
- * The statements that replace `dao`, `plugins`, `members`, `permissions`,
- * `proposals` and `activities` with `derived`, and set
- * `sync_state.checks_pending` in the same batch.
+ * The statements that replace `dao`, `plugins`, `members`, `permissions` and
+ * the open `proposals` rows with `derived`. Archived proposals and
+ * `activities` are left as they are.
  */
 export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedStatement[] {
 	const { dao } = derived;
@@ -468,8 +470,7 @@ export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedS
 		db.prepare("DELETE FROM plugins"),
 		db.prepare("DELETE FROM members"),
 		db.prepare("DELETE FROM permissions"),
-		db.prepare("DELETE FROM proposals"),
-		db.prepare("DELETE FROM activities"),
+		db.prepare("DELETE FROM proposals WHERE status = ?").bind(OPEN_STATUS),
 		db.prepare("INSERT INTO dao (name, description, metadata_cid, dao_uri) VALUES (?, ?, ?, ?)").bind(dao.name, dao.description, dao.metadata_cid, dao.dao_uri),
 		...derived.plugins.map((p) =>
 			db
@@ -493,46 +494,39 @@ export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedS
 		...derived.proposals.map((p) =>
 			db
 				.prepare(
-					"INSERT INTO proposals (plugin, proposal_id, slug, status, executable, proposal_type, proposal_type_source, title, summary, description, actions, tally, start_date, end_date, created_tx, executed_tx, metadata_cid, read_block) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+					"INSERT INTO proposals (plugin, proposal_id, slug, status, proposal_type, proposal_type_source, title, summary, description, proposer, actions, tally, start_date, end_date, created_tx, created_log_index, executed_tx, metadata_cid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				)
 				.bind(
 					p.plugin,
 					p.proposal_id,
 					p.slug,
 					p.status,
-					p.executable,
 					p.proposal_type,
 					p.proposal_type_source,
 					p.title,
 					p.summary,
 					p.description,
+					p.proposer,
 					p.actions,
 					p.tally,
 					p.start_date,
 					p.end_date,
 					p.created_tx,
+					p.created_log_index,
 					p.executed_tx,
 					p.metadata_cid,
-					p.read_block,
 				),
 		),
-		...derived.activities.map((a) =>
-			db
-				.prepare("INSERT INTO activities (kind, proposal_slug, member, option, weight, current, block, time, tx, log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-				.bind(a.kind, a.proposal_slug, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index),
-		),
-		// The rebuilt members and totals are checked against the chain once the cursor reaches F (checks.ts).
-		db.prepare("UPDATE sync_state SET checks_pending = 1"),
 	];
 }
 
 /**
- * Recomputes the derived tables from `events`, `metadata` and
- * `proposal_reads`, replacing them in one batch(). `proposal_reads` is only read.
+ * Recomputes the derived tables from `events` and `metadata`, replacing them
+ * in one batch(); archived proposals are only read.
  */
 export async function rebuild(db: D1Database): Promise<Derived> {
-	const [events, metadata, reads] = await Promise.all([loadEvents(db), loadMetadata(db), loadReads(db)]);
-	const derived = derive(events, metadata, reads);
+	const [events, metadata, archived] = await Promise.all([loadEvents(db), loadMetadata(db), loadArchived(db)]);
+	const derived = derive(events, metadata, archived);
 	await db.batch(rebuildStatements(db, derived));
 	return derived;
 }

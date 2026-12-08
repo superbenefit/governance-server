@@ -13,22 +13,24 @@ describe("entry point", () => {
 	});
 
 	it("exports a scheduled handler that runs sync()", async () => {
-		// Another run holds the lease, so sync() exits before any request (sync.test.ts covers the rest).
-		await env.DB.prepare("UPDATE sync_state SET lease_until = ?").bind(Math.floor(Date.now() / 1000) + 600).run();
-		const fetch = vi.spyOn(globalThis, "fetch");
+		// Every outbound request fails, so sync() stops at the pin and records it (sync.test.ts covers the rest).
+		const before = await env.DB.prepare("SELECT * FROM sync_state").first();
+		const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("down", { status: 503 }));
 		const log = vi.spyOn(console, "log").mockImplementation(() => {});
 		try {
 			const ctx = createExecutionContext();
 			const controller = createScheduledController({ cron: "0 */12 * * *", scheduledTime: 0 });
 			await expect(worker.scheduled(controller, env, ctx)).resolves.toBeUndefined();
 			await waitOnExecutionContext(ctx);
-			expect(fetch).not.toHaveBeenCalled();
 			expect(log).toHaveBeenCalledTimes(1);
-			expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({ event: "sync", outcome: "leased" });
+			expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({ event: "sync", outcome: "failed", error: expect.stringMatching(/^pin: /) });
+			const after = await env.DB.prepare("SELECT last_run_at, last_error FROM sync_state").first<{ last_run_at: number; last_error: string }>();
+			expect(after?.last_run_at).toBeTypeOf("number");
+			expect(after?.last_error).toMatch(/^pin: /);
 		} finally {
 			fetch.mockRestore();
 			log.mockRestore();
-			await env.DB.prepare("UPDATE sync_state SET lease_until = NULL").run();
+			await env.DB.prepare("UPDATE sync_state SET last_run_at = ?, last_error = ?").bind(before?.last_run_at ?? null, before?.last_error ?? null).run();
 		}
 	});
 });

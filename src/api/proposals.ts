@@ -7,10 +7,12 @@
 // the title, `contentURI` `ipfs://<metadata CID>`, `status` the stored §4
 // status verbatim, DAOIP-4's `"proposal-type"`, and `calls` the raw
 // ProposalCreated actions as CallDataEVM from the DAO (which executes them).
+// `status` is OPEN until the proposal is archived, then its outcome.
 // Extension fields: slug, body (the plugin's CAIP-10 id), source ("aragon"),
-// proposalTypeSource, executable, summary, tally (the stored getter tally),
-// startDate and endDate (Unix seconds), evidence (creation and execution log)
-// and links ({aragon: the Aragon app URL}). The list carries summaries only;
+// proposalTypeSource, summary, proposer (checksummed 0x address), tally (the
+// final tally, once archived), startDate and endDate (Unix seconds), evidence
+// (creation log, and execution log once archived) and links ({aragon: the
+// Aragon app URL}). The list carries summaries only;
 // the detail route adds description (sanitized HTML, as stored), actions
 // (decoded with the vendored ABIs; raw when unknown) and the proposal's
 // activities. Empty values are omitted. Legacy Snapshot records (#21,
@@ -79,7 +81,7 @@ const proposalFields = {
 	name: z.string().optional().openapi({ description: "The title; omitted while the metadata is pending." }),
 	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>; for a legacy proposal its Snapshot page." }),
 	status: z.string().optional().openapi({
-		description: "PENDING, ACTIVE, EXECUTABLE, ACCEPTED, REJECTED, EXPIRED or EXECUTED, omitted before the first read; for a legacy proposal Snapshot's final state (closed).",
+		description: "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
 		example: "EXECUTED",
 	}),
 	"proposal-type": z.string().optional().openapi({ description: "DAOIP-4 proposal type; omitted when unknown.", example: "metagov/small-change" }),
@@ -88,17 +90,17 @@ const proposalFields = {
 	body: z.string().optional().openapi({ description: "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal." }),
 	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon (on chain) or snapshot (legacy, off chain)." }),
 	proposalTypeSource: z.enum(["declared", "derived"]).optional(),
-	executable: z.boolean().optional().openapi({ description: "ACCEPTED only: whether the simulated execute succeeds." }),
 	summary: z.string().optional(),
+	proposer: z.string().optional().openapi({ description: "The checksummed 0x address that created the proposal; omitted for a legacy proposal." }),
 	tally: z.record(z.string(), z.unknown()).optional().openapi({
-		description: "The latest getter tally, decimal strings: {approvals, minApprovals} or {abstain, yes, no}; for a legacy proposal each choice's final Snapshot score.",
+		description: "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score.",
 	}),
 	startDate: z.int().optional().openapi({ description: "Unix seconds." }),
 	endDate: z.int().optional().openapi({ description: "Unix seconds." }),
 	evidence: z
 		.object({ created: logRef, executed: logRef.optional() })
 		.optional()
-		.openapi({ description: "The ProposalCreated log, and the ProposalExecuted log once executed; omitted for a legacy proposal." }),
+		.openapi({ description: "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal." }),
 	links: z.object({
 		aragon: z.string().optional().openapi({ description: "The proposal's page in the Aragon app (on-chain proposals)." }),
 		snapshot: z.string().optional().openapi({ description: "The proposal's Snapshot page (legacy proposals)." }),
@@ -166,17 +168,17 @@ export interface ProposalsHeadRow {
 	name: string | null;
 }
 
-/** A proposals row with the log indexes of its creation and execution logs. */
+/** A proposals row with the log index of its execution log. */
 export interface ProposalQueryRow {
 	plugin: string;
 	proposal_id: string;
 	slug: string;
 	status: string | null;
-	executable: number | null;
 	proposal_type: string | null;
 	proposal_type_source: string | null;
 	title: string | null;
 	summary: string | null;
+	proposer: string | null;
 	actions: string | null;
 	tally: string | null;
 	start_date: number | null;
@@ -195,11 +197,10 @@ export interface ProposalDetailRow extends ProposalQueryRow {
 
 export const PROPOSALS_HEAD_QUERY = "SELECT name FROM dao LIMIT 1";
 
-/** The proposals columns proposalOf() needs, with the creation and execution log indexes from activities. */
-const PROPOSAL_COLUMNS = `p.plugin, p.proposal_id, p.slug, p.status, p.executable, p.proposal_type, p.proposal_type_source, p.title, p.summary,
-p.actions, p.tally, p.start_date, p.end_date, p.created_tx, p.executed_tx, p.metadata_cid,
-(SELECT a.log_index FROM activities a WHERE a.proposal_slug = p.slug AND a.kind = 'created' AND a.tx = p.created_tx ORDER BY a.block, a.log_index LIMIT 1) AS created_log_index,
-(SELECT a.log_index FROM activities a WHERE a.proposal_slug = p.slug AND a.kind = 'executed' AND a.tx = p.executed_tx ORDER BY a.block, a.log_index LIMIT 1) AS executed_log_index`;
+/** The proposals columns proposalOf() needs, with the execution log index from activities. */
+const PROPOSAL_COLUMNS = `p.plugin, p.proposal_id, p.slug, p.status, p.proposal_type, p.proposal_type_source, p.title, p.summary, p.proposer,
+p.actions, p.tally, p.start_date, p.end_date, p.created_tx, p.created_log_index, p.executed_tx, p.metadata_cid,
+(SELECT a.log_index FROM activities a WHERE a.plugin = p.plugin AND a.proposal_id = p.proposal_id AND a.kind = 'executed' AND a.tx = p.executed_tx ORDER BY a.block, a.log_index LIMIT 1) AS executed_log_index`;
 
 /** Every proposal in creation order (the rebuild inserts them in that order). */
 export const PROPOSALS_QUERY = `SELECT ${PROPOSAL_COLUMNS} FROM proposals p ORDER BY p.rowid`;
@@ -209,8 +210,8 @@ export const PROPOSAL_QUERY = `SELECT ${PROPOSAL_COLUMNS}, p.description FROM pr
 
 /** The activities of the proposal with slug ?1, in (block, log index) order. */
 export const PROPOSAL_ACTIVITIES_QUERY = `SELECT ${ACTIVITY_COLUMNS}
-FROM activities a JOIN proposals p ON p.slug = a.proposal_slug
-WHERE a.proposal_slug = ?1 ORDER BY a.block, a.log_index`;
+FROM activities a JOIN proposals p ON p.plugin = a.plugin AND p.proposal_id = a.proposal_id
+WHERE p.slug = ?1 ORDER BY a.block, a.log_index`;
 
 function parseJson(text: string | null): unknown {
 	if (text === null) return null;
@@ -276,8 +277,8 @@ export function proposalOf(row: ProposalQueryRow): Proposal {
 		body: caip10(row.plugin),
 		source: ARAGON_SOURCE,
 		proposalTypeSource: source === "declared" || source === "derived" ? source : undefined,
-		executable: row.executable === null ? undefined : row.executable === 1,
 		summary: present(row.summary),
+		proposer: row.proposer === null ? undefined : getAddress(row.proposer),
 		tally: isObject(tally) ? tally : undefined,
 		startDate: row.start_date ?? undefined,
 		endDate: row.end_date ?? undefined,

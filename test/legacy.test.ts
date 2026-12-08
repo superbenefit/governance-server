@@ -260,7 +260,7 @@ describe("legacy records on the API", () => {
 			expect(p.contentURI).toBe(`https://snapshot.org/#/superbenefit.eth/proposal/${source.id}`);
 			expect(p.links).toEqual({ snapshot: p.contentURI });
 			expect(p.calls).toEqual([]);
-			for (const key of ["body", "evidence", "executable", "description"]) expect(p).not.toHaveProperty(key);
+			for (const key of ["body", "evidence", "proposer", "description"]) expect(p).not.toHaveProperty(key);
 		});
 		expect(legacy[0]!.name).toBe(SNAPSHOT.proposals[0]!.title);
 		expect(outbound).not.toHaveBeenCalled();

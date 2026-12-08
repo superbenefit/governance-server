@@ -256,7 +256,7 @@ describe("proposal rows", () => {
 	it("stores proposal_type and proposal_type_source through the rebuild", async () => {
 		const cid = "QmStored000000000000000000000000000000000000";
 		const event = created(SBP, 4n, cid);
-		await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM metadata"), env.DB.prepare("DELETE FROM proposal_reads")]);
+		await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM metadata"), env.DB.prepare("DELETE FROM proposals")]);
 		await env.DB.batch([
 			...[...HISTORY, event].map((e) =>
 				env.DB.prepare("INSERT INTO events (block, time, log_index, tx, address, name, args, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
@@ -291,7 +291,7 @@ describe("proposal rows", () => {
 		const untypedCid = "QmUntypedStored0000000000000000000000000000000";
 		const invalid = created(SBP, 5n, invalidCid, [mint]);
 		const plain = created(SBP, 6n, untypedCid);
-		await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM metadata"), env.DB.prepare("DELETE FROM proposal_reads")]);
+		await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM metadata"), env.DB.prepare("DELETE FROM proposals")]);
 		await env.DB.batch([
 			...[...HISTORY, invalid, plain].map((e) =>
 				env.DB.prepare("INSERT INTO events (block, time, log_index, tx, address, name, args, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(

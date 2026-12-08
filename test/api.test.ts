@@ -76,7 +76,7 @@ async function seed() {
 			.bind(DAO_CID, JSON.stringify({ name: "SuperBenefit", description: "A purpose-aligned network", links: [] }), SYNCED_AT),
 	]);
 	await rebuild(db);
-	await db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?").bind(LAST, SYNCED_AT).run();
+	await db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?").bind(LAST, SYNCED_AT).run();
 }
 
 beforeAll(seed);

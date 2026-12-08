@@ -80,7 +80,7 @@ export interface ActivityHeadRow {
 /** An activities row joined with its proposal's plugin and on-chain id. */
 export interface ActivityQueryRow {
 	kind: Activity["kind"];
-	proposal_slug: string;
+	slug: string;
 	member: string | null;
 	option: string | null;
 	weight: string | null;
@@ -96,11 +96,10 @@ export interface ActivityQueryRow {
 export const ACTIVITY_HEAD_QUERY = "SELECT name FROM dao LIMIT 1";
 
 /** The columns activityOf() needs, from `activities a JOIN proposals p`. */
-export const ACTIVITY_COLUMNS =
-	"a.kind, a.proposal_slug, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index, p.plugin, p.proposal_id";
+export const ACTIVITY_COLUMNS = "a.kind, p.slug, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index, a.plugin, a.proposal_id";
 
 export const ACTIVITIES_QUERY = `SELECT ${ACTIVITY_COLUMNS}
-FROM activities a JOIN proposals p ON p.slug = a.proposal_slug
+FROM activities a JOIN proposals p ON p.plugin = a.plugin AND p.proposal_id = a.proposal_id
 ORDER BY a.block, a.log_index`;
 
 /** §6 Ids: an on-chain activity's id, `eip155:1:<tx hash>:<log index>`. */
@@ -114,7 +113,7 @@ export function activityOf(row: ActivityQueryRow): Activity {
 	return {
 		id: activityId(row.tx, row.log_index),
 		type: "activity",
-		proposal: { type: "proposal", id: aragonProposalId(row.plugin, row.proposal_id), slug: row.proposal_slug },
+		proposal: { type: "proposal", id: aragonProposalId(row.plugin, row.proposal_id), slug: row.slug },
 		member: { id: caip10(member) },
 		kind: row.kind,
 		option: present(row.option),

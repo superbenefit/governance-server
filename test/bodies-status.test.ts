@@ -86,7 +86,7 @@ async function seed() {
 	]);
 	await rebuild(db);
 	await db.batch([
-		db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?, last_error = NULL").bind(LAST, SYNCED_AT),
+		db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?, last_error = NULL").bind(LAST, SYNCED_AT),
 		db
 			.prepare("INSERT INTO plugins (address, kind, build, slug, name, settings, metadata_cid, supported, installed_block, uninstalled_block, helpers) VALUES (?, 'unknown', NULL, NULL, NULL, NULL, NULL, 0, 26600000, NULL, '[]')")
 			.bind(UNSUPPORTED),
@@ -263,10 +263,11 @@ describe("GET /v1/bodies", () => {
 });
 
 describe("GET /v1/status", () => {
-	it("reports the cursor and sync time, and omits last_error when it is null", async () => {
+	it("reports the last run's time, and omits last_error when it is null", async () => {
 		const s = await status();
-		expect(s.cursor_block).toBe(LAST);
-		expect(s.synced_at).toBe(SYNCED_AT);
+		expect(s.last_run_at).toBe(SYNCED_AT);
+		expect(s).not.toHaveProperty("cursor_block");
+		expect(s).not.toHaveProperty("synced_at");
 		expect(s).not.toHaveProperty("last_error");
 		await env.DB.prepare("UPDATE sync_state SET last_error = ?").bind("logs: every provider failed").run();
 		try {

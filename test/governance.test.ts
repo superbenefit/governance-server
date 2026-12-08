@@ -82,7 +82,7 @@ async function seed() {
 			),
 	);
 	await rebuild(db);
-	await db.prepare("UPDATE sync_state SET cursor_block = ?, synced_at = ?").bind(LAST, SYNCED_AT).run();
+	await db.prepare("UPDATE sync_state SET cursor_block = ?, last_run_at = ?").bind(LAST, SYNCED_AT).run();
 }
 
 /** env with DB wrapped to count the statements the handler prepares. */
