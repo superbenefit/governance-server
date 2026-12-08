@@ -430,7 +430,11 @@ function byPluginAndId(a: StoredProposal, b: StoredProposal): number {
 	return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/** The statements that replace `dao`, `plugins`, `members`, `permissions`, `proposals` and `activities` with `derived`. */
+/**
+ * The statements that replace `dao`, `plugins`, `members`, `permissions`,
+ * `proposals` and `activities` with `derived`, and set
+ * `sync_state.checks_pending` in the same batch.
+ */
 export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedStatement[] {
 	const { dao } = derived;
 	return [
@@ -491,6 +495,8 @@ export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedS
 				.prepare("INSERT INTO activities (kind, proposal_slug, member, option, weight, current, block, time, tx, log_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
 				.bind(a.kind, a.proposal_slug, a.member, a.option, a.weight, a.current, a.block, a.time, a.tx, a.log_index),
 		),
+		// The rebuilt members and totals are checked against the chain once the cursor reaches F (checks.ts).
+		db.prepare("UPDATE sync_state SET checks_pending = 1"),
 	];
 }
 
