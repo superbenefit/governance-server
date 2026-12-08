@@ -31,7 +31,10 @@
 //   writes `proposal_reads`. `proposal_type` and `proposal_type_source` come
 //   from resolveProposalType() (proposal-type.ts) over the raw metadata
 //   description and the decoded actions; untyped proposals and invalid
-//   declarations are returned alongside the rows for the status report. An Admin plugin's proposal is always `EXECUTED` (§4 "Proposal
+//   declarations are returned alongside the rows for the status report, and
+//   apply.ts's loadUntyped() and loadInvalidTypes() read the same lists back
+//   from the stored `proposals` and `metadata` rows (§5 has no table for
+//   them). An Admin plugin's proposal is always `EXECUTED` (§4 "Proposal
 //   status": it executes in its creation transaction and has no getter), so
 //   the rebuild sets that status itself and the state read never reads it.
 // - Activities: `member` is the creator (created), voter (vote) or approver

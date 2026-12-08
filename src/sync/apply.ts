@@ -37,6 +37,7 @@ import { DAO_ADDRESS, EXECUTE_PROPOSAL_PERMISSION_ID } from "./dao";
 import { type DiscoveredPlugin, SUPPORTED_BUILDS, type TimedEvent, discover, discoveredTargets, isSupported } from "./discovery";
 import type { DecodedEvent } from "./events";
 import { type PermissionRow, derivePermissions } from "./permissions";
+import { declaredType } from "./proposal-type";
 import { type ActivityRow, type InvalidTypeDeclaration, type ProposalReadRow, type ProposalRow, deriveProposals } from "./proposals";
 
 /** Bump when the derivation changes, so stored rows are rebuilt (§4 step 5). */
@@ -93,9 +94,9 @@ export interface Derived {
 	permissions: PermissionRow[];
 	proposals: ProposalRow[];
 	activities: ActivityRow[];
-	/** Slugs of proposals without a type (not stored; recomputed by each rebuild). */
+	/** Slugs of proposals without a type; loadUntyped() reads the same list back from the stored tables. */
 	untyped: string[];
-	/** Invalid `Proposal type:` declarations (not stored; recomputed by each rebuild). */
+	/** Invalid `Proposal type:` declarations; loadInvalidTypes() reads the same list back from the stored tables. */
 	invalidTypes: InvalidTypeDeclaration[];
 }
 
@@ -129,7 +130,11 @@ export function metadataCid(bytes: string): string | null {
 /** The verified metadata of `cid` as an object, or null when it is pending or not a JSON object. */
 function metadataObject(metadata: MetadataByCid, cid: string | null): Args | null {
 	const json = cid === null ? undefined : metadata.get(cid);
-	if (json === undefined) return null;
+	return json === undefined ? null : jsonObject(json);
+}
+
+/** A metadata.json text as an object, or null when it is not a JSON object. */
+function jsonObject(json: string): Args | null {
 	try {
 		const value: unknown = JSON.parse(json);
 		return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Args) : null;
@@ -372,6 +377,57 @@ export async function loadReads(db: D1Database): Promise<ProposalReadRow[]> {
 export async function loadMetadata(db: D1Database): Promise<Map<string, string>> {
 	const { results } = await db.prepare("SELECT cid, json FROM metadata").all<{ cid: string; json: string }>();
 	return new Map(results.map((row) => [row.cid, row.json]));
+}
+
+/**
+ * Slugs of the stored proposals without a type, in plugin and proposal id
+ * order: the rebuild's `untyped` list as the tables record it.
+ */
+export async function loadUntyped(db: D1Database): Promise<string[]> {
+	const { results } = await db.prepare("SELECT plugin, proposal_id, slug FROM proposals WHERE proposal_type IS NULL").all<StoredProposal>();
+	return results.sort(byPluginAndId).map((row) => row.slug);
+}
+
+/**
+ * The invalid `Proposal type:` declarations of the stored proposals, in
+ * plugin and proposal id order: the rebuild's `invalidTypes` as the tables
+ * record it. §5 has no column for them, and none is needed: a declaration
+ * depends only on the raw description in the proposal's verified `metadata`
+ * row, which is stored and never sanitized, so the same declaredType() the
+ * rebuild applies is applied to it here. Admin proposals are skipped, as in
+ * the rebuild (their type is always derived).
+ */
+export async function loadInvalidTypes(db: D1Database): Promise<InvalidTypeDeclaration[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT p.plugin AS plugin, p.proposal_id AS proposal_id, p.slug AS slug, m.json AS json
+			 FROM proposals p
+			 JOIN plugins pl ON pl.address = p.plugin
+			 JOIN metadata m ON m.cid = p.metadata_cid
+			 WHERE pl.kind <> 'admin'`,
+		)
+		.all<StoredProposal & { json: string }>();
+	const out: InvalidTypeDeclaration[] = [];
+	for (const row of results.sort(byPluginAndId)) {
+		const description = jsonObject(row.json)?.description;
+		for (const value of declaredType(typeof description === "string" ? description : null).invalid) {
+			out.push({ slug: row.slug, plugin: row.plugin as Hex, proposal_id: row.proposal_id, value });
+		}
+	}
+	return out;
+}
+
+interface StoredProposal {
+	plugin: string;
+	proposal_id: string;
+	slug: string;
+}
+
+function byPluginAndId(a: StoredProposal, b: StoredProposal): number {
+	if (a.plugin !== b.plugin) return a.plugin < b.plugin ? -1 : 1;
+	const x = BigInt(a.proposal_id);
+	const y = BigInt(b.proposal_id);
+	return x < y ? -1 : x > y ? 1 : 0;
 }
 
 /** The statements that replace `dao`, `plugins`, `members`, `permissions`, `proposals` and `activities` with `derived`. */

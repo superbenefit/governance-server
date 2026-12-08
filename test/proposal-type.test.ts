@@ -3,7 +3,7 @@ import { type Hex, encodeAbiParameters, encodeEventTopics, encodeFunctionData, k
 import { describe, expect, it } from "vitest";
 import { daoAbi, executeSelectorConditionAbi, governanceErc20Abi, multisigAbi, tokenVotingAbi } from "../abi";
 import { type DecodedAction, type RawAction, actionTargets, decodeActions } from "../src/sync/actions";
-import { EXECUTE_PROPOSAL_PERMISSION_ID, derive, metadataCid, rebuild } from "../src/sync/apply";
+import { EXECUTE_PROPOSAL_PERMISSION_ID, derive, loadInvalidTypes, loadUntyped, metadataCid, rebuild } from "../src/sync/apply";
 import { type TimedEvent, decodeTimed } from "../src/sync/discovery";
 import { rpcLog } from "../src/sync/events";
 import { PROPOSAL_TYPES, declaredType, derivedType, resolveProposalType } from "../src/sync/proposal-type";
@@ -284,5 +284,41 @@ describe("proposal rows", () => {
 			{ slug: "ADMIN-4", proposal_type: "metagov/major-change", proposal_type_source: "derived" },
 		]);
 		expect(derived.untyped).toEqual([]);
+	});
+
+	it("records an invalid declaration in the stored tables: it reads back after the rebuild, with the derived type applied", async () => {
+		const invalidCid = "QmInvalidStored0000000000000000000000000000000";
+		const untypedCid = "QmUntypedStored0000000000000000000000000000000";
+		const invalid = created(SBP, 5n, invalidCid, [mint]);
+		const plain = created(SBP, 6n, untypedCid);
+		await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM metadata"), env.DB.prepare("DELETE FROM proposal_reads")]);
+		await env.DB.batch([
+			...[...HISTORY, invalid, plain].map((e) =>
+				env.DB.prepare("INSERT INTO events (block, time, log_index, tx, address, name, args, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+					e.block,
+					e.time,
+					e.log_index,
+					e.tx,
+					e.address,
+					e.name,
+					e.args,
+					e.topics,
+					e.data,
+				),
+			),
+			env.DB.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(invalidCid, metadata("<!-- Proposal type: treasury/foo -->"), 1),
+			env.DB.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(untypedCid, metadata("No declaration"), 1),
+		]);
+		const derived = await rebuild(env.DB);
+		const row = derived.proposals.find((p) => p.plugin === SBP && p.proposal_id === "5")!;
+		expect(row).toMatchObject({ proposal_type: "treasury/other", proposal_type_source: "derived" });
+
+		// A later reader (a run without a rebuild, the status route) gets the same lists from D1.
+		const stored = await loadInvalidTypes(env.DB);
+		expect(stored).toEqual([{ slug: row.slug, plugin: SBP, proposal_id: "5", value: "treasury/foo" }]);
+		expect(stored).toEqual(derived.invalidTypes);
+		const plainSlug = derived.proposals.find((p) => p.plugin === SBP && p.proposal_id === "6")!.slug;
+		expect(await loadUntyped(env.DB)).toEqual([plainSlug]);
+		expect(await loadUntyped(env.DB)).toEqual(derived.untyped);
 	});
 });
