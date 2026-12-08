@@ -90,7 +90,7 @@ ABIs are vendored from `aragon/artifacts-hub` at commit `8973f71` (Admin 1.2, Mu
 
 ## 4. Sync (server)
 
-One function, `sync()`, run by the cron. It is built so that an idle run (no new logs, no open proposals) costs three RPC calls (the pin, and one empty log range from each of two providers) and one row write.
+One function, `sync()`, run by the cron. It is built so that an idle run (no new logs, no open proposals) costs three RPC calls (the pin, and one empty log range from each of two providers, each range a single `eth_getLogs` over all watched addresses and topics) and writes one row, `sync_state`, twice: once to take the lease and once to record the run.
 
 1. **Lease.** Take a 10-minute lease in `sync_state`; if another run holds it, exit.
 2. **Pin** the `finalized` block `F` (number, hash, timestamp). Every read in the run is at `F`, so there is nothing to handle for reorgs. If `F` has not advanced, exit.
