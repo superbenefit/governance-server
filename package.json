@@ -1,34 +1,27 @@
 {
   "name": "superbenefit-governance-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "exports": {
-    ".": "./src/index.ts"
-  },
+  "type": "module",
   "scripts": {
-    "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "start": "wrangler dev",
-    "cf-typegen": "wrangler types",
-    "type-check": "tsc --noEmit",
-    "db:migrate": "wrangler d1 execute governance-db --file migrations/0001_initial.sql",
-    "db:migrate:remote": "wrangler d1 execute governance-db --remote --file migrations/0001_initial.sql",
-    "db:migrate:local": "wrangler d1 execute governance-db --local --file migrations/0001_initial.sql"
-  },
-  "overrides": {
-    "@modelcontextprotocol/sdk": "^1.26.0"
+    "build": "wrangler build",
+    "typecheck": "wrangler types --include-runtime=false --strict-vars=false --check && tsc --noEmit",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types --include-runtime=false --strict-vars=false",
+    "db:migrate:local": "wrangler d1 migrations apply governance-db --local"
   },
   "dependencies": {
-    "agents": "^0.6.0",
-    "@hono/zod-openapi": "^1.2.0",
-    "@scalar/hono-api-reference": "^0.9.44",
-    "hono": "^4.11.9",
-    "zod": "^4.3.6"
+    "hono": "^5.0.0",
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.0.0",
-    "@types/node": "^25.2.0",
-    "typescript": "5.9.3",
-    "wrangler": "^4.61.1"
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
   }
 }
