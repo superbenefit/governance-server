@@ -5,9 +5,14 @@
 // multihash, so a gateway is untrusted: a wrong block is dropped and the next
 // gateway is asked. The dag-pb/UnixFS block is then decoded, and the file's
 // bytes are stored unchanged in `metadata`. A file that spans more than one
-// block, or that cannot be decoded, stays "metadata pending" and is asked for
-// again on the next run. Nothing here throws for a gateway or content
-// problem: the run carries on with the other CIDs.
+// block, or that cannot be decoded, is recorded as undecodable (`json` NULL)
+// and not fetched again; a CID no gateway served stays "metadata pending" and
+// is asked for again on the next run. Nothing here throws for a gateway or
+// content problem: the run carries on with the other CIDs.
+//
+// Choice the plan leaves open: a CID this fetcher cannot verify (a codec or
+// hash function other than dag-pb/raw with SHA-256) is recorded as
+// undecodable too, since no later run could decode it either.
 
 import * as dagPb from "@ipld/dag-pb";
 import { UnixFS } from "ipfs-unixfs";
@@ -49,7 +54,8 @@ export function blockUrl(gateway: string, cid: string): string {
 }
 
 /**
- * Why a CID is still pending:
+ * Why a CID has no stored content. `unavailable` stays pending; every other
+ * reason is final and the CID is recorded as undecodable:
  * - `unsupported_cid`: not a CID, or a codec or hash function other than
  *   dag-pb/raw with SHA-256 (never fetched);
  * - `multi_block`: the file spans more than one block;
@@ -143,7 +149,9 @@ export interface PendingCid {
 export interface MetadataReport {
 	/** CIDs verified and stored by this run, in request order. */
 	stored: string[];
-	/** CIDs still pending after this run. */
+	/** CIDs recorded as undecodable (NULL json) by this run, in request order. */
+	undecodable: PendingCid[];
+	/** CIDs still pending after this run: no gateway served them. */
 	pending: PendingCid[];
 	/** CIDs already in `metadata`, not fetched. */
 	known: string[];
@@ -190,14 +198,15 @@ export async function fetchCid(cid: string, options: FetchMetadataOptions): Prom
 }
 
 /**
- * Fetches every CID in `cids` that is not yet in `metadata` and stores the
- * verified ones as fetched. CIDs already stored are not requested again.
+ * Fetches every CID in `cids` that is not yet in `metadata`, stores the
+ * verified ones as fetched and records the undecodable ones with NULL json.
+ * CIDs already in `metadata` (either way) are not requested again.
  */
 export async function fetchMetadata(db: D1Database, cids: Iterable<string>, options: FetchMetadataOptions): Promise<MetadataReport> {
 	const { results } = await db.prepare("SELECT cid FROM metadata").all<{ cid: string }>();
 	const stored = new Set(results.map((row) => row.cid));
 	const now = options.now ?? (() => Math.floor(Date.now() / 1000));
-	const report: MetadataReport = { stored: [], pending: [], known: [], newMetadata: false };
+	const report: MetadataReport = { stored: [], undecodable: [], pending: [], known: [], newMetadata: false };
 
 	for (const cid of new Set(cids)) {
 		if (stored.has(cid)) {
@@ -206,7 +215,15 @@ export async function fetchMetadata(db: D1Database, cids: Iterable<string>, opti
 		}
 		const outcome = await fetchCid(cid, options);
 		if (outcome.status === "pending") {
-			report.pending.push({ cid, reason: outcome.reason, failures: outcome.failures });
+			const entry = { cid, reason: outcome.reason, failures: outcome.failures };
+			if (outcome.reason === "unavailable") {
+				report.pending.push(entry);
+				continue;
+			}
+			// Final: every gateway would serve the same verified block.
+			await db.prepare("INSERT OR IGNORE INTO metadata (cid, json, fetched_at) VALUES (?, NULL, ?)").bind(cid, now()).run();
+			stored.add(cid);
+			report.undecodable.push(entry);
 			continue;
 		}
 		await db.prepare("INSERT OR IGNORE INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, outcome.text, now()).run();

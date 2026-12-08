@@ -187,7 +187,7 @@ describe("fetchMetadata", () => {
 	it("stores a single-block file byte for byte, HTML untouched, and reports new metadata", async () => {
 		const { fetch } = mockFetch(serveFixtures);
 		const report = await fetchMetadata(env.DB, [HTML_CID, DAO_CID], { gateways: GATEWAYS, fetch, now: () => NOW });
-		expect(report).toEqual({ stored: [HTML_CID, DAO_CID], pending: [], known: [], newMetadata: true });
+		expect(report).toEqual({ stored: [HTML_CID, DAO_CID], undecodable: [], pending: [], known: [], newMetadata: true });
 
 		const row = await storedRow(HTML_CID);
 		expect(row).toEqual({ cid: HTML_CID, json: HTML_JSON, fetched_at: NOW });
@@ -201,20 +201,31 @@ describe("fetchMetadata", () => {
 		await env.DB.prepare("INSERT INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(HTML_CID, HTML_JSON, 1).run();
 		const { fetch, calls } = mockFetch(serveFixtures);
 		const report = await fetchMetadata(env.DB, [HTML_CID, HTML_CID], { gateways: GATEWAYS, fetch, now: () => NOW });
-		expect(report).toEqual({ stored: [], pending: [], known: [HTML_CID], newMetadata: false });
+		expect(report).toEqual({ stored: [], undecodable: [], pending: [], known: [HTML_CID], newMetadata: false });
 		expect(calls).toEqual([]);
 		expect((await storedRow(HTML_CID))!.fetched_at).toBe(1);
 	});
 
-	it("leaves a multi-block file pending, stores nothing, and requests it again next run", async () => {
+	it("records a multi-block file as undecodable (NULL json) and does not request it again next run", async () => {
 		const { cid, block } = await multiBlockFile();
 		const { fetch, calls } = mockFetch((url) => (url.includes(cid) ? new Response(block) : serveFixtures(url)));
-		for (let run = 1; run <= 2; run++) {
-			const report = await fetchMetadata(env.DB, [cid], { gateways: GATEWAYS, fetch, now: () => NOW });
-			expect(report).toMatchObject({ stored: [], pending: [{ cid, reason: "multi_block" }], newMetadata: false });
-			expect(calls.filter((c) => c.url.includes(cid))).toHaveLength(run);
-		}
-		expect(await storedRow(cid)).toBeNull();
+		const report = await fetchMetadata(env.DB, [cid], { gateways: GATEWAYS, fetch, now: () => NOW });
+		expect(report).toMatchObject({ stored: [], undecodable: [{ cid, reason: "multi_block" }], pending: [], newMetadata: false });
+		expect(await storedRow(cid)).toEqual({ cid, json: null, fetched_at: NOW });
+
+		const next = await fetchMetadata(env.DB, [cid], { gateways: GATEWAYS, fetch, now: () => NOW + 1 });
+		expect(next).toMatchObject({ stored: [], undecodable: [], pending: [], known: [cid] });
+		expect(calls.filter((c) => c.url.includes(cid))).toHaveLength(1);
+	});
+
+	it("records a CID it cannot verify as undecodable without requesting it", async () => {
+		// CIDv1 raw with an identity multihash: not SHA-256, so never verifiable.
+		const cid = "bafkqaaa";
+		const { fetch, calls } = mockFetch(serveFixtures);
+		const report = await fetchMetadata(env.DB, [cid], { gateways: GATEWAYS, fetch, now: () => NOW });
+		expect(report).toMatchObject({ stored: [], undecodable: [{ cid, reason: "unsupported_cid" }], pending: [] });
+		expect(calls).toEqual([]);
+		expect(await storedRow(cid)).toEqual({ cid, json: null, fetched_at: NOW });
 	});
 
 	it("with every gateway down, keeps the item pending and carries on with the rest", async () => {
@@ -228,7 +239,7 @@ describe("fetchMetadata", () => {
 
 		// Next run: gateways are back; the pending item is fetched and stored.
 		const next = await fetchMetadata(env.DB, [HTML_CID, DAO_CID], { gateways: GATEWAYS, fetch: mockFetch(serveFixtures).fetch, now: () => NOW });
-		expect(next).toEqual({ stored: [HTML_CID], pending: [], known: [DAO_CID], newMetadata: true });
+		expect(next).toEqual({ stored: [HTML_CID], undecodable: [], pending: [], known: [DAO_CID], newMetadata: true });
 	});
 
 	it("reports no new metadata when nothing was stored", async () => {
