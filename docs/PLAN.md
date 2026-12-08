@@ -105,7 +105,7 @@ One function, `sync()`, run by the cron. It is built so that an idle run (no new
 4. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. Files that are not a single block stay "metadata pending". The verified content is stored as fetched in `metadata`. Proposal descriptions (the Aragon app writes HTML) are **sanitized when the proposal row is built**, against a tag allow-list, so only sanitized HTML ever reaches `proposals` and the API.
 5. **Rebuild**, only if this run stored events or new metadata (or the stored `rebuild_version` is older than the code's): recompute plugins, members, permissions, proposals and activities from all stored events. Proposals are created in a first pass and activities attached in a second, so event order within a transaction does not matter.
 6. **Read state** at `F` in one Multicall3 batch. Skipped when there is nothing to read. It needs the rebuild's output, so it follows step 5; when the run has no new logs, that is straight after the pin. A run that is still backfilling skips it until the cursor reaches `F`.
-   - For every **open** proposal: `getProposal`, `hasSucceeded`, and for an `ACCEPTED` one a simulated `execute(id)`.
+   - For every **open** proposal: `getProposal`, `hasSucceeded`, and for an `ACCEPTED` one a simulated `execute(id)`. Each simulation is its own `eth_call`, outside the batch, so one proposal's simulated effects cannot change another's result.
    - Reads are written to `proposal_reads`, which a rebuild does not touch; a settled proposal's last read stays there for good.
    - **Checks**, whenever `checks_pending` is set (a rebuild sets it; passing checks clear it, so a backfill's last rebuild is still checked once the cursor reaches `F`): `isListed(m)` for every derived signer and `addresslistLength()` per multisig; `getVotes(h)` for every derived token member and `totalSupply()`; `hasPermission` for every derived admin. On a mismatch the run is recorded as failed (`last_error`) and R6's warning shows.
 7. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Refresh after 7 days, at most 20 names per run.
@@ -128,7 +128,7 @@ One function, `sync()`, run by the cron. It is built so that an idle run (no new
 The watch list is derived from the events themselves, starting from the DAO and the PluginSetupProcessor at the DAO's creation block:
 
 - `InstallationPrepared` names the plugin, its helper contracts and its plugin repo and version. The plugin and helpers join the watch list **from that block**, which is the block their setup events are in.
-- A condition contract joins when a `Granted` event names it.
+- A condition contract joins when a `Granted` event names it. Its own events can predate that grant (they are emitted in the plugin's prepare transaction), so its logs are back-filled from the DAO's creation block.
 - The plugin repo and version are looked up in the vendored artifacts-hub address book. A known build is decoded; an unknown one is listed on `/v1/status` as unsupported.
 - A plugin is **installed** from `InstallationApplied` to `UninstallationApplied`. Uninstalled plugins keep their history and are labelled as such.
 - `UpdateApplied` or `Upgraded` to a build we have no ABI for marks the plugin unsupported from that block.
