@@ -295,7 +295,9 @@ describe("rebuild", () => {
 		const after = await snapshot();
 		expect(after.reads).toEqual(before);
 		expect(after.proposals.find((p) => p.slug === "GCP-1")).toMatchObject({ status: "EXPIRED", executable: 0, tally, read_block: 26_600_000 });
-		expect(after.proposals.filter((p) => p.slug !== "GCP-1").every((p) => p.status === null && p.tally === null && p.read_block === null)).toBe(true);
+		// Admin proposals are EXECUTED without a read (#11); nothing else is joined.
+		const others = after.proposals.filter((p) => p.slug !== "GCP-1");
+		expect(others.every((p) => p.status === (String(p.slug).startsWith("ADMIN-") ? "EXECUTED" : null) && p.tally === null && p.read_block === null)).toBe(true);
 	});
 
 	it("produces identical proposals and activities when rebuilt twice from the same events", async () => {

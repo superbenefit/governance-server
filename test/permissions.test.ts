@@ -189,7 +189,7 @@ describe("rebuild permissions", () => {
 	const snapshot = async () => (await env.DB.prepare("SELECT * FROM permissions ORDER BY where_addr, who_addr, permission_id").all<PermissionRow>()).results;
 
 	it("replaces permissions identically on every rebuild from the same events, with evidence on every row", async () => {
-		expect(REBUILD_VERSION).toBe(3);
+		expect(REBUILD_VERSION).toBe(4);
 		await write([...HISTORY].reverse());
 		await rebuild(env.DB);
 		const first = await snapshot();

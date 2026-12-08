@@ -29,7 +29,9 @@
 // - `status`, `executable`, `tally` and `read_block` are copied from the
 //   proposal's `proposal_reads` row (NULL without one); the rebuild never
 //   writes `proposal_reads`. `proposal_type` and its source are left NULL for
-//   #13.
+//   #13. An Admin plugin's proposal is always `EXECUTED` (§4 "Proposal
+//   status": it executes in its creation transaction and has no getter), so
+//   the rebuild sets that status itself and the state read never reads it.
 // - Activities: `member` is the creator (created), voter (vote) or approver
 //   (approval), NULL for executed. `option` is VoteCast's voteOption as a
 //   decimal string (1 Abstain, 2 Yes, 3 No) and `weight` its votingPower as a
@@ -41,6 +43,7 @@ import type { Hex } from "viem";
 import { type ActionTargets, FIXED_TARGETS, type RawAction, decodeActions } from "./actions";
 import type { TimedEvent } from "./discovery";
 import { sanitizeDescription } from "./sanitize";
+import { ADMIN_STATUS } from "./status";
 
 /** The Aragon app's proposal page; `{SLUG}` is the proposal's slug (§4 "Proposal status"). */
 export const ARAGON_APP_PROPOSAL_URL = "https://app.aragon.org/dao/ethereum-mainnet/sb.dao.eth/proposals/";
@@ -111,6 +114,8 @@ export interface ProposalPlugin {
 	address: Hex;
 	/** The slug prefix, or null while the plugin's metadata is pending. */
 	slug: string | null;
+	/** The plugins row's kind (admin, multisig, tokenVoting or unknown); Admin proposals are EXECUTED. */
+	kind?: string | null;
 }
 
 export interface ProposalSources {
@@ -144,6 +149,7 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 	const sorted = [...events].sort(byPosition);
 	const targets = sources.targets ?? FIXED_TARGETS;
 	const prefixOf = new Map(sources.plugins.map((p) => [p.address.toLowerCase(), p.slug ?? p.address.toLowerCase()]));
+	const admins = new Set(sources.plugins.filter((p) => p.kind === "admin").map((p) => p.address.toLowerCase()));
 	const reads = new Map((sources.reads ?? []).map((r) => [key(r.plugin, r.proposal_id), r]));
 
 	// Pass 1: one proposal per ProposalCreated of a discovered plugin.
@@ -163,11 +169,12 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 		const content = sources.metadataObject(cid);
 		const description = text(content?.description);
 		const read = reads.get(id);
+		const admin = admins.has(event.address);
 		proposals.set(id, {
 			plugin: event.address,
 			proposal_id: proposalId,
 			slug: `${prefix}-${number}`,
-			status: read?.status ?? null,
+			status: admin ? ADMIN_STATUS : (read?.status ?? null),
 			executable: read?.executable ?? null,
 			proposal_type: null,
 			proposal_type_source: null,

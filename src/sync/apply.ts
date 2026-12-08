@@ -40,7 +40,7 @@ import { type PermissionRow, derivePermissions } from "./permissions";
 import { type ActivityRow, type ProposalReadRow, type ProposalRow, deriveProposals } from "./proposals";
 
 /** Bump when the derivation changes, so stored rows are rebuilt (§4 step 5). */
-export const REBUILD_VERSION = 3;
+export const REBUILD_VERSION = 4;
 
 /** The fixed proposal prefix of Admin plugins, which have no on-chain metadata (§3). */
 export const ADMIN_SLUG = "ADMIN";
