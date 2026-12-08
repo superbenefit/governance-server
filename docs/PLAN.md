@@ -317,7 +317,7 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
   - Loader errors (server down, entry not found) come back as `error` from `getLiveEntry` / `getLiveCollection`; pages render a 404 or a "data unavailable" state.
 - **Caching:** Astro route caching with the Cloudflare provider (`cache: { provider: cacheCloudflare() }`, which turns on Workers Cache for the site).
   - `routeRules` give every governance route `{ maxAge: 300, swr: 600 }`; pages also pass the loader's `cacheHint` to `Astro.cache.set()`.
-  - Settled proposal pages set `maxAge: 86400`.
+  - Every governance page uses that one rule, so the data-age line and warning on any page are at most a few minutes old.
   - The Cloudflare provider is still marked experimental, so Astro and the adapter are pinned to exact versions. If it changes, the fallback is the same thing done by hand: a `Cache-Control` header and `"cache": { "enabled": true }` in `wrangler.jsonc`.
   - No purge on sync in v1: pages expire within 5 min and the sync runs every 15 min.
 - **Pages:** `/governance`, `/governance/[body]`, `/proposals`, `/proposals/[slug]`, `/members`, `/members/[address]`. `/governance` links to the daoURI for other tools.
