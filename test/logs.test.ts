@@ -7,10 +7,8 @@ import {
 	INITIAL_CHUNK_BLOCKS,
 	LogFetchError,
 	addressTopic,
-	canonicalLogs,
 	chunkFilters,
 	fetchChunk,
-	hashLogs,
 	isRangeError,
 	logChunks,
 	matchesFilter,
@@ -106,24 +104,22 @@ describe("chunk size", () => {
 	it("starts at 5,000 blocks and halves to 2,500 then 1,250 on range errors", async () => {
 		const rangeLimit = (filter: Filter) =>
 			Number(filter.toBlock) - Number(filter.fromBlock) + 1 > 1_250 ? { code: -32602, message: "block range is too large" } : undefined;
-		// Two of the three archive providers are limited, so only one answers until the range fits.
-		const { client, calls } = mockChain({ [POCKET_HOST]: { error: rangeLimit }, [MEV_BLOCKER_HOST]: { error: rangeLimit } });
+		const { client, calls } = mockChain({ [POCKET_HOST]: { error: rangeLimit } });
 
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS, ADMIN] });
 
-		const spans = getLogs(calls).map(span);
 		expect(INITIAL_CHUNK_BLOCKS).toBe(5_000);
-		expect(spans[0]).toBe(5_000);
-		// Each size is tried on every capable provider before it halves.
-		expect([...new Set(spans)]).toEqual([5_000, 2_500, 1_250]);
-		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 1_249, size: 1_250 });
+		// A range error halves the range at once, on the same provider.
+		expect(getLogs(calls).map(span)).toEqual([5_000, 2_500, 1_250]);
+		expect(hosts(calls)).toEqual([POCKET_HOST]);
+		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 1_249, size: 1_250, provider: POCKET_HOST });
 		expect(chunk.logs.length).toBeGreaterThan(0);
 	});
 
 	it("keeps the smaller size for the following chunks and covers the range without gaps", async () => {
 		const rangeLimit = (filter: Filter) =>
 			Number(filter.toBlock) - Number(filter.fromBlock) + 1 > 2_500 ? { code: -32005, message: "query exceeds limit" } : undefined;
-		const { client } = mockChain({ [MEV_BLOCKER_HOST]: { error: rangeLimit }, [BLOCKPI_HOST]: { error: rangeLimit } });
+		const { client } = mockChain({ [POCKET_HOST]: { error: rangeLimit } });
 		const chunks = [];
 		for await (const chunk of logChunks(client, { fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 9_999, head: OLD_HEAD, watch: [] })) {
 			chunks.push(chunk);
@@ -138,32 +134,15 @@ describe("chunk size", () => {
 		expect(error.kind).toBe("range");
 	});
 
-	it("does not halve when two other capable providers serve the range a third rejects as too large", async () => {
-		const { client, calls } = mockChain({ [POCKET_HOST]: { error: () => ({ code: -32005, message: "query returned more than 10000 results" }) } });
-		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
-		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, size: 5_000 });
-		expect(chunk.providers).toEqual([MEV_BLOCKER_HOST, BLOCKPI_HOST]);
-		expect(new Set(getLogs(calls).map(span))).toEqual(new Set([5_000]));
-	});
-
-	it("treats a request quota as a provider failure, not a range error, and uses the other providers", async () => {
+	it("treats a request quota as a provider failure, not a range error, and uses the next provider", async () => {
 		// Pocket's answer to every request once its daily allowance is spent.
 		const daily = { error: () => ({ code: -32000, message: "daily request limit reached for this endpoint" }) };
 		const { client, calls } = mockChain({ [POCKET_HOST]: daily });
 
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
 
-		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, size: 5_000 });
-		expect(chunk.providers).toEqual([MEV_BLOCKER_HOST, BLOCKPI_HOST]);
-		expect(getLogs(calls).filter((c) => c.host === POCKET_HOST)).toHaveLength(1);
-		expect(new Set(getLogs(calls).map(span))).toEqual(new Set([5_000]));
-	});
-
-	it("reports a request quota with only one other answering provider as a providers error, without halving", async () => {
-		const daily = { error: () => ({ code: -32000, message: "daily request limit reached for this endpoint" }) };
-		const { client, calls } = mockChain({ [POCKET_HOST]: daily, [BLOCKPI_HOST]: { down: true } });
-		const error = await rejection(fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }));
-		expect(error.kind).toBe("providers");
+		expect(chunk).toMatchObject({ fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, size: 5_000, provider: MEV_BLOCKER_HOST });
+		expect(getLogs(calls).map((c) => c.host)).toEqual([POCKET_HOST, MEV_BLOCKER_HOST]);
 		expect(new Set(getLogs(calls).map(span))).toEqual(new Set([5_000]));
 	});
 });
@@ -196,80 +175,61 @@ describe("isRangeError", () => {
 	});
 });
 
-describe("two-provider check", () => {
-	it("hashes the canonical fields, so key order and hex case do not matter", async () => {
-		const reorder = (logs: RawLog[]) =>
-			logs.map((log) => Object.fromEntries(Object.entries({ ...log, blockHash: log.blockHash.toUpperCase().replace("0X", "0x") }).reverse()));
-		const { client } = mockChain({ [MEV_BLOCKER_HOST]: { transform: reorder } });
-
-		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS, ADMIN] });
-
-		expect(chunk.providers).toEqual([POCKET_HOST, MEV_BLOCKER_HOST]);
-		expect(chunk.logs.length).toBe(10);
-		const original = POOL.filter((l) => Number(l.blockNumber) <= DAO_CREATION + 4_999).map((l) => rpcLog.parse(l));
-		const reordered = reorder(POOL.filter((l) => Number(l.blockNumber) <= DAO_CREATION + 4_999)).map((l) => rpcLog.parse(l));
-		expect(await hashLogs(reordered)).toBe(await hashLogs(original));
-		expect(await hashLogs(chunk.logs)).toBe(chunk.hash);
-	});
-
-	it("returns a mismatch and no logs when one byte of one log's data differs", async () => {
-		const flip = (logs: RawLog[]) =>
-			logs.map((log, i) => (i === 0 ? { ...log, data: `${log.data.slice(0, -2)}${log.data.endsWith("ff") ? "fe" : "ff"}` } : log));
-		const { client } = mockChain({ [MEV_BLOCKER_HOST]: { transform: flip } });
-		const error = await rejection(fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }));
-		expect(error.kind).toBe("mismatch");
-	});
-
-	it("serialises the plan's fields in a fixed order", () => {
-		const log = rpcLog.parse(POOL[0]);
-		expect(JSON.parse(canonicalLogs([log]))).toEqual([[log.blockHash, log.logIndex, log.transactionHash, log.address, log.topics, log.data]]);
-	});
-});
-
 describe("provider choice", () => {
-	it("serves a range older than 10,000 blocks from two of Pocket, MEV Blocker and BlockPI, never PublicNode", async () => {
+	it("requests each range from exactly one provider when it succeeds", async () => {
+		const { client, calls } = mockChain();
+		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
+		expect(getLogs(calls)).toHaveLength(1);
+		expect(chunk.provider).toBe(POCKET_HOST);
+	});
+
+	it("serves a range older than 10,000 blocks from Pocket, MEV Blocker or BlockPI, never PublicNode", async () => {
 		const { client, calls } = mockChain();
 		await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, head: DAO_CREATION + 4_999 + 10_001, watch: [DAO_ADDRESS] });
-		const used = hosts(calls);
-		expect(used).toHaveLength(2);
-		for (const host of used) expect([POCKET_HOST, MEV_BLOCKER_HOST, BLOCKPI_HOST]).toContain(host);
+		expect(hosts(calls)).toEqual([POCKET_HOST]);
 		expect(calls.some((c) => c.host === PUBLICNODE_HOST)).toBe(false);
 	});
 
-	it("falls back to BlockPI when one archive provider is down, still never PublicNode", async () => {
+	it("requests the same range from the next provider when the first fails, and returns its logs", async () => {
 		const { client, calls } = mockChain({ [POCKET_HOST]: { down: true } });
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
-		expect(chunk.providers).toEqual([MEV_BLOCKER_HOST, BLOCKPI_HOST]);
+		expect(chunk.provider).toBe(MEV_BLOCKER_HOST);
+		expect(chunk.logs.length).toBeGreaterThan(0);
+		const requests = getLogs(calls);
+		expect(requests.map((c) => c.host)).toEqual([POCKET_HOST, MEV_BLOCKER_HOST]);
+		expect(requests[1]!.params).toEqual(requests[0]!.params);
 		expect(calls.some((c) => c.host === PUBLICNODE_HOST)).toBe(false);
 	});
 
-	it("serves a range within the last 10,000 blocks from PublicNode and exactly one other provider", async () => {
+	it("treats a null result as unavailable and falls to the next provider", async () => {
+		const { client, calls } = mockChain({ [POCKET_HOST]: { transform: () => null as unknown as unknown[] } });
+		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] });
+		expect(chunk.provider).toBe(MEV_BLOCKER_HOST);
+		expect(chunk.logs.length).toBeGreaterThan(0);
+		expect(getLogs(calls).map((c) => c.host)).toEqual([POCKET_HOST, MEV_BLOCKER_HOST]);
+	});
+
+	it("serves a range within the last 10,000 blocks from PublicNode", async () => {
 		const { client, calls } = mockChain();
 		const head = DAO_CREATION + 9_000;
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: head, head, watch: [DAO_ADDRESS] });
-		const used = hosts(calls);
-		expect(used).toHaveLength(2);
-		expect(used).toContain(PUBLICNODE_HOST);
-		expect(chunk.providers[0]).toBe(PUBLICNODE_HOST);
+		expect(hosts(calls)).toEqual([PUBLICNODE_HOST]);
+		expect(chunk.provider).toBe(PUBLICNODE_HOST);
 	});
 
-	it("returns an error and no logs with only one capable provider", async () => {
-		const { fetch } = mockChain();
-		const single = new RpcClient(parseRpcUrls(`https://${POCKET_HOST}`), { fetch });
-		expect((await rejection(fetchChunk(single, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }))).kind).toBe("providers");
-
-		// PublicNode is configured but cannot serve an old range, so only Pocket is capable.
-		const { fetch: fetch2, calls } = mockChain();
-		const pair = new RpcClient(parseRpcUrls(`https://${PUBLICNODE_HOST},https://${POCKET_HOST}`), { fetch: fetch2 });
-		expect((await rejection(fetchChunk(pair, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }))).kind).toBe("providers");
+	it("returns an error and no logs when no provider can serve the range", async () => {
+		// PublicNode is configured but cannot serve an old range.
+		const { fetch, calls } = mockChain();
+		const recentOnly = new RpcClient(parseRpcUrls(`https://${PUBLICNODE_HOST}`), { fetch });
+		expect((await rejection(fetchChunk(recentOnly, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }))).kind).toBe("providers");
 		expect(calls).toHaveLength(0);
 	});
 
-	it("returns an error and no logs when only one capable provider answers", async () => {
-		const { client } = mockChain({ [MEV_BLOCKER_HOST]: { down: true }, [BLOCKPI_HOST]: { down: true } });
+	it("returns an error and no logs when every capable provider fails", async () => {
+		const { client } = mockChain({ [POCKET_HOST]: { down: true }, [MEV_BLOCKER_HOST]: { down: true }, [BLOCKPI_HOST]: { down: true } });
 		const error = await rejection(fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [DAO_ADDRESS] }));
 		expect(error.kind).toBe("providers");
-		expect(error.attempts).toHaveLength(2);
+		expect(error.attempts).toHaveLength(3);
 	});
 });
 
@@ -303,8 +263,8 @@ describe("filters", () => {
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: OLD_HEAD, head: OLD_HEAD, watch: [] });
 
 		expect(chunk.toBlock).toBe(DAO_CREATION + INITIAL_CHUNK_BLOCKS - 1);
-		// One eth_getLogs per provider, filtered by address and topic0 only.
-		expect(getLogs(calls)).toHaveLength(2);
+		// One eth_getLogs, filtered by address and topic0 only.
+		expect(getLogs(calls)).toHaveLength(1);
 		for (const call of getLogs(calls)) {
 			const filter = call.params[0] as Filter;
 			expect(filter.address).toEqual([PLUGIN_SETUP_PROCESSOR_ADDRESS]);
@@ -315,12 +275,11 @@ describe("filters", () => {
 		expect(chunk.logs.map((l) => [l.address, l.logIndex])).toEqual(ours.map((l) => [PLUGIN_SETUP_PROCESSOR_ADDRESS, Number(l.logIndex)]));
 	});
 
-	it("sends the watch list and the PluginSetupProcessor as one eth_getLogs request per provider", async () => {
+	it("sends the watch list and the PluginSetupProcessor as one eth_getLogs request", async () => {
 		const { client, calls } = mockChain();
 		const chunk = await fetchChunk(client, { fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, head: OLD_HEAD, watch: [DAO_ADDRESS, ADMIN, GCP] });
 		const requests = getLogs(calls);
-		expect(requests).toHaveLength(2);
-		expect(new Set(requests.map((c) => c.host)).size).toBe(2);
+		expect(requests).toHaveLength(1);
 		const filter = requests[0]!.params[0] as Filter;
 		expect([...filter.address].sort()).toEqual([DAO_ADDRESS.toLowerCase(), ADMIN, GCP, PLUGIN_SETUP_PROCESSOR_ADDRESS].sort());
 		expect(filter.topics).toHaveLength(1);
@@ -359,7 +318,6 @@ describe("block timestamps", () => {
 		expect(new Set(chunk.logs.map((l) => l.blockNumber))).toEqual(new Set([DAO_CREATION, DAO_CREATION + 11]));
 		const blockCalls = calls.filter((c) => c.method === "eth_getBlockByNumber");
 		expect(blockCalls).toHaveLength(2);
-		for (const call of blockCalls) expect(chunk.providers).toContain(call.host);
 		for (const log of chunk.logs) expect(log.time).toBe(1_700_000_000 + (log.blockNumber % 1000));
 	});
 
@@ -370,7 +328,7 @@ describe("block timestamps", () => {
 		expect(calls.filter((c) => c.method === "eth_getBlockByNumber")).toHaveLength(0);
 	});
 
-	it("rejects a block whose hash differs from the verified logs", async () => {
+	it("rejects a block whose hash differs from the logs", async () => {
 		const pool = POOL.slice(0, 1);
 		const { fetch } = mockChain({}, pool);
 		const lying = async (url: string, init?: RequestInit) => {
@@ -385,7 +343,7 @@ describe("block timestamps", () => {
 });
 
 describe("refetch for new addresses", () => {
-	it("fetches the same range for the extra addresses only, verified and timestamped", async () => {
+	it("fetches the same range for the extra addresses only, timestamped", async () => {
 		const { client, calls } = mockChain();
 		const logs = await refetchChunk(client, { fromBlock: DAO_CREATION, toBlock: DAO_CREATION + 4_999, head: OLD_HEAD, addresses: [GCP] });
 		expect(logs.map((l) => l.address)).toEqual(Array(4).fill(GCP));
@@ -395,7 +353,7 @@ describe("refetch for new addresses", () => {
 			expect(filter.address).toEqual([GCP]);
 			expect([filter.fromBlock, filter.toBlock]).toEqual([`0x${DAO_CREATION.toString(16)}`, `0x${(DAO_CREATION + 4_999).toString(16)}`]);
 		}
-		expect(hosts(calls)).toHaveLength(2);
+		expect(hosts(calls)).toHaveLength(1);
 	});
 
 	it("returns nothing for no addresses", async () => {

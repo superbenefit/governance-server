@@ -246,7 +246,7 @@ describe("early exit", () => {
 });
 
 describe("idle run", () => {
-	it("makes the pin and one empty log range from each of two providers, and writes only the sync_state row", async () => {
+	it("makes the pin and one empty log range from one provider, and writes only the sync_state row", async () => {
 		await synced(LAST + 100);
 		const before = await snapshot();
 		const prepared: string[] = [];
@@ -267,16 +267,15 @@ describe("idle run", () => {
 		const summary = await sync({ ...env, DB: db }, { fetch: mock.fetch, now: () => NOW + 900, log: () => {} });
 		expect(summary).toMatchObject({ outcome: "synced", chunks: 1, events: 0, rebuilt: false, reads: 0, checks: null, names_resolved: 0, error: null });
 
-		// RPC: the pin, then eth_getLogs only, on two providers, each over the one range LAST+101..F.
+		// RPC: the pin, then one eth_getLogs over the one range LAST+101..F.
 		expect(mock.calls[0]).toMatchObject({ method: "eth_getBlockByNumber", params: ["finalized", false] });
 		const logs = getLogs(mock.calls);
 		expect(mock.calls.slice(1)).toEqual(logs);
-		expect(new Set(logs.map((c) => c.host)).size).toBe(2);
 		for (const call of logs) expect(call.params[0]).toMatchObject({ fromBlock: hex(LAST + 101), toBlock: hex(F) });
-		// One request per provider covers the watch list and the PluginSetupProcessor: three RPC calls in all (§4).
-		expect(logs).toHaveLength(2);
-		expect(mock.calls).toHaveLength(3);
-		expect(summary.requests - mock.ipfs.length).toBe(3);
+		// One request covers the watch list and the PluginSetupProcessor: two RPC calls in all.
+		expect(logs).toHaveLength(1);
+		expect(mock.calls).toHaveLength(2);
+		expect(summary.requests - mock.ipfs.length).toBe(2);
 		// IPFS: only the CIDs still pending (not in the fixture) are retried (§8 "IPFS down").
 		expect(mock.ipfs.length).toBeGreaterThan(0);
 		for (const cid of mock.ipfs) expect(IPFS[cid]).toBeUndefined();
@@ -317,7 +316,7 @@ describe("backfill", () => {
 
 		const third = hex(DAO_CREATION_BLOCK + 10_000);
 		const down = (filter: Filter) => (filter.fromBlock === third ? new Response("down", { status: 500 }) : undefined);
-		const failing = Object.fromEntries(["eth.api.pocket.network", "rpc.mevblocker.io", "ethereum.public.blockpi.network"].map((h) => [h, down]));
+		const failing = Object.fromEntries(["ethereum-rpc.publicnode.com", "eth.api.pocket.network", "rpc.mevblocker.io", "ethereum.public.blockpi.network"].map((h) => [h, down]));
 		const first = await run({ F, ipfs: false, logs: failing });
 		expect(first.summary).toMatchObject({ outcome: "failed", chunks: 2, cursor: DAO_CREATION_BLOCK + 9_999 });
 		expect(first.summary.error).toMatch(/^logs: /);
@@ -332,22 +331,6 @@ describe("backfill", () => {
 		expect(getLogs(second.calls)[0]?.params[0]).toMatchObject({ fromBlock: third });
 		expect(await eventKeys()).toEqual(expected);
 		expect((await state()).last_error).toBeNull();
-	});
-
-	it("a log hash mismatch leaves cursor and events unchanged and sets last_error", async () => {
-		const F = LAST + 100;
-		await synced(F);
-		const before = await snapshot();
-		const extra: RawLog = { ...(POOL[0] as RawLog), blockNumber: hex(F + 50), logIndex: hex(0), blockHash: pad(hex(F + 50)) };
-		const flip = (filter: Filter, logs: RawLog[]) => (Number(filter.toBlock) >= F + 50 && Number(filter.fromBlock) <= F + 50 && filter.address.includes(extra.address) ? [...logs, extra] : logs);
-		const { summary } = await run({ F: F + 100, ipfs: true, logs: { "ethereum-rpc.publicnode.com": flip } });
-		expect(summary.outcome).toBe("failed");
-		expect(summary.error).toMatch(/^logs: .*returned 0x[0-9a-f]{64}.*returned 0x[0-9a-f]{64}/);
-		const after = await snapshot();
-		for (const table of TABLES) expect(after[table]).toEqual(before[table]);
-		const s = await state();
-		expect(s).toMatchObject({ cursor_block: F, cursor_hash: hashOf(F), last_error: summary.error, lease_until: null });
-		expect(s.synced_at).toBe((before.sync_state?.[0] as State).synced_at);
 	});
 });
 

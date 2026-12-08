@@ -1,41 +1,29 @@
-// Verified log fetching (docs/PLAN.md §4 Sync step 3, §4 Providers, §8 "Two
-// providers disagree").
+// Log fetching (docs/PLAN.md §4 Sync step 2, §4 Providers, §8 "One RPC
+// down").
 //
-// A chunk is a block range fetched with eth_getLogs from two providers that
-// can serve it, with one eth_getLogs request per provider (§4: an idle run is
-// the pin plus one empty log range from each of two providers). The request
-// is filtered by address and topic0 only: the watch list and the
-// PluginSetupProcessor addresses, and the union of their tracked topic0s. The
-// exact selection (watch-list topics on watch-list addresses; the
-// PluginSetupProcessor's events only where the indexed `dao` is ours, at
-// topic 2 or topic 1 by event) is then applied to the answer, so logs of
-// other DAOs' installations are dropped before hashing and storing. Each
-// provider's kept logs are reduced to a canonical form and
-// hashed with SHA-256; the chunk is returned only when the two hashes agree.
-// Ranges start at 5,000 blocks and halve on a range error, when a range error
-// left fewer than two providers answering; every capable provider is tried
-// first. Every block that
-// has logs gets its timestamp from one eth_getBlockByNumber call.
-//
-// Canonical form (the plan names the fields, not the encoding): the logs
-// sorted by (blockNumber, logIndex), each as the JSON array
-// [blockHash, logIndex, transactionHash, address, topics, data], with every
-// hex value lowercase 0x and logIndex a decimal JSON number, in a JSON array
-// with no whitespace. The hash is lowercase 0x hex. Key order and hex case in
-// the providers' raw JSON therefore do not change it.
+// A chunk is a block range fetched with one eth_getLogs request from one
+// provider: the first in RPC_URLS that can serve the range (PublicNode only
+// within its recent window). If that provider fails, the next capable one is
+// tried; if every capable provider fails, the chunk fails and nothing is
+// returned. The request is filtered by address and topic0 only: the watch
+// list and the PluginSetupProcessor addresses, and the union of their
+// tracked topic0s. The exact selection (watch-list topics on watch-list
+// addresses; the PluginSetupProcessor's events only where the indexed `dao`
+// is ours, at topic 2 or topic 1 by event) is then applied to the answer, so
+// logs of other DAOs' installations are dropped before they are stored.
+// Ranges start at 5,000 blocks and halve on a range error. Every block that
+// has logs gets its timestamp from one eth_getBlockByNumber call, with the
+// same fallback order.
 
 import type { AbiEvent, Hex } from "viem";
 import { z } from "zod";
 import { DAO_ADDRESS, PLUGIN_SETUP_PROCESSOR_ADDRESS } from "./dao";
 import { EVENTS_BY_TOPIC, type EventSource, type RpcLog, SOURCE_TOPICS, rpcLog, topicsFor } from "./events";
-import { PUBLICNODE_HOST, type Provider, canServeLogs } from "./providers";
+import { type Provider, canServeLogs } from "./providers";
 import { type RpcClient, RpcError, blockNumber, hash32 } from "./rpc";
 
 /** The first range tried for each run's chunks, in blocks. */
 export const INITIAL_CHUNK_BLOCKS = 5_000;
-
-/** The number of providers that must agree on a chunk. */
-export const REQUIRED_PROVIDERS = 2;
 
 /** A log with its block's timestamp, ready for `events.time` (Unix seconds). */
 export type TimedLog = RpcLog & { time: number };
@@ -45,18 +33,14 @@ export interface LogChunk {
 	toBlock: number;
 	/** Sorted by (blockNumber, logIndex). */
 	logs: TimedLog[];
-	/** SHA-256 of the canonical logs both providers returned. */
-	hash: Hex;
-	/** Hosts of the two providers that agreed. */
-	providers: [string, string];
+	/** Host of the provider that served the logs. */
+	provider: string;
 	/** The range size that worked; pass it to the next chunk. */
 	size: number;
 }
 
 export type LogFetchFailure =
-	/** Two providers returned different logs for the same range. */
-	| "mismatch"
-	/** Fewer than two providers can serve the range, or fewer than two answered. */
+	/** No provider can serve the range, or every capable provider failed. */
 	| "providers"
 	/** A range error persisted down to a single block. */
 	| "range";
@@ -153,26 +137,6 @@ export function matchesFilter(log: Pick<RpcLog, "address" | "topics">, filter: L
 	});
 }
 
-/** The canonical serialization that is hashed; see the top of this file. */
-export function canonicalLogs(logs: readonly RpcLog[]): string {
-	return JSON.stringify(
-		sortLogs(logs).map((log) => [
-			log.blockHash.toLowerCase(),
-			log.logIndex,
-			log.transactionHash.toLowerCase(),
-			log.address.toLowerCase(),
-			log.topics.map((topic) => topic.toLowerCase()),
-			log.data.toLowerCase(),
-		]),
-	);
-}
-
-/** SHA-256 over the canonical serialization, as lowercase 0x hex. */
-export async function hashLogs(logs: readonly RpcLog[]): Promise<Hex> {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalLogs(logs)));
-	return `0x${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-
 function sortLogs<T extends RpcLog>(logs: readonly T[]): T[] {
 	return [...logs].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
 }
@@ -217,8 +181,9 @@ export interface ChunkRequest {
 
 /**
  * Fetches the chunk starting at `fromBlock`, at most `size` blocks long,
- * halving the size on a range error. Throws LogFetchError when two providers
- * disagree, fewer than two can answer, or the range cannot shrink further.
+ * halving the size on a range error. Throws LogFetchError when no provider
+ * can serve the range, every capable provider fails, or the range cannot
+ * shrink further.
  */
 export async function fetchChunk(client: RpcClient, request: ChunkRequest): Promise<LogChunk> {
 	const { fromBlock, toBlock, head } = request;
@@ -228,7 +193,7 @@ export async function fetchChunk(client: RpcClient, request: ChunkRequest): Prom
 
 	for (;;) {
 		const end = Math.min(toBlock, fromBlock + size - 1);
-		const outcome = await fetchVerified(client, filters, fromBlock, end, head);
+		const outcome = await rangeLogs(client, filters, fromBlock, end, head);
 		if (outcome.kind === "range") {
 			if (size === 1) {
 				throw new LogFetchError("range", `eth_getLogs: range error on a single block ${fromBlock}`, [outcome.error]);
@@ -236,13 +201,13 @@ export async function fetchChunk(client: RpcClient, request: ChunkRequest): Prom
 			size = Math.max(1, Math.floor(size / 2));
 			continue;
 		}
-		const logs = await withTimestamps(client, outcome.logs, outcome.providers, head);
-		return { fromBlock, toBlock: end, logs, hash: outcome.hash, providers: outcome.providers, size };
+		const logs = await withTimestamps(client, outcome.logs, head);
+		return { fromBlock, toBlock: end, logs, provider: outcome.provider, size };
 	}
 }
 
 /**
- * Yields verified chunks covering `fromBlock` to `toBlock` in order. A size
+ * Yields chunks covering `fromBlock` to `toBlock` in order. A size
  * that had to shrink stays shrunk for the following chunks.
  */
 export async function* logChunks(client: RpcClient, request: ChunkRequest): AsyncGenerator<LogChunk> {
@@ -258,7 +223,7 @@ export async function* logChunks(client: RpcClient, request: ChunkRequest): Asyn
 
 /**
  * Fetches the same block range again for addresses that joined the watch
- * list in it (§4 Sync step 3, Discovery), verified the same way. Returns the
+ * list in it (§4 Sync step 2, Discovery), the same way. Returns the
  * logs of exactly `fromBlock` to `toBlock`, in several sub-chunks if a range
  * error forces it. The PluginSetupProcessor filters are not repeated.
  */
@@ -281,56 +246,35 @@ export async function refetchChunk(
 	return logs;
 }
 
-type Verified =
-	| { kind: "ok"; logs: RpcLog[]; hash: Hex; providers: [string, string] }
-	| { kind: "range"; error: RpcError };
+type RangeOutcome = { kind: "ok"; logs: RpcLog[]; provider: string } | { kind: "range"; error: RpcError };
 
-/**
- * The providers that can serve logs from `fromBlock`, PublicNode first (it
- * only serves the last ~10,000 blocks, so it drops out for older ranges),
- * then RPC_URLS order.
- */
+/** The providers that can serve logs from `fromBlock`, in RPC_URLS order. */
 export function logProviders(providers: readonly Provider[], fromBlock: number, head: number): Provider[] {
-	const capable = providers.filter((provider) => canServeLogs(provider, fromBlock, head));
-	const isPublicNode = (provider: Provider) => provider.host === PUBLICNODE_HOST;
-	return [...capable.filter(isPublicNode), ...capable.filter((provider) => !isPublicNode(provider))];
+	return providers.filter((provider) => canServeLogs(provider, fromBlock, head));
 }
 
-async function fetchVerified(client: RpcClient, filters: readonly LogFilter[], from: number, to: number, head: number): Promise<Verified> {
+/**
+ * The range's logs from the first capable provider that answers. A range
+ * error ends the attempt so the caller can halve the range; any other failure
+ * moves on to the next capable provider.
+ */
+async function rangeLogs(client: RpcClient, filters: readonly LogFilter[], from: number, to: number, head: number): Promise<RangeOutcome> {
 	const candidates = logProviders(client.providers, from, head);
-	if (candidates.length < REQUIRED_PROVIDERS) {
-		throw new LogFetchError(
-			"providers",
-			`eth_getLogs ${from}..${to}: ${candidates.length} provider(s) can serve this range, ${REQUIRED_PROVIDERS} are required`,
-		);
+	if (candidates.length === 0) {
+		throw new LogFetchError("providers", `eth_getLogs ${from}..${to}: no provider can serve this range`);
 	}
-
-	const answers: { host: string; logs: RpcLog[]; hash: Hex }[] = [];
 	const failures: RpcError[] = [];
 	for (const provider of candidates) {
-		if (answers.length === REQUIRED_PROVIDERS) break;
 		try {
-			const logs = await providerLogs(client, provider, filters, from, to);
-			answers.push({ host: provider.host, logs, hash: await hashLogs(logs) });
+			return { kind: "ok", logs: await providerLogs(client, provider, filters, from, to), provider: provider.host };
 		} catch (error) {
 			if (!(error instanceof RpcError)) throw error;
-			// A range error from one provider does not stop the others: two
-			// that can serve the range are enough (§4 Providers, §8 "One RPC
-			// down"). The range halves only when fewer than two answered.
+			if (isRangeError(error)) return { kind: "range", error };
 			failures.push(error);
 		}
 	}
-	if (answers.length < REQUIRED_PROVIDERS) {
-		const rangeError = failures.find(isRangeError);
-		if (rangeError) return { kind: "range", error: rangeError };
-		const detail = failures.map((failure) => failure.message).join("; ");
-		throw new LogFetchError("providers", `eth_getLogs ${from}..${to}: fewer than ${REQUIRED_PROVIDERS} providers answered: ${detail}`, failures);
-	}
-	const [a, b] = answers as [(typeof answers)[0], (typeof answers)[0]];
-	if (a.hash !== b.hash) {
-		throw new LogFetchError("mismatch", `eth_getLogs ${from}..${to}: ${a.host} returned ${a.hash}, ${b.host} returned ${b.hash}`);
-	}
-	return { kind: "ok", logs: a.logs, hash: a.hash, providers: [a.host, b.host] };
+	const detail = failures.map((failure) => failure.message).join("; ");
+	throw new LogFetchError("providers", `eth_getLogs ${from}..${to}: every provider failed: ${detail}`, failures);
 }
 
 /**
@@ -354,20 +298,18 @@ async function providerLogs(client: RpcClient, provider: Provider, filters: read
 
 /**
  * Adds each log's block timestamp: one eth_getBlockByNumber per block with
- * logs, asked of the providers that agreed on the logs first (then any other
- * provider that can serve the range). The returned block hash must equal the
- * hash both providers reported for the logs, which ties the timestamp to the
- * verified block.
+ * logs, from the first capable provider that answers. The returned block
+ * hash must equal the logs' block hash, which ties the timestamp to the
+ * block the logs came from.
  */
-async function withTimestamps(client: RpcClient, logs: readonly RpcLog[], agreed: readonly string[], head: number): Promise<TimedLog[]> {
+async function withTimestamps(client: RpcClient, logs: readonly RpcLog[], head: number): Promise<TimedLog[]> {
 	const blocks = new Map<number, Hex>();
 	for (const log of logs) blocks.set(log.blockNumber, log.blockHash);
 	const times = new Map<number, number>();
 	for (const [number, hash] of blocks) {
 		const schema = blockHeader.refine((block) => block.number === number && block.hash === hash, "block number or hash differs from the logs");
 		const block = await client.call("eth_getBlockByNumber", [hex(number), false], schema, {
-			capable: (provider) => agreed.includes(provider.host) || canServeLogs(provider, number, head),
-			prefer: (provider) => agreed.includes(provider.host),
+			capable: (provider) => canServeLogs(provider, number, head),
 		});
 		times.set(number, block.timestamp);
 	}

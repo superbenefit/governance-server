@@ -29,7 +29,7 @@ import { derivePermissions } from "../src/sync/permissions";
 import { RpcClient } from "../src/sync/rpc";
 import history from "./fixtures/aragon/history.json";
 
-// Real sb.dao.eth logs, blocks 26,329,757 to 26,580,818, as two providers returned them.
+// Real sb.dao.eth logs, blocks 26,329,757 to 26,580,818, as the providers returned them.
 type RawLog = { address: string; topics: string[]; data: string; blockNumber: string; blockHash: string; transactionHash: string; logIndex: string; removed?: boolean };
 const HISTORY: RawLog[] = history.logs;
 const BLOCKS: Record<string, { hash: string; timestamp: number }> = history.blocks;
@@ -175,9 +175,9 @@ describe("watch list", () => {
 
 		const result = await discoverChunk(client, state, chunk, HEAD);
 
-		// The same range was fetched again, for the new addresses only, from two providers.
+		// The same range was fetched again, for the new addresses only, from one provider.
 		const refetches = getLogs(calls).slice(fetchesBefore);
-		expect(refetches.length).toBe(2);
+		expect(refetches.length).toBe(1);
 		for (const filter of refetches) {
 			expect([Number(filter.fromBlock), Number(filter.toBlock)]).toEqual([chunk.fromBlock, chunk.toBlock]);
 			expect(filter.address).toEqual([GCP, "0xa4d6877759daee284ef541a04cedb915e027ff6d"]);

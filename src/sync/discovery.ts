@@ -392,7 +392,7 @@ export interface DiscoveredChunk {
 /**
  * Applies a fetched chunk to the discovery state (§4 Sync step 3). The chunk
  * must have been fetched with `watch: watchAddresses(before)`. When the chunk
- * adds addresses, their logs are fetched again (refetchChunk, two providers)
+ * adds addresses, their logs are fetched again (refetchChunk)
  * and merged before anything is returned, repeating until no more join. A
  * plugin's or helper's logs are fetched over the chunk and kept from its
  * prepare block. A condition's are fetched from the DAO's creation block to
