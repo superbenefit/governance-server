@@ -9,6 +9,7 @@ describe("entry point", () => {
 		const response = await worker.fetch(new Request("https://example.com/"), env, ctx);
 		await waitOnExecutionContext(ctx);
 		expect(response.status).toBe(404);
+		expect(await response.json()).toMatchObject({ error: { status: 404, code: "not_found" } });
 	});
 
 	it("exports a scheduled handler that runs sync()", async () => {

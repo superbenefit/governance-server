@@ -1,11 +1,31 @@
 // Worker entry point (docs/PLAN.md §6): the read-only API and the cron sync.
-// The API (src/api/) is a stub until #16.
 
+import { OpenAPIHono } from "@hono/zod-openapi";
+import { contractsHandler, contractsRoute } from "./api/contracts";
+import { daoHandler, daoRoute } from "./api/dao";
+import { type ApiEnv, errorResponse, shared } from "./api/http";
 import { sync } from "./sync/sync";
 
+/**
+ * The API. Handlers read D1 only, so a request never causes an upstream call.
+ * `shared` runs first: GET/HEAD only, then Cache-Control and CORS on every
+ * response, errors included. HEAD is answered by the GET routes without a body.
+ */
+export const app = new OpenAPIHono<ApiEnv>();
+
+app.use("*", shared);
+app.openapi(daoRoute, daoHandler);
+app.openapi(contractsRoute, contractsHandler);
+app.notFound(() => errorResponse("not_found"));
+app.onError((error) => {
+	// No upstream details in the response; the log has them.
+	console.error(JSON.stringify({ event: "api_error", message: error instanceof Error ? error.message : String(error) }));
+	return errorResponse("internal");
+});
+
 export default {
-	async fetch(_request, _env, _ctx): Promise<Response> {
-		return new Response(null, { status: 404 });
+	fetch(request, env, ctx): Promise<Response> {
+		return Promise.resolve(app.fetch(request, env, ctx));
 	},
 
 	// §4: one sync() per cron tick. sync() never throws; it records failures

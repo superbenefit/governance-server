@@ -12,6 +12,7 @@
     "db:migrate:local": "wrangler d1 migrations apply governance-db --local"
   },
   "dependencies": {
+    "@hono/zod-openapi": "^1.6.4",
     "@ipld/dag-pb": "^4.2.0",
     "hono": "^5.0.0",
     "ipfs-unixfs": "^14.0.0",
