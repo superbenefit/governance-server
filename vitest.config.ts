@@ -15,6 +15,9 @@ export default defineConfig(async () => {
 		],
 		test: {
 			setupFiles: ["./test/apply-migrations.ts"],
+			// sanitize-html is CommonJS with a dependency tree the Workers
+			// module fallback cannot resolve; pre-bundle it with Vite.
+			deps: { optimizer: { ssr: { enabled: true, include: ["sanitize-html"] } } },
 		},
 	};
 });
