@@ -9,11 +9,15 @@
 //   helpers and its plugin repo and version. The plugin and its helpers are
 //   watched from that block.
 // - `Granted` (the DAO) naming a condition contract adds the condition. A
-//   condition is watched over the whole chunk its `Granted` is in, not only
-//   from that block: its state is set up when it is created, which can be
-//   blocks before the grant (sb.dao.eth's execute condition logged
-//   `SelectorAllowed` in the TokenVoting prepare transaction, four blocks
-//   before its `Granted`).
+//   condition's logs are back-filled from the DAO's creation block, not only
+//   from the grant: its state is set up when it is created, which can be any
+//   time before the grant and in an earlier chunk or run (sb.dao.eth's
+//   execute condition logged `SelectorAllowed` in the TokenVoting prepare
+//   transaction, four blocks before its `Granted`; a plugin installed by a
+//   governed apply has its prepare and its grant in separate runs). Nothing
+//   names a condition before its `Granted`, so the creation block is the
+//   only safe lower bound; conditions join rarely, so the one-off cost of
+//   the back-fill is accepted.
 //
 // The watch list only grows: an uninstalled plugin stays watched and keeps
 // its history.
@@ -373,7 +377,11 @@ function mergeLogs(a: readonly TimedLog[], b: readonly TimedLog[]): TimedLog[] {
 export interface DiscoveredChunk {
 	/** The state after the chunk; `before` is not changed. */
 	discovery: Discovery;
-	/** The chunk's logs plus the re-fetched logs of addresses that joined in it, sorted. */
+	/**
+	 * The chunk's logs plus the re-fetched logs of addresses that joined in
+	 * it, sorted. A condition's back-filled logs can be from blocks before the
+	 * chunk; they are written with the chunk like the rest.
+	 */
 	logs: TimedLog[];
 	/** The decoded `events` rows of `logs`, ready to write with the new cursor. */
 	events: TimedEvent[];
@@ -384,10 +392,12 @@ export interface DiscoveredChunk {
 /**
  * Applies a fetched chunk to the discovery state (§4 Sync step 3). The chunk
  * must have been fetched with `watch: watchAddresses(before)`. When the chunk
- * adds addresses, the same range is fetched again for them (refetchChunk,
- * two providers) and merged before anything is returned, repeating until no
- * more join. A plugin's or helper's re-fetched logs are kept from its prepare
- * block; a condition's from the start of the chunk.
+ * adds addresses, their logs are fetched again (refetchChunk, two providers)
+ * and merged before anything is returned, repeating until no more join. A
+ * plugin's or helper's logs are fetched over the chunk and kept from its
+ * prepare block. A condition's are fetched from the DAO's creation block to
+ * the end of the chunk, so the setup it logged before its `Granted`, in this
+ * chunk or an earlier one, is included.
  */
 export async function discoverChunk(client: RpcClient, before: Discovery, chunk: LogChunk, head: number): Promise<DiscoveredChunk> {
 	const fetched = new Set<Hex>(before.watch.keys());
@@ -401,21 +411,30 @@ export async function discoverChunk(client: RpcClient, before: Discovery, chunk:
 			const added = [...discovery.watch.values()].filter((entry) => !before.watch.has(entry.address));
 			return { discovery, logs, events, added };
 		}
+		const conditions = pending.filter((entry) => entry.role === "condition").map((entry) => entry.address);
+		const others = pending.filter((entry) => entry.role !== "condition");
 		const extra = await refetchChunk(client, {
 			fromBlock: chunk.fromBlock,
 			toBlock: chunk.toBlock,
 			head,
-			addresses: pending.map((entry) => entry.address),
+			addresses: others.map((entry) => entry.address),
 			size: chunk.size,
 		});
-		const joined = new Map(pending.map((entry) => [entry.address, entry]));
+		const backfill = await refetchChunk(client, {
+			fromBlock: Math.min(DAO_CREATION_BLOCK, chunk.fromBlock),
+			toBlock: chunk.toBlock,
+			head,
+			addresses: conditions,
+			size: chunk.size,
+		});
+		const joined = new Map(others.map((entry) => [entry.address, entry]));
 		for (const entry of pending) fetched.add(entry.address);
 		logs = mergeLogs(
 			logs,
-			extra.filter((log) => {
+			[...extra.filter((log) => {
 				const entry = joined.get(log.address);
-				return entry === undefined || entry.role === "condition" || log.blockNumber >= entry.from;
-			}),
+				return entry === undefined || log.blockNumber >= entry.from;
+			}), ...backfill],
 		);
 	}
 }

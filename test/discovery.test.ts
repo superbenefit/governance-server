@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { type AbiEvent, type Hex, encodeAbiParameters, encodeEventTopics, encodeFunctionData } from "viem";
+import { type AbiEvent, type Hex, encodeAbiParameters, encodeEventTopics, encodeFunctionData, toFunctionSelector } from "viem";
 import { describe, expect, it } from "vitest";
 import { addressBook, source as bookSource } from "../abi/addresses/mainnet";
 import { daoAbi, multisigAbi, pluginSetupProcessorAbi } from "../abi";
@@ -18,12 +18,14 @@ import {
 	discoverChunk,
 	discoveredTargets,
 	isSupported,
+	type TimedEvent,
 	slugOfRepo,
 	watchAddresses,
 } from "../src/sync/discovery";
 import { type DecodedEvent, decodeLog, rpcLog } from "../src/sync/events";
 import { type TimedLog, fetchChunk } from "../src/sync/logs";
 import { parseRpcUrls } from "../src/sync/providers";
+import { derivePermissions } from "../src/sync/permissions";
 import { RpcClient } from "../src/sync/rpc";
 import history from "./fixtures/aragon/history.json";
 
@@ -215,6 +217,39 @@ describe("watch list", () => {
 		const result = await discoverChunk(client, state, chunk, HEAD);
 		const selectorAllowed = result.events.filter((e) => e.name === "SelectorAllowed" && e.address === EXECUTE_CONDITION);
 		expect(selectorAllowed.map((e) => e.block)).toEqual([SBP_PREPARED]);
+	});
+
+	it("back-fills a condition's setup logged in an earlier chunk than its Granted, so condition_state lists setMetadata", async () => {
+		const { client, calls } = mockChain();
+		const state0 = discover(decoded(before(SBP_PREPARED)));
+		const stored: TimedEvent[] = [];
+		// Chunk 1 holds the prepare (and the condition's SelectorAllowed); chunk 2 the Granted.
+		const chunk1 = await fetchChunk(client, { fromBlock: SBP_PREPARED, toBlock: SBP_PREPARED + 1, head: HEAD, watch: watchAddresses(state0) });
+		const first = await discoverChunk(client, state0, chunk1, HEAD);
+		expect(first.discovery.watch.has(EXECUTE_CONDITION)).toBe(false);
+		expect(first.events.some((e) => e.address === EXECUTE_CONDITION)).toBe(false);
+		stored.push(...first.events);
+
+		const chunk2 = await fetchChunk(client, { fromBlock: SBP_PREPARED + 2, toBlock: SBP_GRANTED, head: HEAD, watch: watchAddresses(first.discovery) });
+		const fetchesBefore = getLogs(calls).length;
+		const second = await discoverChunk(client, first.discovery, chunk2, HEAD);
+		expect(second.added.map((e) => [e.address, e.role])).toContainEqual([EXECUTE_CONDITION, "condition"]);
+		// The back-fill asked for the condition only, from the DAO's creation block.
+		const backfill = getLogs(calls).slice(fetchesBefore).filter((f) => f.address.includes(EXECUTE_CONDITION));
+		expect(backfill.length).toBeGreaterThanOrEqual(2);
+		for (const filter of backfill) expect(filter.address).toEqual([EXECUTE_CONDITION]);
+		expect(Math.min(...backfill.map((f) => Number(f.fromBlock)))).toBe(DAO_CREATION_BLOCK);
+		expect(Math.max(...backfill.map((f) => Number(f.toBlock)))).toBe(SBP_GRANTED);
+		const selectorAllowed = second.events.filter((e) => e.name === "SelectorAllowed" && e.address === EXECUTE_CONDITION);
+		expect(selectorAllowed.map((e) => e.block)).toEqual([SBP_PREPARED]);
+		stored.push(...second.events);
+
+		// End to end: the permission SBP executes under carries the condition's state.
+		const rows = derivePermissions(stored, actionTargets(discoveredTargets(second.discovery)));
+		const guarded = rows.filter((row) => row.condition_addr === EXECUTE_CONDITION);
+		expect(guarded.length).toBe(1);
+		const conditionState = JSON.parse(guarded[0]!.condition_state as string) as { selectors: { selector: string }[] };
+		expect(conditionState.selectors.map((s) => s.selector)).toEqual([toFunctionSelector("setMetadata(bytes)")]);
 	});
 });
 
