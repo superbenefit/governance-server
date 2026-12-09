@@ -199,7 +199,9 @@ export async function fetchCid(cid: string, options: FetchMetadataOptions): Prom
 
 /**
  * Fetches every CID in `cids` that is not yet in `metadata`, stores the
- * verified ones as fetched and records the undecodable ones with NULL json.
+ * verified ones as fetched (marking the derived tables stale, a durable
+ * rebuild trigger) and records the undecodable ones with NULL json (no
+ * content, so nothing to rebuild).
  * CIDs already in `metadata` (either way) are not requested again.
  */
 export async function fetchMetadata(db: D1Database, cids: Iterable<string>, options: FetchMetadataOptions): Promise<MetadataReport> {
@@ -226,7 +228,13 @@ export async function fetchMetadata(db: D1Database, cids: Iterable<string>, opti
 			report.undecodable.push(entry);
 			continue;
 		}
-		await db.prepare("INSERT OR IGNORE INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, outcome.text, now()).run();
+		// Stored with `rebuild_version = 0` in one batch, as a chunk's events
+		// are, so a run that dies before its rebuild still rebuilds next run
+		// and the archive step never freezes the row the metadata missed.
+		await db.batch([
+			db.prepare("INSERT OR IGNORE INTO metadata (cid, json, fetched_at) VALUES (?, ?, ?)").bind(cid, outcome.text, now()),
+			db.prepare("UPDATE sync_state SET rebuild_version = 0"),
+		]);
 		stored.add(cid);
 		report.stored.push(cid);
 	}

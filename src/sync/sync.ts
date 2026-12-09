@@ -15,7 +15,9 @@
 //     durable: a run that dies between a chunk and its rebuild leaves the
 //     version at 0 and the next run rebuilds. The rebuild (apply.ts) replaces
 //     the derived tables and the open proposals, and writes the code's
-//     version, in its own single batch.
+//     version, in its own single batch. Storing a metadata row sets
+//     `rebuild_version = 0` in the same batch too (ipfs.ts), so new metadata
+//     is as durable a trigger as new events.
 //  5. Archive (archive.ts), only once the cursor has reached `F`: a run that
 //     is still backfilling skips it.
 //  6. ENS names (ens.ts).
@@ -241,9 +243,10 @@ export async function sync(env: Pick<Env, "DB" | "RPC_URLS" | "IPFS_GATEWAYS">, 
 		);
 		summary.metadata_stored = metadata.stored.length;
 		summary.metadata_pending = metadata.pending.length;
+		if (metadata.newMetadata) storedVersion = 0;
 
 		// 4. Rebuild: the derived tables and the open proposals.
-		if (storedVersion < rebuildVersion || metadata.newMetadata) {
+		if (storedVersion < rebuildVersion) {
 			await step("rebuild", async () => {
 				const [events, stored, archived] = await Promise.all([loadEvents(db), loadMetadata(db), loadArchived(db)]);
 				const derived = derive(events, stored, archived);

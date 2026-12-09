@@ -311,6 +311,42 @@ describe("rebuild triggers", () => {
 		expect(next.summary).toMatchObject({ events: 0, rebuilt: true });
 		expect(await count("plugins")).toBeGreaterThan(0);
 	});
+
+	it("storing metadata marks the derived tables stale in the same batch, so a crash before the rebuild still rebuilds before anything is archived", async () => {
+		const F = LAST + 100;
+		await synced(F, false);
+		const db = new Proxy(env.DB, {
+			get(target, key) {
+				if (key === "prepare") {
+					return (sql: string) => {
+						if (sql.startsWith("SELECT cid, json FROM metadata")) throw new Error("D1 unavailable");
+						return target.prepare(sql);
+					};
+				}
+				const value = Reflect.get(target, key);
+				return typeof value === "function" ? value.bind(target) : value;
+			},
+		});
+		const title = async (cid: string) =>
+			(await env.DB.prepare("SELECT title FROM proposals WHERE metadata_cid = ?").bind(cid).first<{ title: string | null }>())?.title ?? null;
+		expect(await title(GCP_1_CID)).toBeNull();
+		const mock = mockChain({ F: F + 1, ipfs: true });
+		const crashed = await sync({ ...env, DB: db }, { fetch: mock.fetch, now: () => NOW, log: () => {} });
+		expect(crashed).toMatchObject({ outcome: "failed", rebuilt: false, error: "rebuild: D1 unavailable" });
+		expect(await title(GCP_1_CID)).toBeNull();
+		expect(crashed.metadata_stored).toBeGreaterThan(0);
+		expect(await state()).toMatchObject({ rebuild_version: 0 });
+
+		const next = await run({ F: F + 2, ipfs: true });
+		expect(next.summary).toMatchObject({ outcome: "synced", events: 0, metadata_stored: 0, rebuilt: true });
+		expect(await title(GCP_1_CID)).not.toBeNull();
+		// Every proposal archived with verified metadata was archived after the rebuild that read it.
+		const frozen = await env.DB.prepare(
+			"SELECT p.slug FROM proposals p JOIN metadata m ON m.cid = p.metadata_cid WHERE p.status <> 'OPEN' AND m.json IS NOT NULL AND p.title IS NULL",
+		).all();
+		expect(frozen.results).toEqual([]);
+		expect(next.summary.archived).toBeGreaterThan(0);
+	});
 });
 
 describe("last_run_at and last_error", () => {
