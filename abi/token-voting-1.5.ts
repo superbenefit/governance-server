@@ -218,19 +218,6 @@ export const abi = [
 	},
 	{
 		"type": "function",
-		"name": "execute",
-		"inputs": [
-			{
-				"name": "_proposalId",
-				"type": "uint256",
-				"internalType": "uint256"
-			}
-		],
-		"outputs": [],
-		"stateMutability": "nonpayable"
-	},
-	{
-		"type": "function",
 		"name": "getProposal",
 		"inputs": [
 			{

@@ -184,40 +184,6 @@ export const abi = [
 	},
 	{
 		"type": "function",
-		"name": "hasPermission",
-		"inputs": [
-			{
-				"name": "_where",
-				"type": "address",
-				"internalType": "address"
-			},
-			{
-				"name": "_who",
-				"type": "address",
-				"internalType": "address"
-			},
-			{
-				"name": "_permissionId",
-				"type": "bytes32",
-				"internalType": "bytes32"
-			},
-			{
-				"name": "_data",
-				"type": "bytes",
-				"internalType": "bytes"
-			}
-		],
-		"outputs": [
-			{
-				"name": "",
-				"type": "bool",
-				"internalType": "bool"
-			}
-		],
-		"stateMutability": "view"
-	},
-	{
-		"type": "function",
 		"name": "revoke",
 		"inputs": [
 			{

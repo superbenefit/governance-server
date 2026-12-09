@@ -7,9 +7,8 @@ import { describe, expect, it } from "vitest";
 // else fails this test.
 //
 // Events: §4 "Events decoded". Functions:
-// - state reads (§3, §4 step 6 and "Proposal status"): getProposal,
-//   hasSucceeded, execute (simulated), isListed, addresslistLength, getVotes,
-//   getPastVotes, totalSupply, hasPermission;
+// - state reads (§4 "Archiving"): TokenVoting getProposal and hasSucceeded,
+//   the only reads the plan makes (Admin and Multisig need none);
 // - actions the proposal-type rules name (§4 "Proposal type"): plugin
 //   install, update or uninstall (applyInstallation, applyUpdate,
 //   applyUninstallation); grant, revoke; an upgrade (upgradeTo,
@@ -20,7 +19,7 @@ import { describe, expect, it } from "vitest";
 const PLAN_NAMES: Record<string, { events: string[]; functions: string[] }> = {
 	"dao-1.4.ts": {
 		events: ["Granted", "Revoked", "MetadataSet", "Executed", "NewURI"],
-		functions: ["hasPermission", "grant", "revoke", "setMetadata", "setDaoURI", "upgradeTo", "upgradeToAndCall"],
+		functions: ["grant", "revoke", "setMetadata", "setDaoURI", "upgradeTo", "upgradeToAndCall"],
 	},
 	"plugin-setup-processor-1.4.ts": {
 		events: ["InstallationPrepared", "InstallationApplied", "UpdateApplied", "UninstallationApplied"],
@@ -43,11 +42,6 @@ const PLAN_NAMES: Record<string, { events: string[]; functions: string[] }> = {
 			"MultisigSettingsUpdated",
 		],
 		functions: [
-			"getProposal",
-			"hasSucceeded",
-			"execute",
-			"isListed",
-			"addresslistLength",
 			"addAddresses",
 			"removeAddresses",
 			"updateMultisigSettings",
@@ -70,7 +64,6 @@ const PLAN_NAMES: Record<string, { events: string[]; functions: string[] }> = {
 		functions: [
 			"getProposal",
 			"hasSucceeded",
-			"execute",
 			"updateVotingSettings",
 			"updateMinApprovals",
 			"setMetadata",
@@ -80,7 +73,7 @@ const PLAN_NAMES: Record<string, { events: string[]; functions: string[] }> = {
 	},
 	"governance-erc20-1.5.ts": {
 		events: ["Transfer", "DelegateChanged", "DelegateVotesChanged"],
-		functions: ["getVotes", "getPastVotes", "totalSupply", "mint", "transfer"],
+		functions: ["mint", "transfer"],
 	},
 	"execute-selector-condition-1.1.ts": {
 		events: ["SelectorAllowed", "SelectorDisallowed", "NativeTransfersAllowed", "NativeTransfersDisallowed"],

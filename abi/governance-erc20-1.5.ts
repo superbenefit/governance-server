@@ -82,49 +82,6 @@ export const abi = [
 	},
 	{
 		"type": "function",
-		"name": "getPastVotes",
-		"inputs": [
-			{
-				"name": "account",
-				"type": "address",
-				"internalType": "address"
-			},
-			{
-				"name": "timepoint",
-				"type": "uint256",
-				"internalType": "uint256"
-			}
-		],
-		"outputs": [
-			{
-				"name": "",
-				"type": "uint256",
-				"internalType": "uint256"
-			}
-		],
-		"stateMutability": "view"
-	},
-	{
-		"type": "function",
-		"name": "getVotes",
-		"inputs": [
-			{
-				"name": "account",
-				"type": "address",
-				"internalType": "address"
-			}
-		],
-		"outputs": [
-			{
-				"name": "",
-				"type": "uint256",
-				"internalType": "uint256"
-			}
-		],
-		"stateMutability": "view"
-	},
-	{
-		"type": "function",
 		"name": "mint",
 		"inputs": [
 			{
@@ -140,19 +97,6 @@ export const abi = [
 		],
 		"outputs": [],
 		"stateMutability": "nonpayable"
-	},
-	{
-		"type": "function",
-		"name": "totalSupply",
-		"inputs": [],
-		"outputs": [
-			{
-				"name": "",
-				"type": "uint256",
-				"internalType": "uint256"
-			}
-		],
-		"stateMutability": "view"
 	},
 	{
 		"type": "function",

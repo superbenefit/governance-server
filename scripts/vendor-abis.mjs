@@ -25,7 +25,7 @@ const TARGETS = [
 		name: "daoAbi",
 		path: "abi/osx/v1.4.0/DAO.json",
 		events: ["Granted", "Revoked", "MetadataSet", "Executed", "NewURI"],
-		functions: ["hasPermission", "grant", "revoke", "setMetadata", "setDaoURI", "upgradeTo", "upgradeToAndCall"],
+		functions: ["grant", "revoke", "setMetadata", "setDaoURI", "upgradeTo", "upgradeToAndCall"],
 	},
 	{
 		file: "plugin-setup-processor-1.4.ts",
@@ -58,11 +58,6 @@ const TARGETS = [
 			"MultisigSettingsUpdated",
 		],
 		functions: [
-			"getProposal",
-			"hasSucceeded",
-			"execute",
-			"isListed",
-			"addresslistLength",
 			"addAddresses",
 			"removeAddresses",
 			"updateMultisigSettings",
@@ -88,7 +83,6 @@ const TARGETS = [
 		functions: [
 			"getProposal",
 			"hasSucceeded",
-			"execute",
 			"updateVotingSettings",
 			"updateMinApprovals",
 			"setMetadata",
@@ -101,7 +95,7 @@ const TARGETS = [
 		name: "governanceErc20Abi",
 		path: "abi/token-voting/v1.5/GovernanceERC20.json",
 		events: ["Transfer", "DelegateChanged", "DelegateVotesChanged"],
-		functions: ["getVotes", "getPastVotes", "totalSupply", "mint", "transfer"],
+		functions: ["mint", "transfer"],
 	},
 	{
 		file: "execute-selector-condition-1.1.ts",
