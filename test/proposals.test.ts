@@ -126,6 +126,26 @@ describe("numbering", () => {
 		expect(renamed.proposals.map((p) => p.slug)).toEqual(["GCP-1", "GCP-2"]);
 	});
 
+	it("never gives an open proposal a slug an archived proposal holds, even one archived later in the sequence", () => {
+		// GCP and SBP share a prefix. SBP's metadata was pending (address prefix)
+		// while GCP's 100 and 300 were archived as GCP-1 and GCP-2; SBP's 200,
+		// created between them, is still open when its prefix becomes GCP.
+		const events = [created(GCP, 100n, { block: 10 }), created(SBP, 200n, { block: 20 }), created(GCP, 300n, { block: 30 }), created(SBP, 400n, { block: 40 })];
+		const archived = [
+			{ plugin: GCP, proposal_id: "100", slug: "GCP-1" },
+			{ plugin: GCP, proposal_id: "300", slug: "GCP-2" },
+		];
+		const plugins: ProposalSources["plugins"] = [
+			{ address: GCP, slug: "GCP" },
+			{ address: SBP, slug: "GCP" },
+		];
+		const { proposals } = deriveProposals(events, { ...SOURCES, plugins, archived });
+		expect(proposals.map((p) => [p.slug, p.proposal_id])).toEqual([
+			["GCP-3", "200"],
+			["GCP-4", "400"],
+		]);
+	});
+
 	it("ignores a ProposalCreated from an address that is not a discovered plugin", () => {
 		const { proposals } = deriveProposals([created(B, 1n, { block: 5 }), created(GCP, 1n, { block: 6 })], SOURCES);
 		expect(proposals.map((p) => p.slug)).toEqual(["GCP-1"]);

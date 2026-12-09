@@ -22,6 +22,9 @@
 //   rebuild after the metadata arrives renames it. Numbering counts every
 //   plugin sharing a prefix together, so two plugins with the same prefix
 //   (two Admin plugins, say) never produce the same slug.
+//   An open proposal never takes a number an archived proposal holds: when
+//   a plugin's prefix changes from its address after another plugin's later
+//   proposals of that prefix were archived, those numbers are skipped.
 // - An open row's `status` is OPEN; `tally` and `executed_tx` are NULL (the
 //   archive step writes them). `proposer` is ProposalCreated's `creator`,
 //   lowercase; `created_tx` and `created_log_index` are its log.
@@ -184,6 +187,7 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 	const prefixOf = new Map(sources.plugins.map((p) => [p.address.toLowerCase(), p.slug ?? p.address.toLowerCase()]));
 	const admins = new Set(sources.plugins.filter((p) => p.kind === "admin").map((p) => p.address.toLowerCase()));
 	const archived = new Map((sources.archived ?? []).map((a) => [key(a.plugin, a.proposal_id), a.slug]));
+	const taken = new Set(archived.values());
 
 	const proposals = new Map<string, ProposalRow>();
 	const seen = new Set<string>();
@@ -206,7 +210,11 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 			counters.set(archivedPrefix, Math.max(counters.get(archivedPrefix) ?? 0, n));
 			continue;
 		}
-		const number = (counters.get(prefix) ?? 0) + 1;
+		// Skip numbers an archived proposal already holds: one archived after a
+		// later proposal of a plugin whose prefix was still its address.
+		let number = counters.get(prefix) ?? 0;
+		do number++;
+		while (taken.has(`${prefix}-${number}`));
 		counters.set(prefix, number);
 		const cid = sources.metadataCid(String(args.metadata));
 		const content = sources.metadataObject(cid);
