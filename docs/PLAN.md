@@ -347,7 +347,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 
 **Server**
 
-1. Bring the existing server to this plan. A D1 migration `0002` drops the `proposal_reads` table and the `cursor_hash`, `synced_at`, `lease_until`, `checks_pending`, `executable` and `read_block` columns; adds `last_run_at`, `proposals.proposer` and `proposals.created_log_index`; replaces `activities.proposal_slug` with `plugin` and `proposal_id`; and allows a null `metadata.json`. Delete `src/sync/multicall.ts` and `src/sync/checks.ts`, remove `asOf` from every handler and from `openapi.json`, and set the cron to `0 */12 * * *` (§2 settings).
+1. Bring the existing server to this plan. The schema drops the `proposal_reads` table and the `cursor_hash`, `synced_at`, `lease_until`, `checks_pending`, `executable` and `read_block` columns; adds `last_run_at`, `proposals.proposer` and `proposals.created_log_index`; replaces `activities.proposal_slug` with `plugin` and `proposal_id`; and allows a null `metadata.json`. `governance-db` was never migrated, so these changes are part of the one initial migration, `0001_initial.sql`. Delete `src/sync/multicall.ts` and `src/sync/checks.ts`, remove `asOf` from every handler and from `openapi.json`, and set the cron to `0 */12 * * *` (§2 settings).
 2. RPC layer: provider list with capabilities and fallback, finalized pin, adaptive chunked `getLogs`.
 3. Trimmed ABIs and event decoding (§4 event table).
 4. Discovery: the watch list from PluginSetupProcessor and `Granted` events, plugin identification, unsupported builds.
