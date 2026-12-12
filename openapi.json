@@ -58,6 +58,11 @@
             "format": "uri",
             "description": "Extension: the sync status document."
           },
+          "documentsURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the governance documents."
+          },
           "homepage": {
             "type": "string",
             "format": "uri",
@@ -74,6 +79,7 @@
           "contractsURI",
           "bodiesURI",
           "statusURI",
+          "documentsURI",
           "homepage"
         ]
       },
@@ -736,6 +742,69 @@
           "activities"
         ]
       },
+      "Documents": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "repository": {
+            "type": "string",
+            "format": "uri",
+            "description": "The governance repository on GitHub."
+          },
+          "commit": {
+            "type": "string",
+            "description": "The commit the documents came from; omitted before the first load."
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            },
+            "description": "Sorted by path; empty before the first load."
+          }
+        },
+        "required": [
+          "@context",
+          "repository",
+          "documents"
+        ]
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path in the governance repository.",
+            "example": "policies/metagovernance/voting-policy.md"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "frontmatter": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The document's whole front matter, title and description included."
+          },
+          "body": {
+            "type": "string",
+            "description": "The Markdown after the front matter. Links between documents are relative repository paths."
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "frontmatter",
+          "body"
+        ]
+      },
       "Contracts": {
         "type": "object",
         "properties": {
@@ -1074,6 +1143,24 @@
             },
             "description": "`Proposal type:` declarations that are not DAOIP-4 values; ignored."
           },
+          "documents": {
+            "type": "object",
+            "properties": {
+              "commit": {
+                "type": "string",
+                "description": "The governance repository commit of the served documents; omitted before the first load."
+              },
+              "checked_at": {
+                "type": "integer",
+                "description": "When the documents were last checked, Unix seconds; omitted before the first check."
+              },
+              "error": {
+                "type": "string",
+                "description": "The last check's error, or a site rebuild request that failed; omitted when there is none."
+              }
+            },
+            "description": "The governance documents' load (/api/v1/documents)."
+          },
           "registration": {
             "type": "object",
             "properties": {
@@ -1102,6 +1189,7 @@
           "unsupported_plugins",
           "untyped_proposals",
           "invalid_type_declarations",
+          "documents",
           "registration"
         ]
       }
@@ -1278,6 +1366,33 @@
               "text/markdown": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents": {
+      "get": {
+        "summary": "The governance documents",
+        "responses": {
+          "200": {
+            "description": "Extension: the agreements, policies, proposal templates and guides of the governance repository, as Markdown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Documents"
                 }
               }
             }

@@ -22,6 +22,7 @@ const ROUTES = [
 	"/api/v1/governance.md",
 	"/api/v1/bodies",
 	"/api/v1/status",
+	"/api/v1/documents",
 	"/api/v1/proposals/{slug}",
 	"/api/v1/openapi.json",
 ];
@@ -78,7 +79,7 @@ describe("GET /api/v1/openapi.json", () => {
 		expect(post.status).toBe(405);
 	});
 
-	it("describes all ten §6 routes, each as GET", () => {
+	it("describes all eleven §6 routes, each as GET", () => {
 		const document = JSON.parse(committed) as { openapi: string; paths: Record<string, Record<string, unknown>> };
 		expect(document.openapi).toBe("3.1.0");
 		expect(Object.keys(document.paths).sort()).toEqual([...ROUTES].sort());

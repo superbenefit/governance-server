@@ -1,6 +1,6 @@
 # Governance Server
 
-SuperBenefit's governance server: a Cloudflare Worker that syncs the `sb.dao.eth` Aragon DAO from Ethereum into D1 every 12 hours and serves it as a read-only, [DAOIP-2](https://github.com/metagov/daostar/blob/main/DAOIPs/daoip-2.md) compliant JSON API.
+SuperBenefit's governance server: a Cloudflare Worker that syncs the `sb.dao.eth` Aragon DAO from Ethereum into D1 every 12 hours, loads the governance repository's documents on every push, and serves both as a read-only, [DAOIP-2](https://github.com/metagov/daostar/blob/main/DAOIPs/daoip-2.md) compliant JSON API.
 
 The API is at `https://governance.superbenefit.org/api/v1`, and the daoURI is `https://governance.superbenefit.org/api/v1/dao`. The governance site ([governance-site](https://github.com/superbenefit/governance-site)) reads it through a service binding.
 
@@ -20,10 +20,13 @@ All routes are GET (HEAD is answered too) and read D1 only.
 | `/api/v1/contracts` | The DAO's contracts |
 | `/api/v1/governance.md` | The governance bodies and their permissions, in Markdown |
 | `/api/v1/bodies` | Each governance body with its settings and permissions |
-| `/api/v1/status` | Sync health, untyped proposals and daoURI registration |
+| `/api/v1/status` | Sync health, document loading, untyped proposals and daoURI registration |
+| `/api/v1/documents` | The governance documents (agreements, policies, proposal templates, guides) from the governance repository, in Markdown |
 | `/api/v1/openapi.json` | The OpenAPI document, generated from the route schemas |
 
 Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if-error=86400`.
+
+`POST /api/v1/hooks/github` receives the governance repository's push webhook. On a push to `main` the Worker loads that commit's documents, and when they change it asks the governance site to rebuild through its deploy hook. The cron run loads `main` too, in case a delivery is missed.
 
 ## Layout
 
@@ -32,6 +35,7 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | `src/index.ts` | Worker entry point: `fetch` (API) and `scheduled` (sync) |
 | `src/api/` | One module per route |
 | `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS |
+| `src/documents/` | Loading the governance documents, and the GitHub webhook |
 | `abi/` | Trimmed Aragon ABIs and the mainnet address book |
 | `data/snapshot.json` | The retired Snapshot space (`superbenefit.eth`), served as the `1-L` … `16-L` proposals |
 | `scripts/` | OpenAPI generation, ABI vendoring and the one-off Snapshot export |
@@ -56,6 +60,8 @@ After changing `wrangler.jsonc`, run `npm run cf-typegen` and commit `worker-con
 
 ## Configuration and deploy
 
-The Worker has no secrets. Its configuration is the plain `vars` in `wrangler.jsonc`: `RPC_URLS` and `IPFS_GATEWAYS` (comma-separated, in order of preference), and `PUBLIC_URL` and `SITE_URL`, both `https://governance.superbenefit.org`.
+Its configuration is the plain `vars` in `wrangler.jsonc`: `RPC_URLS` and `IPFS_GATEWAYS` (comma-separated, in order of preference), `PUBLIC_URL` and `SITE_URL`, both `https://governance.superbenefit.org`, and `GOVERNANCE_REPO`, `superbenefit/governance`.
+
+It needs two Worker secrets, and a deploy fails without them: `GITHUB_WEBHOOK_SECRET`, the secret of the governance repository's webhook (content type `application/json`, push events, URL `https://governance.superbenefit.org/api/v1/hooks/github`), and `SITE_DEPLOY_HOOK`, the URL of the governance site's Workers Builds deploy hook.
 
 Workers Builds deploys the `main` branch and uploads a preview version for every other branch. Domains and routes are set in the Cloudflare dashboard: the API is reached through the Worker route `governance.superbenefit.org/api/*`, and the governance site's Worker serves every other path on that hostname.

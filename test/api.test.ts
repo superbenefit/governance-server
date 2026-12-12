@@ -35,7 +35,7 @@ const ADMIN = "0x2333d0ffd18b4672418b2649753cf04c11e7c6d2";
 const GCP = "0x05e781bda6365d97bf80bf053e39d9490d1e6020";
 const SPRB = "0x55f4a38deb10823ebcd01433df4ed037733c2268";
 
-const URI_FIELDS = ["membersURI", "proposalsURI", "activityLogURI", "governanceURI", "contractsURI", "bodiesURI", "statusURI"] as const;
+const URI_FIELDS = ["membersURI", "proposalsURI", "activityLogURI", "governanceURI", "contractsURI", "bodiesURI", "statusURI", "documentsURI"] as const;
 
 async function request(path: string, init?: RequestInit, bindings: Env = env): Promise<Response> {
 	const ctx = createExecutionContext();
@@ -107,7 +107,7 @@ describe("GET /api/v1/dao", () => {
 	it("uses none of the names the DAOIPs reserve on the daoURI document", async () => {
 		const { body } = await getJson("/api/v1/dao");
 		for (const field of RESERVED_DAO_FIELDS) expect(body).not.toHaveProperty(field);
-		// The only fields ending in URI are the five standard ones and our two extensions.
+		// The only fields ending in URI are the five standard ones and our three extensions.
 		expect(Object.keys(body).filter((key) => key.endsWith("URI")).sort()).toEqual([...URI_FIELDS].sort());
 	});
 

@@ -1,16 +1,20 @@
-// Worker entry point (docs/PLAN.md §6): the read-only API and the cron sync.
+// Worker entry point (docs/PLAN.md §6): the read-only API, the governance
+// repository's webhook, and the cron: the chain sync and the documents check.
 
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { activityHandler, activityRoute } from "./api/activity";
 import { bodiesHandler, bodiesRoute } from "./api/bodies";
 import { contractsHandler, contractsRoute } from "./api/contracts";
 import { daoHandler, daoRoute } from "./api/dao";
+import { documentsHandler, documentsRoute } from "./api/documents";
 import { governanceHandler, governanceRoute } from "./api/governance";
 import { type ApiEnv, errorResponse, shared } from "./api/http";
 import { membersHandler, membersRoute } from "./api/members";
 import { openapiHandler, openapiRoute } from "./api/openapi";
 import { proposalHandler, proposalHook, proposalRoute, proposalsHandler, proposalsRoute } from "./api/proposals";
 import { statusHandler, statusRoute } from "./api/status";
+import { ingestDocuments } from "./documents/ingest";
+import { handleWebhook, WEBHOOK_PATH } from "./documents/webhook";
 import { sync } from "./sync/sync";
 
 /**
@@ -27,6 +31,7 @@ app.openapi(proposalsRoute, proposalsHandler);
 app.openapi(proposalRoute, proposalHandler, proposalHook);
 app.openapi(activityRoute, activityHandler);
 app.openapi(governanceRoute, governanceHandler);
+app.openapi(documentsRoute, documentsHandler);
 app.openapi(contractsRoute, contractsHandler);
 app.openapi(bodiesRoute, bodiesHandler);
 app.openapi(statusRoute, statusHandler);
@@ -40,12 +45,16 @@ app.onError((error) => {
 
 export default {
 	fetch(request, env, ctx): Promise<Response> {
+		// The webhook is the one route that takes a POST, so it bypasses the app.
+		if (new URL(request.url).pathname === WEBHOOK_PATH) return handleWebhook(request, env, ctx);
 		return Promise.resolve(app.fetch(request, env, ctx));
 	},
 
-	// §4: one sync() per cron tick. sync() never throws; it records failures
-	// in sync_state.last_error and its log line.
-	async scheduled(_controller, env, _ctx): Promise<void> {
-		await sync(env);
+	// §4: each cron tick runs one sync() and, alongside it, one documents
+	// check, the fallback for a missed webhook delivery. They write different
+	// sync_state columns. Neither throws; each records its failures in
+	// sync_state and its log line.
+	async scheduled(_controller, env, ctx): Promise<void> {
+		await Promise.all([sync(env), ingestDocuments(env, { purge: (tags) => ctx.cache?.purge({ tags }) ?? Promise.resolve() })]);
 	},
 } satisfies ExportedHandler<Env>;

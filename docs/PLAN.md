@@ -23,7 +23,7 @@ The site reads the server through Astro **live collections**: one loader module 
 | R3 | **Proposals** from Aragon and from the retired Snapshot space, each with its **proposal type** (the DAOIP-4 categories the Proposal Policy adopts). An **open** proposal shows its basic information, who can vote, and a link to vote. A **finished** proposal shows its final record: outcome, final tally, votes or approvals, actions and metadata. |
 | R4 | **Evidence:** every on-chain record links to its transaction and log on Etherscan and Blockscout. |
 | R5 | **Act:** each Aragon proposal links to its page in the Aragon app, where voting happens for now. |
-| R6 | Agreements and policies, from the site's git submodule (as today). |
+| R6 | **Documents:** the agreements, policies, proposal templates and guides of the governance repository, loaded into the server and served by the API; the site builds its pages from them. |
 | R7 | **Public API:** the same data as a read-only, **DAOIP-2 compliant** API (DAOstar's "DAO API"), for the site and for any other DAO tool. |
 | R8 | Pages render fully **without JavaScript**. |
 
@@ -40,18 +40,24 @@ The site reads the server through Astro **live collections**: one loader module 
 ```
  Ethereum (keyless public RPCs) · IPFS gateways · ENS
         │  cron every 12 h: sync()
+        │
+        │   GitHub superbenefit/governance: push webhook,
+        │   source archive of the pushed commit
         ▼
  governance-server   Worker: Hono + D1 · read-only JSON API /api/v1
+        │            documents loaded on each push (cron as fallback)
         │  service binding (fetch); Workers Cache, max-age 60 s + stale-if-error
+        │  deploy hook: rebuild the site when the documents change
         ▼
  governance-site     Worker: Astro 7 + Starlight
                      live collections → governance pages rendered on request,
                      cached by Astro route caching (Workers Cache, up to 12 h;
                      archived and legacy proposals long-term)
-                     agreements/policies prerendered from the submodule
+                     agreements/policies prerendered at build time from
+                     /api/v1/documents
 ```
 
-Two Workers, one D1 database, one Cron Trigger. No KV, R2, Queues, Durable Objects or Workflows. No secrets.
+Two Workers, one D1 database, one Cron Trigger. No KV, R2, Queues, Durable Objects or Workflows. Two secrets, both on the server: the governance repository webhook's secret and the site's deploy hook URL.
 
 The **API is the contract** between the two. The site never reads D1 or the chain.
 
@@ -59,7 +65,7 @@ The **API is the contract** between the two. The site never reads D1 or the chai
 
 **Why a plain cron and not Workflows:** a normal run is a handful of outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next run is the retry, so durable steps would add a primitive without removing any code.
 
-**Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, and plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document) and `SITE_URL`. The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
+**Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document), `SITE_URL` and `GOVERNANCE_REPO` (`superbenefit/governance`), and `"secrets": { "required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"] }`, so a deploy fails while either secret is missing. The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
 
 ---
 
@@ -178,7 +184,7 @@ Nothing on chain records the type, so it is resolved in this order and the sourc
 
 Admin proposals have no description and are always derived. Legacy Snapshot proposals follow the same order (a declaration line in their text, otherwise no type) and are never reported as untyped.
 
-**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with a `Proposal type:` line set to the category's commonest type (`treasury/grant`, `protocol/small-change`, `metagov/small-change`) with the category's other types listed beneath it on a line that begins `Other types:`, to swap in, so a proposal written from a template is always typed. The Proposal Policy links to them, and the site renders them with the rest of the submodule.
+**Templates.** The governance repository holds one proposal template per DAOIP-4 category under `proposals/templates/` (treasury, protocol, metagovernance), built on DAOIP-4's template sections. Each starts with a `Proposal type:` line set to the category's commonest type (`treasury/grant`, `protocol/small-change`, `metagov/small-change`) with the category's other types listed beneath it on a line that begins `Other types:`, to swap in, so a proposal written from a template is always typed. The Proposal Policy links to them, and the site renders them with the other documents (§4 Documents).
 
 ### Providers
 
@@ -198,6 +204,16 @@ Admin proposals have no description and are always derived. Legacy Snapshot prop
 
 `IPFS_GATEWAYS` is an ordered list: `ipfs.filebase.io`, then `gateway.pinata.cloud` (ipfs.io and dweb.link do not serve server-side requests). The hash check makes the gateway untrusted.
 
+### Documents
+
+`ingestDocuments()` loads the governance repository's published documents into D1 (R6).
+
+- **Triggers:** the repository's webhook (`POST /api/v1/hooks/github`, `push` events) loads the pushed commit of `main`; the `ping` GitHub sends when the webhook is created loads `main`. Each cron tick also loads `main`, alongside `sync()`, as the fallback for a missed delivery. The webhook checks GitHub's `X-Hub-Signature-256` HMAC against `GITHUB_WEBHOOK_SECRET`, answers at once and loads after the response (`ctx.waitUntil`).
+- **Source:** one download of GitHub's documented source archive (`https://github.com/<repo>/archive/<sha>.tar.gz`, or `refs/heads/main.tar.gz`), keyless, with a timeout and a 10 MB cap. The commit comes from the archive's pax header.
+- **Published set:** `index.md`, `agreements/**`, `policies/**`, `proposals/templates/*.md`, `CODE_OF_CONDUCT.md` and `CONTRIBUTING.md`, without `readme.md` files (maintainer notes). Each needs YAML front matter with a `title`; one invalid document fails the load.
+- **Write:** when the set's SHA-256 differs from the stored one, all rows are replaced in one `batch()`, so the API always serves one commit. Then the `documents` cache tag is purged (`ctx.cache.purge`) and the site's Workers Builds deploy hook (`SITE_DEPLOY_HOOK`) is called, so the site rebuilds from the new set. A hook call that fails stays pending and is retried by the next load.
+- **Failure:** the last good set stays; the error is recorded in `sync_state.documents_error` and shown on `/api/v1/status`. One log line per load.
+
 ### Snapshot
 
 The retired space (16 proposals, 101 votes) is static data and is served as such. A local script, `scripts/export-snapshot.ts`, is run once against Snapshot's API; its output, `data/snapshot.json`, is committed and bundled with the Worker. Nothing is entered by hand and nothing is stored in D1.
@@ -212,7 +228,7 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 
 | Table | Contents |
 |---|---|
-| `sync_state` | one row: `cursor_block`, `last_run_at`, `last_error`, `rebuild_version` |
+| `sync_state` | one row: `cursor_block`, `last_run_at`, `last_error`, `rebuild_version`; for the documents `documents_commit`, `documents_hash`, `documents_checked_at`, `documents_error`, `site_build_pending` |
 | `dao` | one row: `name`, `description`, `metadata_cid`, `dao_uri` (the on-chain value, from `NewURI`) |
 | `events` | `block`, `time`, `log_index`, `tx`, `address`, `name`, `args` (JSON), raw `topics` and `data`. PK `(block, log_index)`. |
 | `plugins` | `address`, `kind`, `build`, `slug`, `name`, `settings` (JSON), `metadata_cid`, `supported`, `installed_block`, `uninstalled_block`, `helpers` (JSON) |
@@ -222,8 +238,9 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
 | `metadata` | `cid`, `json` (null when undecodable), `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
+| `documents` | `path` (in the governance repository), `title`, `description`, `frontmatter` (JSON), `body` (Markdown); replaced as one set (§4 Documents) |
 
-`dao`, `plugins`, `members`, `permissions` and the open rows of `proposals` are rebuilt from `events` and `metadata`, replaced in one `batch()`. Archived `proposals` rows and `activities` are written once and never rebuilt. D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
+`dao`, `plugins`, `members`, `permissions` and the open rows of `proposals` are rebuilt from `events` and `metadata`, replaced in one `batch()`. Archived `proposals` rows and `activities` are written once and never rebuilt. Apart from `documents`, D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
 
 ---
 
@@ -233,7 +250,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 
 | Route | DAOIP-2 role | Returns |
 |---|---|---|
-| `GET /api/v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI` |
+| `GET /api/v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI`, `documentsURI` |
 | `GET /api/v1/members` | membersURI | `type: "DAO"`, `name`, `members: [{ id }]`, one entry per address |
 | `GET /api/v1/proposals` | proposalsURI | `proposals: [{ type: "proposal", id, name, contentURI, status, "proposal-type", calls }]`, Aragon and Snapshot |
 | `GET /api/v1/activity` | activityLogURI | `activities: [{ id, type: "activity", proposal: { type, id }, member: { id } }]`, for archived and Snapshot proposals |
@@ -241,6 +258,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 | `GET /api/v1/governance.md` | governanceURI | Markdown (`text/markdown`) |
 | `GET /api/v1/bodies` | extension (`bodiesURI`) | `bodies: [...]`: each governance body with its settings and permissions |
 | `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration |
+| `GET /api/v1/documents` | extension (`documentsURI`) | `documents: [{ path, title, description, frontmatter, body }]` with the `repository` and the loaded `commit` (§4 Documents) |
 | `GET /api/v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and, once archived, its activities |
 | `GET /api/v1/openapi.json` | extension | the OpenAPI document |
 
@@ -261,7 +279,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 - **Governance document:** generated from the same data: each body, its settings, its members count and its permissions in plain language, then links to the agreements and policies on the site (`SITE_URL`). It is the standard's human-readable counterpart to R1.
 - **Extensions** follow the spec's own rules, which invite them ("the choice of JSON-LD allows for easier extension"; "we encourage extensions of the Membership JSON-LD Schema"):
   - they are extra fields on the standard objects, never changes to a standard field;
-  - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI` and `statusURI` do exactly that; nothing else of ours ends in `URI`;
+  - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI`, `statusURI` and `documentsURI` do exactly that; nothing else of ours ends in `URI`;
   - no extension uses a name the DAOIPs define: `members`, `proposals`, `activityLog`, `governance`, `contracts` on the daoURI document (those would mean an embedded standard document), `attestationIssuersURI`, `grantPoolsURI`, `legalURI`, `taxURI`.
 - **Extension fields:**
   - daoURI: `homepage` (the site);
@@ -297,16 +315,19 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 **Cheap requests:** each handler is one or two D1 queries. The slug parameter is validated; responses are not re-validated at request time (they were validated when written). `openapi.json` is generated at build time (`npm run openapi`), committed, and served as a static module; CI fails if it is out of date.
 
-**Security:** `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials; one JSON error shape with no upstream details; no secrets.
+**Documents:** `/api/v1/documents` responses carry `Cache-Tag: documents`, which a load that changes the set purges before it asks the site to rebuild.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`.
+**Security:** the API is `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, and its only upstream call is the archive download, after the response.
+
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `webhook`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
 
 ---
 
 ## 7. Site (`governance-site`)
 
-- **Rebuild on Astro 7 + Starlight + `@astrojs/cloudflare`.** Keep the submodule, the domain and the design tokens. Drop the Snapshot loader, the custom sidebar and page frame, and the debug pages.
-- **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies). The adapter is configured with `session: false`, so it does not provision a KV namespace.
+- **Rebuild on Astro 7 + Starlight + `@astrojs/cloudflare`.** Keep the domain and the design tokens. Drop the Snapshot loader, the custom sidebar and page frame, and the debug pages.
+- **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`; Pagefind search needs it). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies). The adapter is configured with `session: false`, so it does not provision a KV namespace.
+- **Documents:** Starlight's `docs` collection uses a build-time content loader in `src/loaders/governance.ts` that reads `/api/v1/documents` once per build. Each entry keeps its repository path as its `filePath` under `src/content/docs/`, so Starlight's autogenerated sidebar groups work, and its Markdown is rendered with the site's processor, which rewrites links between documents to site pages. A build fails when the server is unreachable or serves no documents, so a bad build never replaces the live site. The server's deploy hook starts the build when the documents change (§4 Documents). The site has no submodule and reads no repository.
 - **Live collections** (`src/live.config.ts`): `bodies`, `proposals`, `members` and `activities`, mirroring the server's documents and all backed by one live loader, `src/loaders/governance.ts`.
   - The loader is the only code that knows the server. It calls the `GOVERNANCE` service binding (`import { env } from 'cloudflare:workers'`), or `GOVERNANCE_URL` in local dev.
   - `loadCollection` fetches the whole document and filters it in the loader (`getLiveCollection('proposals', { body: 'gcp', status: 'OPEN', type: 'treasury/grant' })`); the documents are small and cached. `loadEntry` fetches `/api/v1/proposals/{slug}` for a proposal and picks from the document for a body or member.
@@ -336,8 +357,10 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 | One RPC down | The next provider in `RPC_URLS` that can serve the request takes its place. |
 | A run fails (every provider fails, or a crash) | Events and cursor move together, so nothing half-applied remains; the next run resumes from the cursor. `last_error` is shown on `/api/v1/status`. |
 | IPFS down | "Metadata pending", retried each run; a finished proposal is archived once its own and its plugin's metadata are stored, and shows "Voting ended, final record pending" until then. |
-| Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`), across deploys. A route never requested before has nothing to fall back on and shows "data unavailable". Agreements and policies are static. |
+| Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`), across deploys. A route never requested before has nothing to fall back on and shows "data unavailable". Agreements and policies are prerendered; a site build that cannot read them fails and leaves the live site as it was. |
 | Unknown plugin or build | Listed on `/api/v1/status`; supported by adding its ABI and redeploying. |
+| Webhook delivery missed, or GitHub down | The documents stay as they are; the next cron tick loads `main`. The error is shown on `/api/v1/status`. |
+| Deploy hook fails | The documents are stored; the request stays pending and the next load (push or cron) asks again. |
 
 Failures are diagnosed from Workers Logs; each run logs one structured summary line.
 
@@ -387,7 +410,8 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 | API | DAOIP-2 (`daoip-2.md`, 2025-07-15): daoURI plus members, proposals, activity log, contracts and governance documents; complete lists; our data as extension fields |
 | Proposal types | DAOIP-4 `proposal-type`: declared in the description, else derived from actions, else omitted and reported |
 | Registration | on-chain `daoURI()` set by a General Circle proposal; no ENS record |
-| Server ↔ site | the same API over a service binding (`fetch`), read by Astro live collections through one loader |
+| Server ↔ site | the same API over a service binding (`fetch`), read by Astro live collections through one loader; documents read over HTTPS at build time |
+| Documents | loaded by the server from the governance repository on each push to `main` (webhook, cron fallback), served at `/api/v1/documents`; the site rebuilds through its deploy hook |
 | Caching | Workers Cache on both Workers; the server's shared across versions; site pages up to 12 hours, archived and legacy proposal pages 30 days |
 | Site rendering | static output; governance routes on demand in `<StarlightPage>`, cached with Astro route caching (`cacheCloudflare`) |
 | Snapshot | static: exported once to a committed JSON file and served from the bundle; slugs `1-L` … `16-L` |

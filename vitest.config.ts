@@ -10,7 +10,8 @@ export default defineConfig(async () => {
 		plugins: [
 			cloudflareTest({
 				wrangler: { configPath: "./wrangler.jsonc" },
-				miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+				// The two required secrets get test values.
+				miniflare: { bindings: { TEST_MIGRATIONS: migrations, GITHUB_WEBHOOK_SECRET: "test-webhook-secret", SITE_DEPLOY_HOOK: "https://deploy-hook.test/hook" } },
 			}),
 		],
 		test: {

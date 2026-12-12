@@ -25,12 +25,21 @@
 	"observability": {
 		"enabled": true
 	},
-	// Plain configuration only; this Worker has no secrets.
-	// List values are comma-separated, in order of preference.
+	// Plain configuration only. List values are comma-separated, in order of
+	// preference. GOVERNANCE_REPO is the GitHub repository (owner/name) whose
+	// documents are served at /api/v1/documents (docs/PLAN.md §4 Documents).
 	"vars": {
 		"RPC_URLS": "https://ethereum-rpc.publicnode.com,https://eth.api.pocket.network,https://rpc.mevblocker.io,https://ethereum.public.blockpi.network/v1/rpc/public",
 		"IPFS_GATEWAYS": "https://ipfs.filebase.io,https://gateway.pinata.cloud",
 		"PUBLIC_URL": "https://governance.superbenefit.org",
-		"SITE_URL": "https://governance.superbenefit.org"
+		"SITE_URL": "https://governance.superbenefit.org",
+		"GOVERNANCE_REPO": "superbenefit/governance"
+	},
+	// Set with `wrangler secret put` or in the dashboard; deploys fail while
+	// either is missing. GITHUB_WEBHOOK_SECRET is the governance repository
+	// webhook's secret, SITE_DEPLOY_HOOK the governance site's Workers Builds
+	// deploy hook URL for its production branch.
+	"secrets": {
+		"required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"]
 	}
 }
