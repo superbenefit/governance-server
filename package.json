@@ -16,7 +16,7 @@
   "dependencies": {
     "@hono/zod-openapi": "^1.6.4",
     "@ipld/dag-pb": "^4.2.0",
-    "hono": "^5.0.1",
+    "hono": "^5.0.2",
     "ipfs-unixfs": "^14.0.0",
     "multiformats": "^14.0.8",
     "sanitize-html": "^2.18.2",
