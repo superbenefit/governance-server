@@ -1,38 +1,61 @@
 # Governance Server
 
-SuperBenefit's governance server: a Cloudflare Worker that syncs the `sb.dao.eth` Aragon DAO from Ethereum into D1 and serves it as a read-only, DAOIP-2 compliant API.
+SuperBenefit's governance server: a Cloudflare Worker that syncs the `sb.dao.eth` Aragon DAO from Ethereum into D1 every 12 hours and serves it as a read-only, [DAOIP-2](https://github.com/metagov/daostar/blob/main/DAOIPs/daoip-2.md) compliant JSON API.
 
-The design is in [docs/PLAN.md](docs/PLAN.md), the single source of truth. This repository is being built in the plan's §9 order; for now it holds the scaffold: the Worker configuration, the D1 schema and the test setup.
+The API is at `https://governance.superbenefit.org/api/v1`, and the daoURI is `https://governance.superbenefit.org/api/v1/dao`. The governance site ([governance-site](https://github.com/superbenefit/governance-site)) reads it through a service binding.
+
+The design is in [docs/PLAN.md](docs/PLAN.md). Agent instructions are in [AGENTS.md](AGENTS.md).
+
+## API
+
+All routes are GET (HEAD is answered too) and read D1 only.
+
+| Route | Contents |
+|---|---|
+| `/api/v1/dao` | The daoURI document, linking every document below |
+| `/api/v1/members` | Members of each governance body |
+| `/api/v1/proposals` | Aragon proposals and the retired Snapshot space's proposals |
+| `/api/v1/proposals/{slug}` | One proposal with its full description, decoded actions and, once archived, its activity |
+| `/api/v1/activity` | Votes, approvals and executions of archived and Snapshot proposals |
+| `/api/v1/contracts` | The DAO's contracts |
+| `/api/v1/governance.md` | The governance bodies and their permissions, in Markdown |
+| `/api/v1/bodies` | Each governance body with its settings and permissions |
+| `/api/v1/status` | Sync health, untyped proposals and daoURI registration |
+| `/api/v1/openapi.json` | The OpenAPI document, generated from the route schemas |
+
+Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if-error=86400`.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `src/index.ts` | Worker entry point: `fetch` (API) and `scheduled` (sync) |
-| `src/api/` | One module per DAOIP-2 resource |
+| `src/api/` | One module per route |
 | `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS |
-| `src/db/` | D1 access |
-| `abi/` | Trimmed Aragon ABIs |
-| `data/` | Bundled static data (legacy Snapshot export) |
-| `scripts/` | One-off local scripts |
-| `migrations/` | D1 migrations (`governance-db`) |
-| `test/` | Vitest tests, run inside the Workers runtime; `test/fixtures/aragon/` holds real Aragon API responses |
+| `abi/` | Trimmed Aragon ABIs and the mainnet address book |
+| `data/snapshot.json` | The retired Snapshot space (`superbenefit.eth`), served as the `1-L` … `16-L` proposals |
+| `scripts/` | OpenAPI generation, ABI vendoring and the one-off Snapshot export |
+| `migrations/` | D1 migrations for `governance-db` |
+| `test/` | Vitest tests, run in the Workers runtime with the migrations applied |
 
 ## Development
 
+Node 26 (`.node-version`).
+
 ```bash
-npm install
+npm ci
 npm run typecheck   # checks worker-configuration.d.ts is current, then tsc
-npm test            # Vitest in the Workers runtime, with the migrations applied
+npm test            # Vitest in the Workers runtime
 npm run build       # bundles the Worker without deploying
 npm run openapi     # regenerates openapi.json from the route schemas
-npm run export-snapshot  # one-off: re-exports the retired Snapshot space to data/snapshot.json
 npm run dev         # local Worker with a local D1
 npm run db:migrate:local
 ```
 
-After changing `wrangler.jsonc`, run `npm run cf-typegen` and commit `worker-configuration.d.ts`.
-After changing a route or its schema, run `npm run openapi` and commit `openapi.json`, which `/api/v1/openapi.json` serves; CI fails when it is stale.
-`data/snapshot.json` is the retired Snapshot space (`superbenefit.eth`: 16 proposals, 101 votes), written by `scripts/export-snapshot.ts` against Snapshot's GraphQL API and never edited by hand; running the script again reproduces it byte for byte. The Worker serves it from the bundle as the `1-L` … `16-L` proposals and their votes, and never calls Snapshot.
+After changing `wrangler.jsonc`, run `npm run cf-typegen` and commit `worker-configuration.d.ts`. After changing a route or its schema, run `npm run openapi` and commit `openapi.json`.
 
-The Worker has no secrets. Its configuration is the plain `vars` in `wrangler.jsonc`; list values (`RPC_URLS`, `IPFS_GATEWAYS`) are comma-separated, in order of preference.
+## Configuration and deploy
+
+The Worker has no secrets. Its configuration is the plain `vars` in `wrangler.jsonc`: `RPC_URLS` and `IPFS_GATEWAYS` (comma-separated, in order of preference), and `PUBLIC_URL` and `SITE_URL`, both `https://governance.superbenefit.org`.
+
+Workers Builds deploys the `main` branch and uploads a preview version for every other branch. Domains and routes are set in the Cloudflare dashboard: the API is reached through the Worker route `governance.superbenefit.org/api/*`, and the governance site's Worker serves every other path on that hostname.
