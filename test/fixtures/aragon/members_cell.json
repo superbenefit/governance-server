@@ -1,0 +1,22 @@
+{
+    "metadata": {
+        "page": 1,
+        "pageSize": 50,
+        "totalPages": 1,
+        "totalRecords": 2
+    },
+    "data": [
+        {
+            "address": "0xCa363A9dc7A2b39F985524bEE7689D27929a8D41",
+            "metrics": null,
+            "firstActivity": null,
+            "lastActivity": null
+        },
+        {
+            "address": "0x92bdfD6E5471143B0fd315681939C9e79F7CE2f4",
+            "metrics": null,
+            "firstActivity": null,
+            "lastActivity": null
+        }
+    ]
+}

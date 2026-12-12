@@ -1,0 +1,1399 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SuperBenefit governance API",
+    "version": "1",
+    "description": "Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400."
+  },
+  "components": {
+    "schemas": {
+      "Dao": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "http://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DAO"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "membersURI": {
+            "type": "string",
+            "format": "uri"
+          },
+          "proposalsURI": {
+            "type": "string",
+            "format": "uri"
+          },
+          "activityLogURI": {
+            "type": "string",
+            "format": "uri"
+          },
+          "governanceURI": {
+            "type": "string",
+            "format": "uri"
+          },
+          "contractsURI": {
+            "type": "string",
+            "format": "uri"
+          },
+          "bodiesURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the governance bodies document."
+          },
+          "statusURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the sync status document."
+          },
+          "homepage": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the governance site."
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "membersURI",
+          "proposalsURI",
+          "activityLogURI",
+          "governanceURI",
+          "contractsURI",
+          "bodiesURI",
+          "statusURI",
+          "homepage"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer",
+                "example": 405
+              },
+              "code": {
+                "type": "string",
+                "example": "method_not_allowed"
+              },
+              "message": {
+                "type": "string",
+                "example": "Only GET and HEAD are allowed."
+              }
+            },
+            "required": [
+              "status",
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Members": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DAO"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "members"
+        ]
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CAIP-10 id, checksummed.",
+            "example": "eip155:1:0x0000000000000000000000000000000000000000"
+          },
+          "address": {
+            "type": "string",
+            "description": "Extension: the checksummed address."
+          },
+          "ensName": {
+            "type": "string",
+            "description": "Extension: the primary ENS name; omitted when there is none."
+          },
+          "memberships": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            },
+            "description": "Extension: one per body the address belongs to, in body order."
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "memberships"
+        ]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "CAIP-10 id of the body (plugin), as in /api/v1/bodies."
+          },
+          "role": {
+            "type": "string",
+            "description": "admin, signer or holder.",
+            "example": "signer"
+          },
+          "weight": {
+            "type": "string",
+            "description": "Token holders only: current voting power, decimal base units."
+          },
+          "balance": {
+            "type": "string",
+            "description": "Token holders only: token balance, decimal base units."
+          },
+          "delegate": {
+            "type": "string",
+            "description": "Token holders only: checksummed address the votes are delegated to; omitted when never delegated."
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "tx": {
+                "type": "string",
+                "description": "Transaction hash of the event that started the membership."
+              },
+              "logIndex": {
+                "type": "integer",
+                "description": "That event's log index in its block."
+              }
+            },
+            "required": [
+              "tx",
+              "logIndex"
+            ],
+            "description": "The event that made the address a member."
+          }
+        },
+        "required": [
+          "body",
+          "role",
+          "evidence"
+        ]
+      },
+      "Proposals": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DAO"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Proposal"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "proposals"
+        ]
+      },
+      "Proposal": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "proposal"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>."
+          },
+          "name": {
+            "type": "string",
+            "description": "The title; omitted while the metadata is pending."
+          },
+          "contentURI": {
+            "type": "string",
+            "description": "ipfs://<metadata CID>; for a legacy proposal its Snapshot page."
+          },
+          "status": {
+            "type": "string",
+            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
+            "example": "EXECUTED"
+          },
+          "proposal-type": {
+            "type": "string",
+            "description": "DAOIP-4 proposal type; omitted when unknown.",
+            "example": "metagov/small-change"
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallDataEVM"
+            }
+          },
+          "slug": {
+            "type": "string",
+            "description": "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.",
+            "example": "GCP-1"
+          },
+          "body": {
+            "type": "string",
+            "description": "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "aragon",
+              "snapshot"
+            ],
+            "description": "aragon (on chain) or snapshot (legacy, off chain)."
+          },
+          "proposalTypeSource": {
+            "type": "string",
+            "enum": [
+              "declared",
+              "derived"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "proposer": {
+            "type": "string",
+            "description": "The checksummed 0x address that created the proposal; omitted for a legacy proposal."
+          },
+          "tally": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score."
+          },
+          "startDate": {
+            "type": "integer",
+            "description": "Unix seconds."
+          },
+          "endDate": {
+            "type": "integer",
+            "description": "Unix seconds."
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "$ref": "#/components/schemas/LogRef"
+              },
+              "executed": {
+                "$ref": "#/components/schemas/LogRef"
+              }
+            },
+            "required": [
+              "created"
+            ],
+            "description": "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "aragon": {
+                "type": "string",
+                "description": "The proposal's page in the Aragon app (on-chain proposals)."
+              },
+              "snapshot": {
+                "type": "string",
+                "description": "The proposal's Snapshot page (legacy proposals)."
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "calls",
+          "slug",
+          "source",
+          "links"
+        ]
+      },
+      "CallDataEVM": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "CallDataEVM"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "call"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "The DAO's checksummed 0x address: the DAO executes the call."
+          },
+          "to": {
+            "type": "string",
+            "description": "The target's checksummed 0x address."
+          },
+          "value": {
+            "type": "string",
+            "description": "Wei, decimal."
+          },
+          "data": {
+            "type": "string",
+            "description": "Raw calldata, 0x hex."
+          }
+        },
+        "required": [
+          "type",
+          "operation",
+          "from",
+          "to",
+          "value",
+          "data"
+        ]
+      },
+      "LogRef": {
+        "type": "object",
+        "properties": {
+          "tx": {
+            "type": "string",
+            "description": "Transaction hash."
+          },
+          "logIndex": {
+            "type": "integer",
+            "description": "The log's index in its block."
+          }
+        },
+        "required": [
+          "tx"
+        ]
+      },
+      "ProposalDetail": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "proposal"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>."
+          },
+          "name": {
+            "type": "string",
+            "description": "The title; omitted while the metadata is pending."
+          },
+          "contentURI": {
+            "type": "string",
+            "description": "ipfs://<metadata CID>; for a legacy proposal its Snapshot page."
+          },
+          "status": {
+            "type": "string",
+            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
+            "example": "EXECUTED"
+          },
+          "proposal-type": {
+            "type": "string",
+            "description": "DAOIP-4 proposal type; omitted when unknown.",
+            "example": "metagov/small-change"
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallDataEVM"
+            }
+          },
+          "slug": {
+            "type": "string",
+            "description": "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.",
+            "example": "GCP-1"
+          },
+          "body": {
+            "type": "string",
+            "description": "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "aragon",
+              "snapshot"
+            ],
+            "description": "aragon (on chain) or snapshot (legacy, off chain)."
+          },
+          "proposalTypeSource": {
+            "type": "string",
+            "enum": [
+              "declared",
+              "derived"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "proposer": {
+            "type": "string",
+            "description": "The checksummed 0x address that created the proposal; omitted for a legacy proposal."
+          },
+          "tally": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score."
+          },
+          "startDate": {
+            "type": "integer",
+            "description": "Unix seconds."
+          },
+          "endDate": {
+            "type": "integer",
+            "description": "Unix seconds."
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "$ref": "#/components/schemas/LogRef"
+              },
+              "executed": {
+                "$ref": "#/components/schemas/LogRef"
+              }
+            },
+            "required": [
+              "created"
+            ],
+            "description": "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "aragon": {
+                "type": "string",
+                "description": "The proposal's page in the Aragon app (on-chain proposals)."
+              },
+              "snapshot": {
+                "type": "string",
+                "description": "The proposal's Snapshot page (legacy proposals)."
+              }
+            }
+          },
+          "description": {
+            "type": "string",
+            "description": "Sanitized HTML; omitted when there is none."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            }
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "description": "Archived proposals only: every creation, vote or approval, and execution, in block and log order."
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "id",
+          "calls",
+          "slug",
+          "source",
+          "links",
+          "actions"
+        ]
+      },
+      "Action": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "The target's checksummed 0x address."
+          },
+          "value": {
+            "type": "string",
+            "description": "Wei, decimal."
+          },
+          "data": {
+            "type": "string",
+            "description": "Raw calldata, 0x hex."
+          },
+          "contract": {
+            "type": "string",
+            "description": "The ABI the call was decoded with (dao, multisig, token, erc20, …); omitted for a raw action."
+          },
+          "function": {
+            "type": "string",
+            "description": "The function name; omitted for a raw action.",
+            "example": "addAddresses"
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Arguments by ABI name: integers as decimal strings, addresses and bytes as lowercase hex; omitted for a raw action."
+          }
+        },
+        "required": [
+          "to",
+          "value",
+          "data"
+        ]
+      },
+      "Activity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "eip155:1:<tx hash>:<log index>; for a legacy Snapshot vote https://snapshot.org/#/superbenefit.eth?voteId=<snapshot id>.",
+            "example": "eip155:1:0x51cf…:12"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "activity"
+            ]
+          },
+          "proposal": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "proposal"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "The proposal's DAOIP-2 id, as in /api/v1/proposals."
+              },
+              "slug": {
+                "type": "string",
+                "description": "Extension: the proposal's slug.",
+                "example": "GCP-1"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "slug"
+            ],
+            "description": "The proposal the activity belongs to."
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "CAIP-10 id: the creator, voter or approver; for an execution, the plugin that executed it."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "description": "Who acted."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "created",
+              "vote",
+              "approval",
+              "executed"
+            ],
+            "description": "Extension: what happened."
+          },
+          "option": {
+            "type": "string",
+            "description": "Votes only: the vote option, \"1\" Abstain, \"2\" Yes, \"3\" No; for a legacy vote the chosen Snapshot choice's label."
+          },
+          "weight": {
+            "type": "string",
+            "description": "Votes only: voting power, decimal base units; for a legacy vote the Snapshot voting power, decimal."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Votes and approvals: true on the member's latest one for the proposal."
+          },
+          "block": {
+            "type": "integer",
+            "description": "The log's block; omitted for a legacy vote."
+          },
+          "time": {
+            "type": "integer",
+            "description": "Block time, Unix seconds; for a legacy vote when it was cast."
+          },
+          "tx": {
+            "type": "string",
+            "description": "Transaction hash; omitted for a legacy vote."
+          },
+          "logIndex": {
+            "type": "integer",
+            "description": "Log index in the block; omitted for a legacy vote."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "proposal",
+          "member",
+          "kind",
+          "time"
+        ]
+      },
+      "ActivityLog": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DAO"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "activities"
+        ]
+      },
+      "Contracts": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contract"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "contracts"
+        ]
+      },
+      "Contract": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CAIP-10, checksummed.",
+            "example": "eip155:1:0x652bFD63FE50Ea2F6D0163A7fAf1E8F21C2870Cd"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Bodies": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "bodies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Body"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "bodies"
+        ]
+      },
+      "Body": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CAIP-10 id of the plugin, checksummed."
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "admin, multisig, tokenVoting, or unknown for an unsupported repository."
+          },
+          "build": {
+            "type": "string",
+            "example": "1.3"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "supported": {
+            "type": "boolean",
+            "description": "False when the build is not one the server can read."
+          },
+          "installedBlock": {
+            "type": "integer"
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "CAIP-10 ids of the plugin's helpers, in install order (the token for token voting)."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The plugin's current settings, from its settings events."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "kind",
+          "supported",
+          "installedBlock",
+          "helpers",
+          "permissions"
+        ]
+      },
+      "Permission": {
+        "type": "object",
+        "properties": {
+          "permission": {
+            "type": "string",
+            "description": "The OSx permission name; omitted when the id is not a known one.",
+            "example": "EXECUTE_PERMISSION"
+          },
+          "permissionId": {
+            "type": "string",
+            "description": "keccak256 of the permission name."
+          },
+          "where": {
+            "type": "string",
+            "description": "CAIP-10 id, checksummed, or \"ANY_ADDR\" for a grant to (or on) anyone."
+          },
+          "who": {
+            "type": "string",
+            "description": "CAIP-10 id, checksummed, or \"ANY_ADDR\" for a grant to (or on) anyone."
+          },
+          "condition": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "CAIP-10 id of the condition contract."
+              },
+              "state": {
+                "$ref": "#/components/schemas/ConditionState"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "description": "Omitted when the grant has no condition."
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "tx": {
+                "type": "string",
+                "description": "The Granted log's transaction hash."
+              },
+              "logIndex": {
+                "type": "integer",
+                "description": "The Granted log's index in its block."
+              }
+            },
+            "required": [
+              "tx",
+              "logIndex"
+            ],
+            "description": "The Granted event in force."
+          }
+        },
+        "required": [
+          "permissionId",
+          "where",
+          "who",
+          "evidence"
+        ]
+      },
+      "ConditionState": {
+        "type": "object",
+        "properties": {
+          "selectors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "where": {
+                  "type": "string",
+                  "description": "CAIP-10 id, checksummed, or \"ANY_ADDR\" for a grant to (or on) anyone."
+                },
+                "selector": {
+                  "type": "string",
+                  "example": "0xee57e36f"
+                },
+                "function": {
+                  "type": "string",
+                  "description": "Omitted when the selector is not in the vendored ABIs.",
+                  "example": "setMetadata"
+                }
+              },
+              "required": [
+                "where",
+                "selector"
+              ]
+            }
+          },
+          "nativeTransfers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "CAIP-10 id, checksummed, or \"ANY_ADDR\" for a grant to (or on) anyone."
+            },
+            "description": "Contracts the condition lets receive ETH."
+          }
+        },
+        "required": [
+          "selectors",
+          "nativeTransfers"
+        ],
+        "description": "Omitted for a condition whose rules are not tracked (a plugin's own helper condition)."
+      },
+      "StatusDocument": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": [
+          "@context",
+          "status"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "last_run_at": {
+            "type": "integer",
+            "description": "When the last sync run started, Unix seconds; omitted before the first run."
+          },
+          "last_error": {
+            "type": "string",
+            "description": "The last run's error; omitted when there is none."
+          },
+          "unsupported_plugins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "CAIP-10 id of the plugin."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "build": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "installed": {
+                  "type": "boolean",
+                  "description": "True while the plugin is installed on the DAO."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "installed"
+              ]
+            },
+            "description": "Plugins whose build the server cannot read: their settings and members are not tracked and their actions decode raw."
+          },
+          "untyped_proposals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "example": "GCP-1"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "eip155:1:<plugin>?proposalId=<id>"
+                }
+              },
+              "required": [
+                "slug",
+                "id"
+              ]
+            },
+            "description": "Proposals with no proposal type."
+          },
+          "invalid_type_declarations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "example": "GCP-1"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "eip155:1:<plugin>?proposalId=<id>"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The declared value, lowercased."
+                }
+              },
+              "required": [
+                "slug",
+                "id",
+                "value"
+              ]
+            },
+            "description": "`Proposal type:` declarations that are not DAOIP-4 values; ignored."
+          },
+          "registration": {
+            "type": "object",
+            "properties": {
+              "dao_uri": {
+                "type": "string",
+                "description": "The DAO's on-chain daoURI; omitted while it is empty."
+              },
+              "expected": {
+                "type": "string",
+                "format": "uri",
+                "description": "This server's daoURI document."
+              },
+              "points_here": {
+                "type": "boolean",
+                "description": "True when the on-chain daoURI equals `expected`."
+              }
+            },
+            "required": [
+              "expected",
+              "points_here"
+            ],
+            "description": "§6 Registration: whether the DAO's daoURI points at this server."
+          }
+        },
+        "required": [
+          "unsupported_plugins",
+          "untyped_proposals",
+          "invalid_type_declarations",
+          "registration"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/v1/dao": {
+      "get": {
+        "summary": "The daoURI document",
+        "responses": {
+          "200": {
+            "description": "The DAOIP-2 daoURI document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dao"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members": {
+      "get": {
+        "summary": "The members document",
+        "responses": {
+          "200": {
+            "description": "The DAOIP-2 members document: every member of every body, once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals": {
+      "get": {
+        "summary": "The proposals document",
+        "responses": {
+          "200": {
+            "description": "The DAOIP-2 proposals document: every proposal, with summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposals"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{slug}": {
+      "get": {
+        "summary": "One proposal",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Za-z0-9]{1,64}-[1-9][0-9]{0,19}|[1-9][0-9]{0,19}-L)$",
+              "example": "GCP-1",
+              "description": "The proposal's slug."
+            },
+            "required": true,
+            "description": "The proposal's slug.",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extension: one proposal with its description, decoded actions and, once archived, its activities.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No proposal has this slug, or the slug is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "summary": "The activity log",
+        "responses": {
+          "200": {
+            "description": "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance.md": {
+      "get": {
+        "summary": "The governance document",
+        "responses": {
+          "200": {
+            "description": "governanceURI: who can do what, in plain language, generated from the same data as the bodies document.",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contracts": {
+      "get": {
+        "summary": "The contracts document",
+        "responses": {
+          "200": {
+            "description": "The DAOIP-2 contracts document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contracts"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bodies": {
+      "get": {
+        "summary": "The governance bodies",
+        "responses": {
+          "200": {
+            "description": "Extension: each governance body with its settings and permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bodies"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "summary": "The sync status",
+        "responses": {
+          "200": {
+            "description": "Extension: the sync's health, its data gaps and the daoURI registration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusDocument"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The data could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "summary": "The OpenAPI document",
+        "responses": {
+          "200": {
+            "description": "This document, generated at build time from the route schemas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

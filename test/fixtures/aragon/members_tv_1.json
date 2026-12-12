@@ -1,0 +1,610 @@
+{
+    "metadata": {
+        "page": 1,
+        "pageSize": 50,
+        "totalPages": 2,
+        "totalRecords": 57
+    },
+    "data": [
+        {
+            "address": "0x731c837121C15e1e7e3cfc0E2588f4d0B35FdD48",
+            "tokenBalance": null,
+            "votingPower": "130000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+            "tokenBalance": null,
+            "votingPower": "55250000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x3C41f941098681bfDb14ed423709CC7C29c1e5e6",
+            "tokenBalance": null,
+            "votingPower": "53850000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+            "tokenBalance": null,
+            "votingPower": "43950000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x51fFe31d967D89b6aB6CBBaaBb02bCf4300699cd",
+            "tokenBalance": null,
+            "votingPower": "27100000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x4F1797977dcd92D7Fa7ef01341120225D8F7dAE2",
+            "tokenBalance": null,
+            "votingPower": "25350000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xB69c4BFDDeE37EC3f4043804a06C3c393443483f",
+            "tokenBalance": null,
+            "votingPower": "25000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+            "tokenBalance": null,
+            "votingPower": "21529070000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xEFd96F292Afa96357eaFA0D528f2a9D97b52E3D0",
+            "tokenBalance": null,
+            "votingPower": "20000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xE4762eAcEbDb7585D32079fdcbA5Bb94eb5d76F2",
+            "tokenBalance": null,
+            "votingPower": "20000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x3FAD8Bcd2AEa732d02a203c156B19205253F2a06",
+            "tokenBalance": null,
+            "votingPower": "15800000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x5C511E35B6Fe9bA0c152FC58a7A76F615604A1EC",
+            "tokenBalance": null,
+            "votingPower": "11000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x4aa8c8d0324E137B321B4831d4676C7022f6E04A",
+            "tokenBalance": null,
+            "votingPower": "10000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xC1aeBd6f0D37611d744B0ECD0865984fbCb4B4c4",
+            "tokenBalance": null,
+            "votingPower": "9400000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xeeC2Ac7431Ff1Fb710fA2a191E1bd3Df4b4E9567",
+            "tokenBalance": null,
+            "votingPower": "5400000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x241989E548751b405Ff0ad8d153e75eFd95067Ff",
+            "tokenBalance": null,
+            "votingPower": "5000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xb507EcE3132875277d05045Bb1C914088A506442",
+            "tokenBalance": null,
+            "votingPower": "2508140000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x4D66897E617b2cb52795eE5699239F969a12cCc4",
+            "tokenBalance": null,
+            "votingPower": "2500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xe47478eB3FAceE849A0C4B7fF6672B6B6C8EA35E",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xC6F0DEAf51C24b5bBAeEeE7794bbd46d0D8812A2",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x8eB492D693Ff4c0269Ca24cc9FC093aC3Ee779A3",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x82A02C7F0ffB6f0Ef0d48692db75a962257Bf3C2",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x26E3a9c84fdB9b7fE33Dfd5E8D273D016e4e4Fb6",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x0a4c52797a827b5C87b347D7b52D8Be99d32e992",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x016643667541361fc7d3b32177DAA97dc2d673D2",
+            "tokenBalance": null,
+            "votingPower": "2000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x9eD3650217aE2Ba6326c927E9BDdbe8841B22B6E",
+            "tokenBalance": null,
+            "votingPower": "1458140000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xf904C82a9528611BB7C9D296E238BFca45b9eab1",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xb19E09FF2763cb4BB3eF7795AB588B381a0007da",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xC9d20533c5b8a79526377e5d05dC79b87B28E92F",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xA7C6a8782632733d48246bF516475341Dac6d65B",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x8a35D1EB766f4f0Cb3Bb34760B7628f3e04c1c0d",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x87690be28b65F13394741C2C2BE5A6bdb0505039",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x7d03C5c37f77Fd01211334B9115CA108C84E8f3B",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x67De929D6755C91FB00975B215F13467EdE4B29c",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x4Ef22A7356D96dbf95a7FdEaD4a196A668e75B38",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x29185eB8cfD22Aa719529217bFbadE61677e0Ad2",
+            "tokenBalance": null,
+            "votingPower": "1000000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xa51391AC0C774eeE50a99d5B0425B5907Ae092c7",
+            "tokenBalance": null,
+            "votingPower": "887210000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xA35E03CACF63073c0E9769fcBEcB78f93322E6d7",
+            "tokenBalance": null,
+            "votingPower": "887210000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x08EB56AC6f35236B018D0BbD2c38dD0f55C37810",
+            "tokenBalance": null,
+            "votingPower": "750000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xaAA1D204D78De81a6EfF5264928A6B49eE748050",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xFdD25Bf47057Be30Aaa58a58782642D9D7aFE191",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xE9B80B4cF85d7709583DFF27c1F51B289Cd1E152",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x97f752e1d5F64CA932c32dBfF82f4c92710beE54",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x51448923d8a215a5A8cd872a51f22c2f5c43b444",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x46059d3248AEa1e3bb4763136C067eB0DB6036CB",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x30Cf218b751f0204d906962798d6d6251AE67eF4",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x1673169Fe4E06c72f85F1fC88fCdCB34e2aD2Aed",
+            "tokenBalance": null,
+            "votingPower": "500000000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0xC5A337ed3590187aA0cC4852ADe90b329fD4c6C9",
+            "tokenBalance": null,
+            "votingPower": "387210000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x72bace0F97C0A362331040bB1E1FAb3096A6D16d",
+            "tokenBalance": null,
+            "votingPower": "387210000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        },
+        {
+            "address": "0x305720C9370beC194d07AE12Aa80084393aA9FfA",
+            "tokenBalance": null,
+            "votingPower": "379070000000000000000",
+            "metrics": {
+                "voteCount": 0,
+                "proposalCount": 0,
+                "firstActivity": 26530790,
+                "lastActivity": 26530790,
+                "delegationCount": 1
+            }
+        }
+    ]
+}

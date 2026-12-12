@@ -1,0 +1,51 @@
+{
+    "metadata": {
+        "page": 1,
+        "pageSize": 50,
+        "totalPages": 1,
+        "totalRecords": 6
+    },
+    "data": [
+        {
+            "address": "0xfC46A9249F55616432C24eFC518bc21B22e25410",
+            "metrics": null,
+            "firstActivity": 8609665,
+            "lastActivity": 26530790
+        },
+        {
+            "address": "0xA589683E494A29DB6732e61aC015cEd99Ff4B961",
+            "metrics": null
+        },
+        {
+            "address": "0x97f752e1d5F64CA932c32dBfF82f4c92710beE54",
+            "metrics": null,
+            "firstActivity": 142107382,
+            "lastActivity": 26530790
+        },
+        {
+            "address": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+            "metrics": null,
+            "firstActivity": 137565845,
+            "lastActivity": 26530790
+        },
+        {
+            "address": "0x66Ab0BC088212195b0d9e9FEB12F3f93fF6f8fF1",
+            "metrics": null,
+            "firstActivity": 137565845,
+            "lastActivity": 26530790
+        },
+        {
+            "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7",
+            "metrics": {
+                "_id": "6b0ddc3bd7b3e14841eac6c1",
+                "voteCount": 1,
+                "proposalCount": 1,
+                "lastActivity": 26530502,
+                "firstActivity": 26530481,
+                "delegationCount": 0
+            },
+            "firstActivity": 26329768,
+            "lastActivity": 26530794
+        }
+    ]
+}

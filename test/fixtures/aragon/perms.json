@@ -1,0 +1,973 @@
+{
+    "metadata": {
+        "page": 1,
+        "pageSize": 50,
+        "totalPages": 1,
+        "totalRecords": 29
+    },
+    "data": [
+        {
+            "blockNumber": 26330065,
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "permissionId": "0xf281525e53675515a6ba7cc7bea8a81e649b3608423ee2d73be1752cea887889",
+            "whoAddress": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+            "whereAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "General Circle",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26330065,
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "permissionId": "0x4707e94b25cfce1a7c363508fbb838c35864388ad77284b248282b9746982b9b",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "General Circle",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26330065,
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "permissionId": "0x568cc693d84eb1901f8bcecba154cbdef23ca3cf67efc0a0b698528a06c660f7",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "General Circle",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26330065,
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "permissionId": "0x8c433a4cd6b51969eca37f974940894297b9fcf4b282a213fea5cd8f85289c90",
+            "whoAddress": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+            "whereAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "conditionAddress": "0xa4d6877759DAeE284eF541a04CEDb915e027fF6D",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "condition": {
+                "conditionType": "membership",
+                "onlyListed": true,
+                "minApprovals": 3
+            },
+            "who": {
+                "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "General Circle",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0xa4d6877759DAeE284eF541a04CEDb915e027fF6D",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Condition contract",
+                "status": "installed",
+                "parentPluginAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "parentPluginName": "General Circle",
+                "parentInterfaceType": "multisig"
+            }
+        },
+        {
+            "blockNumber": 26330065,
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "permissionId": "0xbf04b4486c9663d805744005c3da000eda93de6e3308a4a7a812eb565327b78d",
+            "whoAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "layer": "processInternal",
+                "role": "who",
+                "label": "General Circle",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26330065,
+            "transactionHash": "0xd7e609ed70bd39cc7e2f42bd48269259086f4a8a8c8a4942c621ea1c5fbfa7ef",
+            "permissionId": "0xb1750e46d35a0069c8465b8643e7838d2149a842a2db8ee233d9835590040cad",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x05e781bDa6365D97bF80bF053E39d9490D1e6020",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "General Circle",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26438012,
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "permissionId": "0xf281525e53675515a6ba7cc7bea8a81e649b3608423ee2d73be1752cea887889",
+            "whoAddress": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+            "whereAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Operational Governance",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26438012,
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "permissionId": "0x4707e94b25cfce1a7c363508fbb838c35864388ad77284b248282b9746982b9b",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Operational Governance",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26438012,
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "permissionId": "0x568cc693d84eb1901f8bcecba154cbdef23ca3cf67efc0a0b698528a06c660f7",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Operational Governance",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26438012,
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "permissionId": "0x8c433a4cd6b51969eca37f974940894297b9fcf4b282a213fea5cd8f85289c90",
+            "whoAddress": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+            "whereAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+            "conditionAddress": "0x9C1791393F8eBecef9D752bbad5b4645c8378181",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "condition": {
+                "conditionType": "membership",
+                "onlyListed": true,
+                "minApprovals": 2
+            },
+            "who": {
+                "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Operational Governance",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x9C1791393F8eBecef9D752bbad5b4645c8378181",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Condition contract",
+                "status": "installed",
+                "parentPluginAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "parentPluginName": "Operational Governance",
+                "parentInterfaceType": "multisig"
+            }
+        },
+        {
+            "blockNumber": 26438012,
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "permissionId": "0xbf04b4486c9663d805744005c3da000eda93de6e3308a4a7a812eb565327b78d",
+            "whoAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "layer": "processInternal",
+                "role": "who",
+                "label": "Operational Governance",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26438012,
+            "transactionHash": "0x9ae9d83e217720ec3b1f46c0bd2e2fd08a54820d5d34448534ddf5fbd8d5d9e2",
+            "permissionId": "0xb1750e46d35a0069c8465b8643e7838d2149a842a2db8ee233d9835590040cad",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0xEbfE24114B17c662181447AE7176063c09148bf7",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Operational Governance",
+                "status": "installed",
+                "interfaceType": "multisig"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0x485a22b473de7ee3091c71c5ce05019fd1466a1650b1228784a9bcd5b7bed510",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x42560Cc7427B3814B5E32B3172B3DB781fa8337e",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x42560Cc7427B3814B5E32B3172B3DB781fa8337e",
+                "layer": "condition",
+                "role": "where",
+                "label": "Condition contract",
+                "status": "installed",
+                "parentPluginAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "parentPluginName": "Community Governance",
+                "parentInterfaceType": "tokenVoting"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0xbf04b4486c9663d805744005c3da000eda93de6e3308a4a7a812eb565327b78d",
+            "whoAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x42560Cc7427B3814B5E32B3172B3DB781fa8337e",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "condition": {
+                "conditionType": "execute-selector",
+                "selectors": [
+                    "0xee57e36f"
+                ],
+                "targets": [
+                    "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD"
+                ],
+                "chainIds": [
+                    1
+                ]
+            },
+            "who": {
+                "address": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "layer": "processInternal",
+                "role": "who",
+                "label": "Community Governance",
+                "status": "installed",
+                "interfaceType": "tokenVoting"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x42560Cc7427B3814B5E32B3172B3DB781fa8337e",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Condition contract",
+                "status": "installed",
+                "parentPluginAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "parentPluginName": "Community Governance",
+                "parentInterfaceType": "tokenVoting"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0xb737b436e6cc542520cb79ec04245c720c38eebfa56d9e2d99b043979db20e4c",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x55f4a38deB10823eBcd01433df4ed037733C2268",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x55f4a38deB10823eBcd01433df4ed037733C2268",
+                "layer": "contract",
+                "label": "Unresolved contract",
+                "status": "unknown",
+                "role": "where"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0xf281525e53675515a6ba7cc7bea8a81e649b3608423ee2d73be1752cea887889",
+            "whoAddress": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+            "whereAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Community Governance",
+                "status": "installed",
+                "interfaceType": "tokenVoting"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0x4707e94b25cfce1a7c363508fbb838c35864388ad77284b248282b9746982b9b",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Community Governance",
+                "status": "installed",
+                "interfaceType": "tokenVoting"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0x568cc693d84eb1901f8bcecba154cbdef23ca3cf67efc0a0b698528a06c660f7",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Community Governance",
+                "status": "installed",
+                "interfaceType": "tokenVoting"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0x8c433a4cd6b51969eca37f974940894297b9fcf4b282a213fea5cd8f85289c90",
+            "whoAddress": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+            "whereAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+            "conditionAddress": "0x9A89fDC585cBA59C27A6C33191DaF3288c6670Ad",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "condition": {
+                "conditionType": "voting-power",
+                "token": "0x55f4a38deB10823eBcd01433df4ed037733C2268",
+                "minVotingPower": "10000000000000000000000"
+            },
+            "who": {
+                "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Community Governance",
+                "status": "installed",
+                "interfaceType": "tokenVoting"
+            },
+            "conditionEntity": {
+                "address": "0x9A89fDC585cBA59C27A6C33191DaF3288c6670Ad",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Condition contract",
+                "status": "installed",
+                "parentPluginAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "parentPluginName": "Community Governance",
+                "parentInterfaceType": "tokenVoting"
+            }
+        },
+        {
+            "blockNumber": 26530794,
+            "transactionHash": "0x47025948f24cc8e701129862fcbdda334afe1e4a584cc3b33b86c29bca3e7db7",
+            "permissionId": "0xbba35d41610b7d25c8e486006535c76bd423091563e694d206ae3d71ce949fe5",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x59e266D8d2715773ec640Dd7B1EDaC507929Efd8",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Community Governance",
+                "status": "installed",
+                "interfaceType": "tokenVoting"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329768,
+            "transactionHash": "0x1a931751f2e7477b651377140ccf75afe0afc917730ea193dd755c86d7b69970",
+            "permissionId": "0xf281525e53675515a6ba7cc7bea8a81e649b3608423ee2d73be1752cea887889",
+            "whoAddress": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+            "whereAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x6C7c3806B3CaE601b1D99c017E4592753ba8D41e",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Process internal",
+                "status": "installed",
+                "interfaceType": "admin"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0xfaf505be9907aa6951c2ebe5b0312f4980e14f21912ed355372103cc8bd683bc",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0x4707e94b25cfce1a7c363508fbb838c35864388ad77284b248282b9746982b9b",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0x06d294bc8cbad2e393408b20dd019a772661f60b8d633e56761157cb1ec85f8c",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0x1f53edd44352e5d15bad2b29233baa93bcd595e09457780bc7c5445bbbe751cc",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0x815fe80e4b37c8582a3b773d1d7071f983eacfd56b5965db654f3087c25ada33",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0xbf04b4486c9663d805744005c3da000eda93de6e3308a4a7a812eb565327b78d",
+            "whoAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "whereAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+                "layer": "processInternal",
+                "role": "who",
+                "label": "Process internal",
+                "status": "installed",
+                "interfaceType": "admin"
+            },
+            "where": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "where",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0x568cc693d84eb1901f8bcecba154cbdef23ca3cf67efc0a0b698528a06c660f7",
+            "whoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "whereAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+                "layer": "dao",
+                "role": "who",
+                "label": "SuperBenefit",
+                "avatarSrc": "ipfs://QmVsAA9VjSg3wDpHA3Mio7S9FtuCcFpZxDPdRLDBrusz9J"
+            },
+            "where": {
+                "address": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Process internal",
+                "status": "installed",
+                "interfaceType": "admin"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        },
+        {
+            "blockNumber": 26329757,
+            "transactionHash": "0x141a4d43de3557938cb702e7bb11af628f197d85352e63ec544fbeb2def92010",
+            "permissionId": "0xf281525e53675515a6ba7cc7bea8a81e649b3608423ee2d73be1752cea887889",
+            "whoAddress": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7",
+            "whereAddress": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+            "conditionAddress": "0x0000000000000000000000000000000000000002",
+            "daoAddress": "0x652Bfd63FE50Ea2F6D0163a7FAF1E8f21C2870CD",
+            "network": "ethereum-mainnet",
+            "who": {
+                "address": "0x042711077275b356E979F0a39f3BE2C3ADC2A0f7",
+                "layer": "unknown",
+                "label": "Unknown address",
+                "status": "unknown",
+                "role": "who"
+            },
+            "where": {
+                "address": "0x2333d0fFd18B4672418b2649753CF04c11E7c6d2",
+                "layer": "processInternal",
+                "role": "where",
+                "label": "Process internal",
+                "status": "installed",
+                "interfaceType": "admin"
+            },
+            "conditionEntity": {
+                "address": "0x0000000000000000000000000000000000000002",
+                "layer": "condition",
+                "role": "condition",
+                "label": "Allow flag",
+                "status": "unknown"
+            }
+        }
+    ]
+}
