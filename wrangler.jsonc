@@ -30,7 +30,7 @@
 	"vars": {
 		"RPC_URLS": "https://ethereum-rpc.publicnode.com,https://eth.api.pocket.network,https://rpc.mevblocker.io,https://ethereum.public.blockpi.network/v1/rpc/public",
 		"IPFS_GATEWAYS": "https://ipfs.filebase.io,https://gateway.pinata.cloud",
-		"PUBLIC_URL": "https://governance-server.superbenefit.dev",
-		"SITE_URL": "https://governance.superbenefit.dev"
+		"PUBLIC_URL": "https://governance.superbenefit.org",
+		"SITE_URL": "https://governance.superbenefit.org"
 	}
 }

@@ -1,5 +1,5 @@
 // The proposals document, the proposal detail and the activity log (#18):
-// GET /v1/proposals, GET /v1/proposals/{slug} and GET /v1/activity against the
+// GET /api/v1/proposals, GET /api/v1/proposals/{slug} and GET /api/v1/activity against the
 // real history and real IPFS metadata rebuilt into D1, plus a stored read on
 // GCP-1 and one seeded proposal with no type, metadata or activity.
 
@@ -120,17 +120,17 @@ async function getJson(path: string, bindings: Env = env): Promise<{ response: R
 	return { response, body: JSON.parse(await response.text()) as Json };
 }
 
-/** Every proposal in /v1/proposals, on-chain and legacy. */
+/** Every proposal in /api/v1/proposals, on-chain and legacy. */
 async function listAll(): Promise<Proposal[]> {
-	return (await getJson("/v1/proposals")).body.proposals as Proposal[];
+	return (await getJson("/api/v1/proposals")).body.proposals as Proposal[];
 }
 
-/** The on-chain proposals of /v1/proposals (the legacy Snapshot ones are tested in test/legacy.test.ts). */
+/** The on-chain proposals of /api/v1/proposals (the legacy Snapshot ones are tested in test/legacy.test.ts). */
 async function list(): Promise<Proposal[]> {
 	return (await listAll()).filter((p) => p.source === "aragon");
 }
 
-/** The on-chain activities of /v1/activity. */
+/** The on-chain activities of /api/v1/activity. */
 function onChain(items: Activity[]): Activity[] {
 	return items.filter((a) => a.id.startsWith("eip155:"));
 }
@@ -218,9 +218,9 @@ beforeAll(async () => {
 	events = (await db.prepare("SELECT block, log_index, tx, address, name, args FROM events ORDER BY block, log_index").all<EventDbRow>()).results;
 });
 
-describe("GET /v1/proposals", () => {
+describe("GET /api/v1/proposals", () => {
 	it("is a DAOIP-2 proposals document with the https context, no asOf and no empty fields", async () => {
-		const { response, body } = await getJson("/v1/proposals");
+		const { response, body } = await getJson("/api/v1/proposals");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
@@ -368,15 +368,15 @@ describe("GET /v1/proposals", () => {
 
 	it("reads D1 with two statements in one batch", async () => {
 		const { bindings, prepared, batches } = counting();
-		expect((await request("/v1/proposals", undefined, bindings)).status).toBe(200);
+		expect((await request("/api/v1/proposals", undefined, bindings)).status).toBe(200);
 		expect(prepared).toHaveLength(2);
 		expect(batches).toEqual([2]);
 	});
 });
 
-describe("GET /v1/proposals/{slug}", () => {
+describe("GET /api/v1/proposals/{slug}", () => {
 	it("returns GCP-1 with its description, decoded actions and activities", async () => {
-		const { response, body } = await getJson("/v1/proposals/GCP-1");
+		const { response, body } = await getJson("/api/v1/proposals/GCP-1");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(proposalDetailResponse.safeParse(body).success).toBe(true);
@@ -405,7 +405,7 @@ describe("GET /v1/proposals/{slug}", () => {
 	});
 
 	it("returns an Admin proposal, which has no description, with its executed activity", async () => {
-		const { response, body } = await getJson("/v1/proposals/ADMIN-1");
+		const { response, body } = await getJson("/api/v1/proposals/ADMIN-1");
 		expect(response.status).toBe(200);
 		expect(body).not.toHaveProperty("description");
 		expect(body.status).toBe("EXECUTED");
@@ -413,7 +413,7 @@ describe("GET /v1/proposals/{slug}", () => {
 	});
 
 	it("returns an open proposal without tally or activities", async () => {
-		const { response, body } = await getJson("/v1/proposals/SBP-9");
+		const { response, body } = await getJson("/api/v1/proposals/SBP-9");
 		expect(response.status).toBe(200);
 		expect(proposalDetailResponse.safeParse(body).success).toBe(true);
 		expect(body.status).toBe("OPEN");
@@ -423,7 +423,7 @@ describe("GET /v1/proposals/{slug}", () => {
 	});
 
 	it("answers HEAD without a body", async () => {
-		const response = await request("/v1/proposals/GCP-1", { method: "HEAD" });
+		const response = await request("/api/v1/proposals/GCP-1", { method: "HEAD" });
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe("");
 	});
@@ -432,7 +432,7 @@ describe("GET /v1/proposals/{slug}", () => {
 		"rejects the malformed slug %s with the JSON 404 before any D1 query",
 		async (slug) => {
 			const { bindings, prepared, batches } = counting();
-			const response = await request(`/v1/proposals/${slug}`, undefined, bindings);
+			const response = await request(`/api/v1/proposals/${slug}`, undefined, bindings);
 			expect(response.status).toBe(404);
 			expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
 			expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
@@ -444,7 +444,7 @@ describe("GET /v1/proposals/{slug}", () => {
 
 	it.each(["GCP-999", "17-L", "NOPE-1"])("returns the JSON 404 for the unknown valid slug %s", async (slug) => {
 		const { bindings, prepared, batches } = counting();
-		const response = await request(`/v1/proposals/${slug}`, undefined, bindings);
+		const response = await request(`/api/v1/proposals/${slug}`, undefined, bindings);
 		expect(response.status).toBe(404);
 		expect(response.headers.get("Cache-Control")).not.toBe(ERROR_CACHE_CONTROL);
 		expect(await response.json()).toEqual({ error: { status: 404, code: "not_found", message: "Not found." } });
@@ -465,9 +465,9 @@ describe("GET /v1/proposals/{slug}", () => {
 	});
 });
 
-describe("GET /v1/activity", () => {
+describe("GET /api/v1/activity", () => {
 	it("is a DAOIP-2 activity log with the https context, no asOf and no empty fields", async () => {
-		const { response, body } = await getJson("/v1/activity");
+		const { response, body } = await getJson("/api/v1/activity");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(body["@context"]).toBe(CONTEXT);
@@ -479,7 +479,7 @@ describe("GET /v1/activity", () => {
 	});
 
 	it("lists every activity in block and log order, id eip155:1:<tx hash>:<log index>", async () => {
-		const { body } = await getJson("/v1/activity");
+		const { body } = await getJson("/api/v1/activity");
 		const all = body.activities as Activity[];
 		const items = onChain(all);
 		expect(all.slice(0, items.length)).toEqual(items);
@@ -497,7 +497,7 @@ describe("GET /v1/activity", () => {
 
 	it("references each proposal by its DAOIP-2 id and names the plugin as the member of an execution", async () => {
 		const proposalIds = new Map((await list()).map((p) => [p.slug, p.id]));
-		const { body } = await getJson("/v1/activity");
+		const { body } = await getJson("/api/v1/activity");
 		for (const item of onChain(body.activities as Activity[])) {
 			expect(item.proposal.type).toBe("proposal");
 			expect(item.proposal.id).toBe(proposalIds.get(item.proposal.slug));
@@ -515,7 +515,7 @@ describe("GET /v1/activity", () => {
 
 	it("reads D1 with two statements in one batch", async () => {
 		const { bindings, prepared, batches } = counting();
-		expect((await request("/v1/activity", undefined, bindings)).status).toBe(200);
+		expect((await request("/api/v1/activity", undefined, bindings)).status).toBe(200);
 		expect(prepared).toHaveLength(2);
 		expect(batches).toEqual([2]);
 	});

@@ -31,7 +31,7 @@
 // - `executed_tx` and the `executed` activity come from the plugin's
 //   ProposalExecuted, the event that also decides the outcome.
 // - Only proposals of supported plugins of a known kind are archived; one of
-//   an unsupported build stays OPEN (the plugin is listed on /v1/status
+//   an unsupported build stays OPEN (the plugin is listed on /api/v1/status
 //   until its ABI is added).
 // - Each proposal is written in its own batch, in creation order. A failed
 //   read or write stops the step; the proposals already written stay

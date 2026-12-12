@@ -1,4 +1,4 @@
-// The governance document (#19): GET /v1/governance.md against the real
+// The governance document (#19): GET /api/v1/governance.md against the real
 // history rebuilt into D1, with the plugins' metadata seeded so the bodies
 // carry their names and slugs (GCP, CELL, SBP).
 
@@ -41,7 +41,7 @@ async function request(path: string, init?: RequestInit, bindings: Env = env): P
 }
 
 async function markdown(): Promise<string> {
-	return (await request("/v1/governance.md")).text();
+	return (await request("/api/v1/governance.md")).text();
 }
 
 /** The text of one `### ` section, up to the next heading of level 2 or 3. */
@@ -107,26 +107,26 @@ function counting(): { bindings: Env; prepared: string[] } {
 beforeAll(seed);
 afterEach(() => vi.restoreAllMocks());
 
-describe("GET /v1/governance.md", () => {
+describe("GET /api/v1/governance.md", () => {
 	it("is text/markdown with the shared Cache-Control, and HEAD has no body", async () => {
-		const response = await request("/v1/governance.md");
+		const response = await request("/api/v1/governance.md");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toMatch(/^text\/markdown\b/);
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
 		expect(await response.text()).toMatch(/^# SuperBenefit governance\n/);
-		const head = await request("/v1/governance.md", { method: "HEAD" });
+		const head = await request("/api/v1/governance.md", { method: "HEAD" });
 		expect(head.status).toBe(200);
 		expect(head.headers.get("Content-Type")).toMatch(/^text\/markdown\b/);
 		expect(head.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(await head.text()).toBe("");
 	});
 
-	it("is the route governanceURI in /v1/dao points to", async () => {
-		const dao = JSON.parse(await (await request("/v1/dao")).text()) as { governanceURI: string };
+	it("is the route governanceURI in /api/v1/dao points to", async () => {
+		const dao = JSON.parse(await (await request("/api/v1/dao")).text()) as { governanceURI: string };
 		const uri = new URL(dao.governanceURI);
 		expect(uri.origin).toBe(new URL(env.PUBLIC_URL).origin);
-		expect(uri.pathname).toBe("/v1/governance.md");
+		expect(uri.pathname).toBe("/api/v1/governance.md");
 		const response = await request(uri.pathname);
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toMatch(/^text\/markdown\b/);
@@ -208,7 +208,7 @@ describe("GET /v1/governance.md", () => {
 
 	it("issues at most two D1 queries and answers a D1 failure with the shared 500", async () => {
 		const { bindings, prepared } = counting();
-		expect((await request("/v1/governance.md", undefined, bindings)).status).toBe(200);
+		expect((await request("/api/v1/governance.md", undefined, bindings)).status).toBe(200);
 		expect(prepared.length).toBeGreaterThan(0);
 		expect(prepared.length).toBeLessThanOrEqual(2);
 
@@ -217,7 +217,7 @@ describe("GET /v1/governance.md", () => {
 			throw new Error("network is down");
 		});
 		const broken = { ...env, DB: { prepare() { throw new Error("D1_ERROR: secret upstream detail"); } } as unknown as D1Database };
-		const response = await request("/v1/governance.md", undefined, broken);
+		const response = await request("/api/v1/governance.md", undefined, broken);
 		expect(response.status).toBe(500);
 		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(await response.text()).not.toContain("secret");

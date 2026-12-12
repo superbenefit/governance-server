@@ -1,4 +1,4 @@
-// GET /v1/activity: the DAOIP-2 activity log (docs/PLAN.md §6, route table,
+// GET /api/v1/activity: the DAOIP-2 activity log (docs/PLAN.md §6, route table,
 // Compliance rules "Ids" and "Extension fields: activity"). Two D1 queries in
 // one batch: the DAO's name, then every activity with its
 // proposal's plugin and on-chain id.
@@ -33,7 +33,7 @@ export const activitySchema = z
 		proposal: z
 			.object({
 				type: z.literal("proposal"),
-				id: z.string().openapi({ description: "The proposal's DAOIP-2 id, as in /v1/proposals." }),
+				id: z.string().openapi({ description: "The proposal's DAOIP-2 id, as in /api/v1/proposals." }),
 				slug: z.string().openapi({ description: "Extension: the proposal's slug.", example: "GCP-1" }),
 			})
 			.openapi({ description: "The proposal the activity belongs to." }),
@@ -65,7 +65,7 @@ export type ActivityLogResponse = z.infer<typeof activityLogResponse>;
 
 export const activityRoute = createRoute({
 	method: "get",
-	path: "/v1/activity",
+	path: "/api/v1/activity",
 	summary: "The activity log",
 	responses: {
 		200: { description: "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.", content: { "application/json": { schema: activityLogResponse } } },

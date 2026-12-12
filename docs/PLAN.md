@@ -41,7 +41,7 @@ The site reads the server through Astro **live collections**: one loader module 
  Ethereum (keyless public RPCs) · IPFS gateways · ENS
         │  cron every 12 h: sync()
         ▼
- governance-server   Worker: Hono + D1 · read-only JSON API /v1
+ governance-server   Worker: Hono + D1 · read-only JSON API /api/v1
         │  service binding (fetch); Workers Cache, max-age 60 s + stale-if-error
         ▼
  governance-site     Worker: Astro 7 + Starlight
@@ -127,7 +127,7 @@ The watch list is derived from the events themselves, starting from the DAO and 
 
 - `InstallationPrepared` names the plugin, its helper contracts and its plugin repo and version. The plugin and helpers join the watch list **from that block**, which is the block their setup events are in.
 - A condition contract joins when a `Granted` event names it. Its own events can predate that grant (they are emitted in the plugin's prepare transaction), so its logs are back-filled from the DAO's creation block.
-- The plugin repo and version are looked up in the vendored artifacts-hub address book. A known build is decoded; an unknown one is listed on `/v1/status` as unsupported.
+- The plugin repo and version are looked up in the vendored artifacts-hub address book. A known build is decoded; an unknown one is listed on `/api/v1/status` as unsupported.
 - A plugin is **installed** from `InstallationApplied` to `UninstallationApplied`. Uninstalled plugins keep their history and are labelled as such.
 - `UpdateApplied` or `Upgraded` to a build we have no ABI for marks the plugin unsupported from that block.
 
@@ -164,7 +164,7 @@ SuperBenefit's Proposal Policy adopts the DAOIP-4 categories, so every proposal 
 
 Nothing on chain records the type, so it is resolved in this order and the source is kept:
 
-1. **Declared** by the proposer: a line `Proposal type: <type>` in the proposal's description (any case, anywhere in the text, read from the verified metadata before sanitizing). The first such line wins. It is visible to voters in the Aragon app. A value outside the list is ignored and reported on `/v1/status`.
+1. **Declared** by the proposer: a line `Proposal type: <type>` in the proposal's description (any case, anywhere in the text, read from the verified metadata before sanitizing). The first such line wins. It is visible to voters in the Aragon app. A value outside the list is ignored and reported on `/api/v1/status`.
 2. **Derived** from the decoded actions, by the first rule that matches:
 
    | Actions include | Type |
@@ -174,7 +174,7 @@ Nothing on chain records the type, so it is resolved in this order and the sourc
    | token `mint`, an ERC-20 transfer, or a call carrying ETH | `treasury/other` |
    | anything else, or no actions | none |
 
-3. **None:** the field is omitted, and the proposal is listed on `/v1/status` as untyped so it can be given a declaration next time.
+3. **None:** the field is omitted, and the proposal is listed on `/api/v1/status` as untyped so it can be given a declaration next time.
 
 Admin proposals have no description and are always derived. Legacy Snapshot proposals follow the same order (a declaration line in their text, otherwise no type) and are never reported as untyped.
 
@@ -227,22 +227,22 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 
 ---
 
-## 6. API (`/v1`, read-only, DAOIP-2)
+## 6. API (`/api/v1`, read-only, DAOIP-2)
 
 The public surface is the DAOIP-2 document set. The newer of the two texts is followed: `metagov/daostar` `DAOIPs/daoip-2.md` (last changed 2025-07-15), which is ERC-4824 plus off-chain ids.
 
 | Route | DAOIP-2 role | Returns |
 |---|---|---|
-| `GET /v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI` |
-| `GET /v1/members` | membersURI | `type: "DAO"`, `name`, `members: [{ id }]`, one entry per address |
-| `GET /v1/proposals` | proposalsURI | `proposals: [{ type: "proposal", id, name, contentURI, status, "proposal-type", calls }]`, Aragon and Snapshot |
-| `GET /v1/activity` | activityLogURI | `activities: [{ id, type: "activity", proposal: { type, id }, member: { id } }]`, for archived and Snapshot proposals |
-| `GET /v1/contracts` | contractsURI | `contracts: [{ id, name, description }]` |
-| `GET /v1/governance.md` | governanceURI | Markdown (`text/markdown`) |
-| `GET /v1/bodies` | extension (`bodiesURI`) | `bodies: [...]`: each governance body with its settings and permissions |
-| `GET /v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration |
-| `GET /v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and, once archived, its activities |
-| `GET /v1/openapi.json` | extension | the OpenAPI document |
+| `GET /api/v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI` |
+| `GET /api/v1/members` | membersURI | `type: "DAO"`, `name`, `members: [{ id }]`, one entry per address |
+| `GET /api/v1/proposals` | proposalsURI | `proposals: [{ type: "proposal", id, name, contentURI, status, "proposal-type", calls }]`, Aragon and Snapshot |
+| `GET /api/v1/activity` | activityLogURI | `activities: [{ id, type: "activity", proposal: { type, id }, member: { id } }]`, for archived and Snapshot proposals |
+| `GET /api/v1/contracts` | contractsURI | `contracts: [{ id, name, description }]` |
+| `GET /api/v1/governance.md` | governanceURI | Markdown (`text/markdown`) |
+| `GET /api/v1/bodies` | extension (`bodiesURI`) | `bodies: [...]`: each governance body with its settings and permissions |
+| `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration |
+| `GET /api/v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and, once archived, its activities |
+| `GET /api/v1/openapi.json` | extension | the OpenAPI document |
 
 ### Compliance rules
 
@@ -287,7 +287,7 @@ All were read against this design (`metagov/daostar` `DAOIPs/`, DAOIP-1 to DAOIP
 
 ### Registration
 
-The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. After deploy, a General Circle proposal calls `setDaoURI("https://<server domain>/v1/dao")` (Admin, GCP and CELL can; token voting cannot). The sync decodes the DAO's `NewURI` event, and `/v1/status` reports whether the on-chain value points at this server. Once it is set, anyone can call `logRegistration(dao)` on DAOstar's ERC-4824 index (`0x4f2c…00fa`) to announce it; that is one optional transaction. ENS registration (DAOIP-6) is not available: `sb.dao.eth` records are controlled by Aragon's registrar.
+The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. After deploy, a General Circle proposal calls `setDaoURI("https://governance.superbenefit.org/api/v1/dao")` (Admin, GCP and CELL can; token voting cannot). The sync decodes the DAO's `NewURI` event, and `/api/v1/status` reports whether the on-chain value points at this server. Once it is set, anyone can call `logRegistration(dao)` on DAOstar's ERC-4824 index (`0x4f2c…00fa`) to announce it; that is one optional transaction. ENS registration (DAOIP-6) is not available: `sb.dao.eth` records are controlled by Aragon's registrar.
 
 ### Serving
 
@@ -309,8 +309,8 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 - **Rendering mode:** Astro's default (static) output with the Cloudflare adapter. Agreements and policies are prerendered (Starlight's default `prerender: true`). Governance routes set `export const prerender = false` and render inside `<StarlightPage>`, with a fixed sidebar (Governance, Proposals, Members, Agreements, Policies). The adapter is configured with `session: false`, so it does not provision a KV namespace.
 - **Live collections** (`src/live.config.ts`): `bodies`, `proposals`, `members` and `activities`, mirroring the server's documents and all backed by one live loader, `src/loaders/governance.ts`.
   - The loader is the only code that knows the server. It calls the `GOVERNANCE` service binding (`import { env } from 'cloudflare:workers'`), or `GOVERNANCE_URL` in local dev.
-  - `loadCollection` fetches the whole document and filters it in the loader (`getLiveCollection('proposals', { body: 'gcp', status: 'OPEN', type: 'treasury/grant' })`); the documents are small and cached. `loadEntry` fetches `/v1/proposals/{slug}` for a proposal and picks from the document for a body or member.
-  - Types come from `/v1/openapi.json` (`npm run api:types`) through the `LiveLoader<…>` generics, so there is no second schema in the site.
+  - `loadCollection` fetches the whole document and filters it in the loader (`getLiveCollection('proposals', { body: 'gcp', status: 'OPEN', type: 'treasury/grant' })`); the documents are small and cached. `loadEntry` fetches `/api/v1/proposals/{slug}` for a proposal and picks from the document for a body or member.
+  - Types come from `/api/v1/openapi.json` (`npm run api:types`) through the `LiveLoader<…>` generics, so there is no second schema in the site.
   - Loader errors (server down, entry not found) come back as `error` from `getLiveEntry` / `getLiveCollection`; pages render a 404 or a "data unavailable" state.
 - **Caching:** Astro route caching with the Cloudflare provider (`cache: { provider: cacheCloudflare() }`, which turns on Workers Cache for the site).
   - `routeRules` give every governance route `{ maxAge: 43200 }` (12 hours; the data changes no more often).
@@ -334,10 +334,10 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 | Failure | Effect |
 |---|---|
 | One RPC down | The next provider in `RPC_URLS` that can serve the request takes its place. |
-| A run fails (every provider fails, or a crash) | Events and cursor move together, so nothing half-applied remains; the next run resumes from the cursor. `last_error` is shown on `/v1/status`. |
+| A run fails (every provider fails, or a crash) | Events and cursor move together, so nothing half-applied remains; the next run resumes from the cursor. `last_error` is shown on `/api/v1/status`. |
 | IPFS down | "Metadata pending", retried each run; a finished proposal is archived once its own and its plugin's metadata are stored, and shows "Voting ended, final record pending" until then. |
 | Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`), across deploys. A route never requested before has nothing to fall back on and shows "data unavailable". Agreements and policies are static. |
-| Unknown plugin or build | Listed on `/v1/status`; supported by adding its ABI and redeploying. |
+| Unknown plugin or build | Listed on `/api/v1/status`; supported by adding its ABI and redeploying. |
 
 Failures are diagnosed from Workers Logs; each run logs one structured summary line.
 
@@ -347,7 +347,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 
 **Server**
 
-1. Bring the existing server to this plan. A D1 migration `0002` drops the `proposal_reads` table and the `cursor_hash`, `synced_at`, `lease_until`, `checks_pending`, `executable` and `read_block` columns; adds `last_run_at`, `proposals.proposer` and `proposals.created_log_index`; replaces `activities.proposal_slug` with `plugin` and `proposal_id`; and allows a null `metadata.json`. Delete `src/sync/multicall.ts` and `src/sync/checks.ts`, remove `asOf` from every handler and from `openapi.json`, and set the cron to `0 */12 * * *` (§2 settings).
+1. Bring the existing server to this plan. The schema drops the `proposal_reads` table and the `cursor_hash`, `synced_at`, `lease_until`, `checks_pending`, `executable` and `read_block` columns; adds `last_run_at`, `proposals.proposer` and `proposals.created_log_index`; replaces `activities.proposal_slug` with `plugin` and `proposal_id`; and allows a null `metadata.json`. `governance-db` was never migrated, so these changes are part of the one initial migration, `0001_initial.sql`. Delete `src/sync/multicall.ts` and `src/sync/checks.ts`, remove `asOf` from every handler and from `openapi.json`, and set the cron to `0 */12 * * *` (§2 settings).
 2. RPC layer: provider list with capabilities and fallback, finalized pin, adaptive chunked `getLogs`.
 3. Trimmed ABIs and event decoding (§4 event table).
 4. Discovery: the watch list from PluginSetupProcessor and `Granted` events, plugin identification, unsupported builds.

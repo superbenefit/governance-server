@@ -113,7 +113,7 @@ export interface ActivityRow {
 	log_index: number;
 }
 
-/** A declared `Proposal type:` value outside DAOIP-4's list (reported on /v1/status). */
+/** A declared `Proposal type:` value outside DAOIP-4's list (reported on /api/v1/status). */
 export interface InvalidTypeDeclaration {
 	slug: string;
 	plugin: Hex;

@@ -46,7 +46,7 @@ const grant = (where: string, who: string, permission: Hex) => call(DAO, daoAbi,
 const revoke = (where: string, who: string, permission: Hex) => call(DAO, daoAbi, "revoke", [where, who, permission]);
 const mint = call(TOKEN, governanceErc20Abi, "mint", [A, 10n ** 18n]);
 const setMetadata = call(DAO, daoAbi, "setMetadata", [stringToHex("ipfs://QmNew")]);
-const setDaoURI = call(DAO, daoAbi, "setDaoURI", ["https://governance-server.superbenefit.dev/v1/dao"]);
+const setDaoURI = call(DAO, daoAbi, "setDaoURI", ["https://governance.superbenefit.org/api/v1/dao"]);
 const ROOT = keccak256(toBytes("ROOT_PERMISSION"));
 
 /** The real ADMIN-2 actions: grant ROOT to the PSP, applyInstallation (GCP), revoke. */

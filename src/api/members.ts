@@ -1,9 +1,9 @@
-// GET /v1/members: the DAOIP-2 members document (docs/PLAN.md §6, route
+// GET /api/v1/members: the DAOIP-2 members document (docs/PLAN.md §6, route
 // table and Compliance rules, "Extension fields: member"). Two D1 queries in
 // one batch: the DAO's name, then the memberships with ENS names.
 //
 // One entry per address across all bodies, in address order. A body is a
-// currently installed plugin, the same set /v1/bodies lists, so members of an
+// currently installed plugin, the same set /api/v1/bodies lists, so members of an
 // uninstalled or never-installed plugin are not served. Each membership names
 // its body by the plugin's CAIP-10 id, keeps the members.role verbatim
 // (admin, signer or holder), carries weight, balance and delegate only for
@@ -16,7 +16,7 @@ import { type ApiEnv, errorSchema, present } from "./http";
 
 export const membershipSchema = z
 	.object({
-		body: z.string().openapi({ description: "CAIP-10 id of the body (plugin), as in /v1/bodies." }),
+		body: z.string().openapi({ description: "CAIP-10 id of the body (plugin), as in /api/v1/bodies." }),
 		role: z.string().openapi({ description: "admin, signer or holder.", example: "signer" }),
 		weight: z.string().optional().openapi({ description: "Token holders only: current voting power, decimal base units." }),
 		balance: z.string().optional().openapi({ description: "Token holders only: token balance, decimal base units." }),
@@ -54,7 +54,7 @@ export type MembersResponse = z.infer<typeof membersResponse>;
 
 export const membersRoute = createRoute({
 	method: "get",
-	path: "/v1/members",
+	path: "/api/v1/members",
 	summary: "The members document",
 	responses: {
 		200: { description: "The DAOIP-2 members document: every member of every body, once.", content: { "application/json": { schema: membersResponse } } },

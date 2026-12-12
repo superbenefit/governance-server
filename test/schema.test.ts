@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
 // The §5 tables of docs/PLAN.md and their columns, in the order the
-// migrations leave them (0002 appends the columns it adds).
+// migration creates them.
 const SCHEMA: Record<string, string[]> = {
 	sync_state: ["cursor_block", "last_error", "rebuild_version", "last_run_at"],
 	dao: ["name", "description", "metadata_cid", "dao_uri"],

@@ -1,6 +1,6 @@
-// GET /v1/governance.md: the governance document (docs/PLAN.md §6, route
+// GET /api/v1/governance.md: the governance document (docs/PLAN.md §6, route
 // table and Compliance rules, "Governance document"; R1). Markdown built from
-// the same body data as /v1/bodies (bodiesOf): each body with its settings,
+// the same body data as /api/v1/bodies (bodiesOf): each body with its settings,
 // members count and permissions in plain language, including grants to
 // anyone and what each condition currently allows; then the grants that
 // involve no body (the DAO's own); then links to the agreements and policies
@@ -29,7 +29,7 @@ const RATIO_BASE = 1_000_000;
 
 export const governanceRoute = createRoute({
 	method: "get",
-	path: "/v1/governance.md",
+	path: "/api/v1/governance.md",
 	summary: "The governance document",
 	responses: {
 		200: {
@@ -233,7 +233,7 @@ export interface GovernanceInput {
 	bodies: readonly Body[];
 	/** Members count per body id (CAIP-10). */
 	memberCounts: ReadonlyMap<string, number>;
-	/** Every current grant, already in the /v1/bodies encoding. */
+	/** Every current grant, already in the /api/v1/bodies encoding. */
 	permissions: readonly BodyPermission[];
 }
 
@@ -249,7 +249,7 @@ export function governanceMarkdown(input: GovernanceInput, env: Pick<Env, "PUBLI
 	out.push(`# ${escapeMarkdown(daoName)} governance`, "");
 	out.push(`Who can do what in the DAO ${code(getAddress(DAO_ADDRESS))} on Ethereum mainnet.`, "");
 	out.push(
-		`This document is generated from the same data as the [bodies document](${absolute(env.PUBLIC_URL, "/v1/bodies")}), which also gives each grant's evidence.`,
+		`This document is generated from the same data as the [bodies document](${absolute(env.PUBLIC_URL, "/api/v1/bodies")}), which also gives each grant's evidence.`,
 		"",
 	);
 

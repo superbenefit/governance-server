@@ -122,7 +122,7 @@ beforeAll(async () => {
 	});
 	expect(await archive(client, db, { number: LAST, hash: `0x${"00".repeat(32)}`, timestamp: 1_796_800_000 })).toBe(4);
 
-	const dao = await getJson("/v1/dao");
+	const dao = await getJson("/api/v1/dao");
 	documents.set("dao", dao);
 	for (const [kind, field] of LISTS) documents.set(kind, await getJson(pathOf(String(dao[field]))));
 });
@@ -194,7 +194,7 @@ describe("every list route complies with DAOIP-2", () => {
 
 	it("gives absolute daoURI fields on PUBLIC_URL for every standard document", () => {
 		const dao = doc("dao");
-		for (const field of STANDARD_DAO_URI_FIELDS) expect(pathOf(String(dao[field]))).toMatch(/^\/v1\//);
+		for (const field of STANDARD_DAO_URI_FIELDS) expect(pathOf(String(dao[field]))).toMatch(/^\/api\/v1\//);
 	});
 });
 
@@ -213,9 +213,9 @@ describe("URI-suffix rule (§6 Extensions)", () => {
 			expect(body, field).toHaveProperty(key);
 			expect(body["@context"], field).toBe("https://www.daostar.org/schemas");
 		}
-		const bodies = await getJson("/v1/bodies");
+		const bodies = await getJson("/api/v1/bodies");
 		expect(Array.isArray(bodies.bodies)).toBe(true);
-		const status = await getJson("/v1/status");
+		const status = await getJson("/api/v1/status");
 		expect(typeof status.status).toBe("object");
 	});
 });
@@ -273,7 +273,7 @@ describe("the compliance check fails on broken documents", () => {
 
 		const dao = copy(doc("dao"));
 		dao.members = [];
-		dao.membersURI = "/v1/members";
+		dao.membersURI = "/api/v1/members";
 		expect(complianceProblems("dao", dao)).toEqual(expect.arrayContaining(["reserved: $.members is defined by a DAOIP", "uri: $.membersURI is not an absolute URI"]));
 	});
 });

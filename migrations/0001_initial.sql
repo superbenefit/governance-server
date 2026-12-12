@@ -1,4 +1,4 @@
--- Schema for governance-db: the eleven tables of docs/PLAN.md §5.
+-- Schema for governance-db: the ten tables of docs/PLAN.md §5.
 --
 -- Encodings used by every table:
 --   addresses, hashes, calldata  TEXT, lowercase 0x-prefixed hex
@@ -8,16 +8,14 @@
 --   flags                        INTEGER, 0 or 1
 --   JSON columns                 TEXT holding JSON
 
--- Sync cursor, lease and health. Exactly one row, created here; sync() only
--- updates it. cursor_block is NULL until the first chunk is applied.
+-- Sync cursor and health. Exactly one row, created here; sync() only
+-- updates it. cursor_block is NULL until the first chunk is applied, and
+-- last_run_at is the time of the last run.
 CREATE TABLE sync_state (
 	cursor_block INTEGER,
-	cursor_hash TEXT,
-	synced_at INTEGER,
 	last_error TEXT,
-	lease_until INTEGER,
 	rebuild_version INTEGER NOT NULL DEFAULT 0,
-	checks_pending INTEGER NOT NULL DEFAULT 0 CHECK (checks_pending IN (0, 1))
+	last_run_at INTEGER
 );
 
 INSERT INTO sync_state (cursor_block) VALUES (NULL);
@@ -59,24 +57,13 @@ CREATE TABLE plugins (
 	helpers TEXT NOT NULL DEFAULT '[]'
 );
 
--- Latest getter results per proposal. Not touched by the rebuild.
-CREATE TABLE proposal_reads (
-	plugin TEXT NOT NULL,
-	proposal_id TEXT NOT NULL,
-	status TEXT NOT NULL,
-	executable INTEGER CHECK (executable IN (0, 1)),
-	tally TEXT,
-	read_block INTEGER NOT NULL,
-	PRIMARY KEY (plugin, proposal_id)
-);
-
--- Derived: one row per on-chain proposal.
+-- Derived: one row per on-chain proposal. status is OPEN, or the outcome
+-- once archived.
 CREATE TABLE proposals (
 	plugin TEXT NOT NULL,
 	proposal_id TEXT NOT NULL,
 	slug TEXT NOT NULL UNIQUE,
 	status TEXT,
-	executable INTEGER CHECK (executable IN (0, 1)),
 	proposal_type TEXT,
 	proposal_type_source TEXT CHECK (proposal_type_source IN ('declared', 'derived')),
 	title TEXT,
@@ -89,14 +76,18 @@ CREATE TABLE proposals (
 	created_tx TEXT NOT NULL,
 	executed_tx TEXT,
 	metadata_cid TEXT,
-	read_block INTEGER,
+	proposer TEXT,
+	created_log_index INTEGER,
 	PRIMARY KEY (plugin, proposal_id)
 );
 
--- Derived: one row per proposal creation, vote, approval or execution log.
+-- Derived: one row per proposal creation, vote, approval or execution log,
+-- keyed to its proposal by (plugin, proposal_id) and written when the
+-- proposal is archived.
 CREATE TABLE activities (
 	kind TEXT NOT NULL CHECK (kind IN ('created', 'vote', 'approval', 'executed')),
-	proposal_slug TEXT NOT NULL,
+	plugin TEXT NOT NULL,
+	proposal_id TEXT NOT NULL,
 	member TEXT,
 	option TEXT,
 	weight TEXT,
@@ -133,10 +124,11 @@ CREATE TABLE permissions (
 	PRIMARY KEY (where_addr, who_addr, permission_id)
 );
 
--- Verified IPFS content, as fetched.
+-- Verified IPFS content, as fetched. json is NULL when the content is
+-- undecodable.
 CREATE TABLE metadata (
 	cid TEXT NOT NULL PRIMARY KEY,
-	json TEXT NOT NULL,
+	json TEXT,
 	fetched_at INTEGER NOT NULL
 );
 
