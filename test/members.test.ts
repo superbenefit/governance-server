@@ -1,4 +1,4 @@
-// The members document (#17): GET /v1/members against the real history
+// The members document (#17): GET /api/v1/members against the real history
 // rebuilt into D1, plus a seeded ENS name and a seeded member of an
 // uninstalled plugin.
 
@@ -64,7 +64,7 @@ async function request(path: string, init?: RequestInit, bindings: Env = env): P
 }
 
 async function getMembers(bindings: Env = env): Promise<{ response: Response; body: Record<string, unknown>; members: Member[] }> {
-	const response = await request("/v1/members", undefined, bindings);
+	const response = await request("/api/v1/members", undefined, bindings);
 	const body = JSON.parse(await response.text()) as Record<string, unknown>;
 	return { response, body, members: (body.members ?? []) as Member[] };
 }
@@ -139,7 +139,7 @@ beforeAll(async () => {
 	]);
 });
 
-describe("GET /v1/members", () => {
+describe("GET /api/v1/members", () => {
 	it("is a DAOIP-2 members document with the https context and type DAO, without asOf", async () => {
 		const { response, body } = await getMembers();
 		expect(response.status).toBe(200);
@@ -261,7 +261,7 @@ describe("GET /v1/members", () => {
 	});
 
 	it("answers HEAD with no body", async () => {
-		const head = await request("/v1/members", { method: "HEAD" });
+		const head = await request("/api/v1/members", { method: "HEAD" });
 		expect(head.status).toBe(200);
 		expect(await head.text()).toBe("");
 	});

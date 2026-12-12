@@ -1,5 +1,5 @@
-// The bodies and status extension documents (#24): GET /v1/bodies and
-// GET /v1/status against the real history rebuilt into D1, plus seeded rows
+// The bodies and status extension documents (#24): GET /api/v1/bodies and
+// GET /api/v1/status against the real history rebuilt into D1, plus seeded rows
 // for an unsupported plugin, an untyped proposal and an invalid declaration.
 
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -63,11 +63,11 @@ async function getJson(path: string, bindings: Env = env): Promise<{ response: R
 }
 
 async function bodies(): Promise<Body[]> {
-	return (await getJson("/v1/bodies")).body.bodies as Body[];
+	return (await getJson("/api/v1/bodies")).body.bodies as Body[];
 }
 
 async function status(): Promise<Json> {
-	return (await getJson("/v1/status")).body.status as Json;
+	return (await getJson("/api/v1/status")).body.status as Json;
 }
 
 /** Loads the real history, rebuilds, sets the cursor, then seeds an unsupported plugin and an untyped proposal. */
@@ -123,7 +123,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("daoURI extensions", () => {
 	it("bodiesURI returns an object with key bodies and statusURI one with key status", async () => {
-		const { body: dao } = await getJson("/v1/dao");
+		const { body: dao } = await getJson("/api/v1/dao");
 		for (const [field, key] of [
 			["bodiesURI", "bodies"],
 			["statusURI", "status"],
@@ -139,7 +139,7 @@ describe("daoURI extensions", () => {
 	});
 
 	it("carries the shared Cache-Control on both routes, no asOf, and nothing null or empty", async () => {
-		for (const path of ["/v1/bodies", "/v1/status"]) {
+		for (const path of ["/api/v1/bodies", "/api/v1/status"]) {
 			const { response, body } = await getJson(path);
 			expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 			expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
@@ -153,7 +153,7 @@ describe("daoURI extensions", () => {
 	});
 
 	it("issues at most two D1 queries per request", async () => {
-		for (const path of ["/v1/bodies", "/v1/status"]) {
+		for (const path of ["/api/v1/bodies", "/api/v1/status"]) {
 			const { bindings, prepared } = counting();
 			const { response } = await getJson(path, bindings);
 			expect(response.status).toBe(200);
@@ -175,7 +175,7 @@ describe("daoURI extensions", () => {
 				},
 			} as unknown as D1Database,
 		};
-		for (const path of ["/v1/bodies", "/v1/status"]) {
+		for (const path of ["/api/v1/bodies", "/api/v1/status"]) {
 			const response = await request(path, undefined, broken);
 			expect(response.status).toBe(500);
 			expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -186,7 +186,7 @@ describe("daoURI extensions", () => {
 	});
 });
 
-describe("GET /v1/bodies", () => {
+describe("GET /api/v1/bodies", () => {
 	it("lists each installed plugin with its id, settings and permissions", async () => {
 		const list = await bodies();
 		const { results } = await env.DB.prepare("SELECT address FROM plugins WHERE installed_block IS NOT NULL AND uninstalled_block IS NULL ORDER BY rowid").all<{
@@ -262,7 +262,7 @@ describe("GET /v1/bodies", () => {
 	});
 });
 
-describe("GET /v1/status", () => {
+describe("GET /api/v1/status", () => {
 	it("reports the last run's time, and omits last_error when it is null", async () => {
 		const s = await status();
 		expect(s.last_run_at).toBe(SYNCED_AT);
@@ -292,8 +292,8 @@ describe("GET /v1/status", () => {
 		expect((await loadInvalidTypes(env.DB)).map((d) => d.value)).toEqual(["treasury/bogus"]);
 	});
 
-	it("reports the registration as pointing here only when dao_uri is PUBLIC_URL + /v1/dao", async () => {
-		const expected = `${env.PUBLIC_URL}/v1/dao`;
+	it("reports the registration as pointing here only when dao_uri is PUBLIC_URL + /api/v1/dao", async () => {
+		const expected = `${env.PUBLIC_URL}/api/v1/dao`;
 		const cases: [string | null, boolean][] = [
 			[expected, true],
 			[null, false],
@@ -304,7 +304,7 @@ describe("GET /v1/status", () => {
 		try {
 			for (const [value, here] of cases) {
 				await env.DB.prepare("UPDATE dao SET dao_uri = ?").bind(value).run();
-				const { body } = await getJson("/v1/status");
+				const { body } = await getJson("/api/v1/status");
 				const registration = (body.status as Json).registration as Json;
 				expect(registration.points_here, String(value)).toBe(here);
 				expect(registration.expected).toBe(expected);
@@ -319,14 +319,14 @@ describe("GET /v1/status", () => {
 
 	it("tolerates a trailing slash on PUBLIC_URL and omits everything before the first sync", () => {
 		const doc = statusOf(null, [], { PUBLIC_URL: `${env.PUBLIC_URL}/` });
-		expect(doc.status.registration).toEqual({ expected: `${env.PUBLIC_URL}/v1/dao`, points_here: false });
+		expect(doc.status.registration).toEqual({ expected: `${env.PUBLIC_URL}/api/v1/dao`, points_here: false });
 		const json = JSON.parse(JSON.stringify(doc)) as Json;
 		expect(json).not.toHaveProperty("asOf");
 		expect(json.status).toEqual({
 			unsupported_plugins: [],
 			untyped_proposals: [],
 			invalid_type_declarations: [],
-			registration: { expected: `${env.PUBLIC_URL}/v1/dao`, points_here: false },
+			registration: { expected: `${env.PUBLIC_URL}/api/v1/dao`, points_here: false },
 		});
 	});
 });

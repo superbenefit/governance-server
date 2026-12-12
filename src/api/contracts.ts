@@ -1,4 +1,4 @@
-// GET /v1/contracts: the contracts document (docs/PLAN.md §6). Two D1
+// GET /api/v1/contracts: the contracts document (docs/PLAN.md §6). Two D1
 // queries in one batch. Listed: the DAO, every installed plugin, their
 // helpers (the token) and the condition contracts of current grants. Not the
 // PluginSetupProcessor, which is Aragon's.
@@ -30,7 +30,7 @@ export type ContractsResponse = z.infer<typeof contractsResponse>;
 
 export const contractsRoute = createRoute({
 	method: "get",
-	path: "/v1/contracts",
+	path: "/api/v1/contracts",
 	summary: "The contracts document",
 	responses: {
 		200: { description: "The DAOIP-2 contracts document.", content: { "application/json": { schema: contractsResponse } } },

@@ -1,4 +1,4 @@
-// GET /v1/proposals and GET /v1/proposals/{slug}: the DAOIP-2 proposals
+// GET /api/v1/proposals and GET /api/v1/proposals/{slug}: the DAOIP-2 proposals
 // document and the proposal detail extension (docs/PLAN.md §6, route table,
 // Compliance rules "Ids", "Proposal fields", "Proposal type", "Extension
 // fields: proposal", Serving and Security).
@@ -88,7 +88,7 @@ const proposalFields = {
 	"proposal-type": z.string().optional().openapi({ description: "DAOIP-4 proposal type; omitted when unknown.", example: "metagov/small-change" }),
 	calls: z.array(callSchema),
 	slug: z.string().openapi({ description: "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.", example: "GCP-1" }),
-	body: z.string().optional().openapi({ description: "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal." }),
+	body: z.string().optional().openapi({ description: "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal." }),
 	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon (on chain) or snapshot (legacy, off chain)." }),
 	proposalTypeSource: z.enum(["declared", "derived"]).optional(),
 	summary: z.string().optional(),
@@ -137,7 +137,7 @@ export type ProposalDetailResponse = z.infer<typeof proposalDetailResponse>;
 
 export const proposalsRoute = createRoute({
 	method: "get",
-	path: "/v1/proposals",
+	path: "/api/v1/proposals",
 	summary: "The proposals document",
 	responses: {
 		200: { description: "The DAOIP-2 proposals document: every proposal, with summaries.", content: { "application/json": { schema: proposalsResponse } } },
@@ -147,7 +147,7 @@ export const proposalsRoute = createRoute({
 
 export const proposalRoute = createRoute({
 	method: "get",
-	path: "/v1/proposals/{slug}",
+	path: "/api/v1/proposals/{slug}",
 	summary: "One proposal",
 	request: {
 		params: z.object({

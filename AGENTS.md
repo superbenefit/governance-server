@@ -35,16 +35,16 @@ CI (`.github/workflows/check.yml`) runs typecheck, tests, build, `npm run openap
 | `data/snapshot.json` | The retired Snapshot space, written by `scripts/export-snapshot.ts`; never edit by hand |
 | `migrations/` | D1 migrations for `governance-db` |
 | `test/` | Tests; `test/fixtures/aragon/` holds real Aragon API responses, `test/fixtures/ipfs/` IPFS blocks |
-| `openapi.json` | Committed OpenAPI document, served at `/v1/openapi.json` |
+| `openapi.json` | Committed OpenAPI document, served at `/api/v1/openapi.json` |
 
 ## API
 
-Routes are under `/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `activity`, `governance.md`, `contracts`, `bodies`, `status`, `openapi.json`. Handlers read D1 only, so a request never causes an upstream call. Only GET and HEAD are allowed. Every response, errors included, carries CORS `*` and `Cache-Control: public, max-age=60, stale-if-error=86400` (5xx responses get `no-store`).
+Routes are under `/api/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `activity`, `governance.md`, `contracts`, `bodies`, `status`, `openapi.json`. Handlers read D1 only, so a request never causes an upstream call. Only GET and HEAD are allowed. Every response, errors included, carries CORS `*` and `Cache-Control: public, max-age=60, stale-if-error=86400` (5xx responses get `no-store`).
 
 ## Deploy and configuration
 
 - Workers Builds deploys on merge to the production branch. Don't run `wrangler deploy` or upload versions by hand.
-- Domains and routes are set by a person in the Cloudflare dashboard, not in `wrangler.jsonc`.
+- Domains and routes are set by a person in the Cloudflare dashboard, not in `wrangler.jsonc`. The API is served at `https://governance.superbenefit.org/api/v1` through a Worker route `governance.superbenefit.org/api/*`; the governance site's Worker holds that hostname as its custom domain and serves every other path. `PUBLIC_URL` and `SITE_URL` are both that origin.
 - `vars` in `wrangler.jsonc` hold plain configuration only (`RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL`, `SITE_URL`). List values are comma-separated, in order of preference. The Worker has no secrets today; any secret goes in as a Worker secret, never in `vars`.
 
 ## Rules

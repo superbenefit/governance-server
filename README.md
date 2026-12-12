@@ -32,7 +32,7 @@ npm run db:migrate:local
 ```
 
 After changing `wrangler.jsonc`, run `npm run cf-typegen` and commit `worker-configuration.d.ts`.
-After changing a route or its schema, run `npm run openapi` and commit `openapi.json`, which `/v1/openapi.json` serves; CI fails when it is stale.
+After changing a route or its schema, run `npm run openapi` and commit `openapi.json`, which `/api/v1/openapi.json` serves; CI fails when it is stale.
 `data/snapshot.json` is the retired Snapshot space (`superbenefit.eth`: 16 proposals, 101 votes), written by `scripts/export-snapshot.ts` against Snapshot's GraphQL API and never edited by hand; running the script again reproduces it byte for byte. The Worker serves it from the bundle as the `1-L` … `16-L` proposals and their votes, and never calls Snapshot.
 
 The Worker has no secrets. Its configuration is the plain `vars` in `wrangler.jsonc`; list values (`RPC_URLS`, `IPFS_GATEWAYS`) are comma-separated, in order of preference.

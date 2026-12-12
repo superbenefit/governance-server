@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // Legacy Snapshot records (#21, docs/PLAN.md §4 "Snapshot"): the export
 // script against a mocked Snapshot API, the committed data/snapshot.json, and
-// the records served on /v1/proposals, /v1/proposals/{slug} and /v1/activity
+// the records served on /api/v1/proposals, /api/v1/proposals/{slug} and /api/v1/activity
 // from the bundle, with no D1 row and no outbound request.
 
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -241,9 +241,9 @@ describe("legacy records", () => {
 });
 
 describe("legacy records on the API", () => {
-	it("appends 1-L to 16-L to /v1/proposals in creation order", async () => {
+	it("appends 1-L to 16-L to /api/v1/proposals in creation order", async () => {
 		const outbound = vi.spyOn(globalThis, "fetch");
-		const { response, body } = await getJson("/v1/proposals");
+		const { response, body } = await getJson("/api/v1/proposals");
 		expect(response.status).toBe(200);
 		expect(proposalsResponse.safeParse(body).success).toBe(true);
 		expect(complianceProblems("proposals", body)).toEqual([]);
@@ -266,9 +266,9 @@ describe("legacy records on the API", () => {
 		expect(outbound).not.toHaveBeenCalled();
 	});
 
-	it("appends the 101 votes to /v1/activity with Snapshot vote ids", async () => {
+	it("appends the 101 votes to /api/v1/activity with Snapshot vote ids", async () => {
 		const outbound = vi.spyOn(globalThis, "fetch");
-		const { body } = await getJson("/v1/activity");
+		const { body } = await getJson("/api/v1/activity");
 		expect(activityLogResponse.safeParse(body).success).toBe(true);
 		expect(complianceProblems("activity", body)).toEqual([]);
 		const items = body.activities as Json[];
@@ -287,9 +287,9 @@ describe("legacy records on the API", () => {
 		expect(outbound).not.toHaveBeenCalled();
 	});
 
-	it("serves /v1/proposals/16-L with its votes, and the JSON 404 for 17-L", async () => {
+	it("serves /api/v1/proposals/16-L with its votes, and the JSON 404 for 17-L", async () => {
 		const outbound = vi.spyOn(globalThis, "fetch");
-		const { response, body } = await getJson("/v1/proposals/16-L");
+		const { response, body } = await getJson("/api/v1/proposals/16-L");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Cache-Control")).toBe(CACHE_CONTROL);
 		expect(proposalDetailResponse.safeParse(body).success).toBe(true);
@@ -301,17 +301,17 @@ describe("legacy records on the API", () => {
 		expect(String(body.description)).toMatch(/^<p>/);
 		expect(body.actions).toEqual([]);
 		expect((body.activities as Json[]).length).toBe(source.votes);
-		const list = (await getJson("/v1/proposals")).body.proposals as Json[];
+		const list = (await getJson("/api/v1/proposals")).body.proposals as Json[];
 		expect(body).toMatchObject(list.find((p) => p.slug === "16-L")!);
 
-		const missing = await request("/v1/proposals/17-L");
+		const missing = await request("/api/v1/proposals/17-L");
 		expect(missing.status).toBe(404);
 		expect(missing.headers.get("Content-Type")).toMatch(/^application\/json/);
 		expect(await missing.json()).toEqual({ error: { status: 404, code: "not_found", message: "Not found." } });
 		expect(outbound).not.toHaveBeenCalled();
 	});
 
-	it("never lists a legacy proposal as untyped on /v1/status", async () => {
+	it("never lists a legacy proposal as untyped on /api/v1/status", async () => {
 		// One untyped on-chain proposal, so the list is not empty by default.
 		await env.DB.prepare("INSERT INTO proposals (plugin, proposal_id, slug, proposal_type, created_tx) VALUES (?, '9', 'SBP-9', NULL, ?)")
 			.bind("0x59e266d8d2715773ec640dd7b1edac507929efd8", hex("ab"))
@@ -319,7 +319,7 @@ describe("legacy records on the API", () => {
 		try {
 			const untypedLegacy = legacyProposals().filter((p) => p["proposal-type"] === undefined);
 			expect(untypedLegacy).toHaveLength(16);
-			const { body } = await getJson("/v1/status");
+			const { body } = await getJson("/api/v1/status");
 			const status = body.status as { untyped_proposals: { slug: string; id: string }[] };
 			expect(status.untyped_proposals.map((ref) => ref.slug)).toEqual(["SBP-9"]);
 		} finally {
@@ -328,9 +328,9 @@ describe("legacy records on the API", () => {
 	});
 
 	it("keeps no legacy data in D1", async () => {
-		await request("/v1/proposals/1-L");
-		await request("/v1/proposals");
-		await request("/v1/activity");
+		await request("/api/v1/proposals/1-L");
+		await request("/api/v1/proposals");
+		await request("/api/v1/activity");
 		const db = env.DB;
 		const ids = [...SNAPSHOT.proposals.map((p) => p.id), ...SNAPSHOT.votes.map((v) => v.id)];
 		const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'").all<{ name: string }>()).results;

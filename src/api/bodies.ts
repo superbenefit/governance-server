@@ -1,9 +1,9 @@
-// GET /v1/bodies: the bodies extension document (docs/PLAN.md §6, route
+// GET /api/v1/bodies: the bodies extension document (docs/PLAN.md §6, route
 // table and Compliance rules, "Extension fields: body"). Two D1 queries in
 // one batch: the installed plugins, then the permissions.
 //
 // A body is a currently installed plugin (installed_block set, not
-// uninstalled), in prepare order: the same set /v1/contracts lists. Its
+// uninstalled), in prepare order: the same set /api/v1/contracts lists. Its
 // permissions are the current grants whose `where` or `who` is the plugin or
 // one of its helpers, in (where, who, permissionId) order. A grant between two
 // bodies appears under both. Each permission carries its evidence (the
@@ -127,7 +127,7 @@ export type BodiesResponse = z.infer<typeof bodiesResponse>;
 
 export const bodiesRoute = createRoute({
 	method: "get",
-	path: "/v1/bodies",
+	path: "/api/v1/bodies",
 	summary: "The governance bodies",
 	responses: {
 		200: { description: "Extension: each governance body with its settings and permissions.", content: { "application/json": { schema: bodiesResponse } } },

@@ -1,4 +1,4 @@
-// GET /v1/dao: the daoURI document (docs/PLAN.md §6). One D1 query.
+// GET /api/v1/dao: the daoURI document (docs/PLAN.md §6). One D1 query.
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { DAO_CONTEXT } from "./daoip2";
@@ -6,13 +6,13 @@ import { absolute, type ApiEnv, errorSchema, present } from "./http";
 
 /** The standard's subsidiary URIs plus our two extensions, as paths under PUBLIC_URL. */
 export const DAO_URI_PATHS = {
-	membersURI: "/v1/members",
-	proposalsURI: "/v1/proposals",
-	activityLogURI: "/v1/activity",
-	governanceURI: "/v1/governance.md",
-	contractsURI: "/v1/contracts",
-	bodiesURI: "/v1/bodies",
-	statusURI: "/v1/status",
+	membersURI: "/api/v1/members",
+	proposalsURI: "/api/v1/proposals",
+	activityLogURI: "/api/v1/activity",
+	governanceURI: "/api/v1/governance.md",
+	contractsURI: "/api/v1/contracts",
+	bodiesURI: "/api/v1/bodies",
+	statusURI: "/api/v1/status",
 } as const;
 
 const absoluteUri = z.url();
@@ -38,7 +38,7 @@ export type DaoResponse = z.infer<typeof daoResponse>;
 
 export const daoRoute = createRoute({
 	method: "get",
-	path: "/v1/dao",
+	path: "/api/v1/dao",
 	summary: "The daoURI document",
 	responses: {
 		200: { description: "The DAOIP-2 daoURI document.", content: { "application/json": { schema: daoResponse } } },

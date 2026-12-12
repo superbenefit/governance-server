@@ -3,7 +3,7 @@
   "info": {
     "title": "SuperBenefit governance API",
     "version": "1",
-    "description": "Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. GET /v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400."
+    "description": "Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400."
   },
   "components": {
     "schemas": {
@@ -173,7 +173,7 @@
         "properties": {
           "body": {
             "type": "string",
-            "description": "CAIP-10 id of the body (plugin), as in /v1/bodies."
+            "description": "CAIP-10 id of the body (plugin), as in /api/v1/bodies."
           },
           "role": {
             "type": "string",
@@ -292,7 +292,7 @@
           },
           "body": {
             "type": "string",
-            "description": "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal."
+            "description": "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal."
           },
           "source": {
             "type": "string",
@@ -474,7 +474,7 @@
           },
           "body": {
             "type": "string",
-            "description": "CAIP-10 id of the plugin, as in /v1/bodies; omitted for a legacy proposal."
+            "description": "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal."
           },
           "source": {
             "type": "string",
@@ -629,7 +629,7 @@
               },
               "id": {
                 "type": "string",
-                "description": "The proposal's DAOIP-2 id, as in /v1/proposals."
+                "description": "The proposal's DAOIP-2 id, as in /api/v1/proposals."
               },
               "slug": {
                 "type": "string",
@@ -1109,7 +1109,7 @@
     "parameters": {}
   },
   "paths": {
-    "/v1/dao": {
+    "/api/v1/dao": {
       "get": {
         "summary": "The daoURI document",
         "responses": {
@@ -1136,7 +1136,7 @@
         }
       }
     },
-    "/v1/members": {
+    "/api/v1/members": {
       "get": {
         "summary": "The members document",
         "responses": {
@@ -1163,7 +1163,7 @@
         }
       }
     },
-    "/v1/proposals": {
+    "/api/v1/proposals": {
       "get": {
         "summary": "The proposals document",
         "responses": {
@@ -1190,7 +1190,7 @@
         }
       }
     },
-    "/v1/proposals/{slug}": {
+    "/api/v1/proposals/{slug}": {
       "get": {
         "summary": "One proposal",
         "parameters": [
@@ -1241,7 +1241,7 @@
         }
       }
     },
-    "/v1/activity": {
+    "/api/v1/activity": {
       "get": {
         "summary": "The activity log",
         "responses": {
@@ -1268,7 +1268,7 @@
         }
       }
     },
-    "/v1/governance.md": {
+    "/api/v1/governance.md": {
       "get": {
         "summary": "The governance document",
         "responses": {
@@ -1295,7 +1295,7 @@
         }
       }
     },
-    "/v1/contracts": {
+    "/api/v1/contracts": {
       "get": {
         "summary": "The contracts document",
         "responses": {
@@ -1322,7 +1322,7 @@
         }
       }
     },
-    "/v1/bodies": {
+    "/api/v1/bodies": {
       "get": {
         "summary": "The governance bodies",
         "responses": {
@@ -1349,7 +1349,7 @@
         }
       }
     },
-    "/v1/status": {
+    "/api/v1/status": {
       "get": {
         "summary": "The sync status",
         "responses": {
@@ -1376,7 +1376,7 @@
         }
       }
     },
-    "/v1/openapi.json": {
+    "/api/v1/openapi.json": {
       "get": {
         "summary": "The OpenAPI document",
         "responses": {

@@ -1,11 +1,11 @@
-// GET /v1/status: the status extension document (docs/PLAN.md §6, route
+// GET /api/v1/status: the status extension document (docs/PLAN.md §6, route
 // table and Registration). Two D1 queries in one batch: sync_state with the
 // dao row and the unsupported plugins, then the proposals' type report.
 //
 // The fields named in §6 keep the plan's spelling (`last_run_at`,
 // `last_error`), and the rest of the object follows it in snake_case. Empty values are omitted, so `last_error` is absent after a
 // clean run. Registration compares the on-chain daoURI (`dao.dao_uri`, from
-// `NewURI`) with PUBLIC_URL + /v1/dao, exactly.
+// `NewURI`) with PUBLIC_URL + /api/v1/dao, exactly.
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { TYPE_REPORT_QUERY, type TypeReportRow, typeReport } from "../sync/apply";
@@ -61,7 +61,7 @@ export type StatusResponse = z.infer<typeof statusResponse>;
 
 export const statusRoute = createRoute({
 	method: "get",
-	path: "/v1/status",
+	path: "/api/v1/status",
 	summary: "The sync status",
 	responses: {
 		200: { description: "Extension: the sync's health, its data gaps and the daoURI registration.", content: { "application/json": { schema: statusResponse } } },

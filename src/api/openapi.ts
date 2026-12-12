@@ -1,4 +1,4 @@
-// GET /v1/openapi.json (docs/PLAN.md §6, Serving): the OpenAPI document of
+// GET /api/v1/openapi.json (docs/PLAN.md §6, Serving): the OpenAPI document of
 // the API. It is generated at build time by `npm run openapi`
 // (scripts/openapi.mjs), committed as openapi.json at the repository root,
 // and bundled into the Worker as a static module, so serving it reads no D1
@@ -17,13 +17,13 @@ export const OPENAPI_CONFIG = {
 		version: "1",
 		description:
 			"Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. " +
-			"GET /v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400.",
+			"GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400.",
 	},
 } as const;
 
 export const openapiRoute = createRoute({
 	method: "get",
-	path: "/v1/openapi.json",
+	path: "/api/v1/openapi.json",
 	summary: "The OpenAPI document",
 	responses: {
 		200: {

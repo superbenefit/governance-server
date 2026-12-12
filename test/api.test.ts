@@ -1,4 +1,4 @@
-// The DAOIP-2 API core (#16): GET /v1/dao and GET /v1/contracts against
+// The DAOIP-2 API core (#16): GET /api/v1/dao and GET /api/v1/contracts against
 // fixture rows in D1, and the rules every route shares.
 
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -82,9 +82,9 @@ async function seed() {
 beforeAll(seed);
 afterEach(() => vi.restoreAllMocks());
 
-describe("GET /v1/dao", () => {
+describe("GET /api/v1/dao", () => {
 	it("is the daoURI document with the DAO's name, description, homepage and absolute URIs", async () => {
-		const { response, body } = await getJson("/v1/dao");
+		const { response, body } = await getJson("/api/v1/dao");
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
 		expect(body["@context"]).toBe(DAO_CONTEXT);
@@ -97,15 +97,15 @@ describe("GET /v1/dao", () => {
 			expect(typeof body[field]).toBe("string");
 			expect(String(body[field]).startsWith(env.PUBLIC_URL)).toBe(true);
 		}
-		expect(body.contractsURI).toBe(`${env.PUBLIC_URL}/v1/contracts`);
-		expect(body.governanceURI).toBe(`${env.PUBLIC_URL}/v1/governance.md`);
+		expect(body.contractsURI).toBe(`${env.PUBLIC_URL}/api/v1/contracts`);
+		expect(body.governanceURI).toBe(`${env.PUBLIC_URL}/api/v1/governance.md`);
 		expect(body).not.toHaveProperty("asOf");
 		expect(daoDocument.safeParse(body).success).toBe(true);
 		expect(emptyFields(body)).toEqual([]);
 	});
 
 	it("uses none of the names the DAOIPs reserve on the daoURI document", async () => {
-		const { body } = await getJson("/v1/dao");
+		const { body } = await getJson("/api/v1/dao");
 		for (const field of RESERVED_DAO_FIELDS) expect(body).not.toHaveProperty(field);
 		// The only fields ending in URI are the five standard ones and our two extensions.
 		expect(Object.keys(body).filter((key) => key.endsWith("URI")).sort()).toEqual([...URI_FIELDS].sort());
@@ -116,7 +116,7 @@ describe("GET /v1/dao", () => {
 		const saved = await db.prepare("SELECT name, description FROM dao").first<{ name: string; description: string }>();
 		await db.prepare("UPDATE dao SET name = NULL, description = ''").run();
 		try {
-			const { response, body } = await getJson("/v1/dao");
+			const { response, body } = await getJson("/api/v1/dao");
 			expect(response.status).toBe(200);
 			expect(body).not.toHaveProperty("name");
 			expect(body).not.toHaveProperty("description");
@@ -128,9 +128,9 @@ describe("GET /v1/dao", () => {
 	});
 });
 
-describe("GET /v1/contracts", () => {
+describe("GET /api/v1/contracts", () => {
 	it("lists checksummed CAIP-10 ids of the DAO, installed plugins, the token and condition 0x4256…337e, not the PluginSetupProcessor", async () => {
-		const { response, body } = await getJson("/v1/contracts");
+		const { response, body } = await getJson("/api/v1/contracts");
 		expect(response.status).toBe(200);
 		expect(body["@context"]).toBe(CONTEXT);
 		expect(body["@context"]).toBe("https://www.daostar.org/schemas");
@@ -164,7 +164,7 @@ describe("GET /v1/contracts", () => {
 			.all<{ address: string }>();
 		const expected = new Set([DAO_ADDRESS, ...plugins.flatMap((p) => [p.address, ...(JSON.parse(p.helpers) as string[])]), ...conditions.map((c) => c.address)]);
 		expected.delete(PLUGIN_SETUP_PROCESSOR_ADDRESS);
-		const { body } = await getJson("/v1/contracts");
+		const { body } = await getJson("/api/v1/contracts");
 		const listed = (body.contracts as { id: string }[]).map((c) => c.id.slice("eip155:1:".length).toLowerCase());
 		expect(new Set(listed)).toEqual(expected);
 		expect(conditions.map((c) => c.address)).toContain(CONDITION);
@@ -187,17 +187,17 @@ describe("GET /v1/contracts", () => {
 
 describe("shared rules", () => {
 	it("sets Cache-Control and CORS on every response, errors included, and no credentials header", async () => {
-		for (const path of ["/v1/dao", "/v1/contracts", "/v1/nothing-here", "/"]) {
+		for (const path of ["/api/v1/dao", "/api/v1/contracts", "/api/v1/nothing-here", "/"]) {
 			expectSharedHeaders(await request(path));
 			expectSharedHeaders(await request(path, { method: "HEAD" }));
 			expectSharedHeaders(await request(path, { method: "POST" }));
 		}
-		expectSharedHeaders(await request("/v1/dao", { headers: { Origin: "https://example.org" } }));
+		expectSharedHeaders(await request("/api/v1/dao", { headers: { Origin: "https://example.org" } }));
 	});
 
 	it("answers POST and other methods with the JSON error shape and 405", async () => {
 		for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
-			const response = await request("/v1/dao", { method });
+			const response = await request("/api/v1/dao", { method });
 			expect(response.status).toBe(405);
 			expect(response.headers.get("Allow")).toBe("GET, HEAD");
 			expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
@@ -206,7 +206,7 @@ describe("shared rules", () => {
 	});
 
 	it("answers HEAD like GET without a body", async () => {
-		for (const path of ["/v1/dao", "/v1/contracts"]) {
+		for (const path of ["/api/v1/dao", "/api/v1/contracts"]) {
 			const response = await request(path, { method: "HEAD" });
 			expect(response.status).toBe(200);
 			expect(response.headers.get("Content-Type")).toMatch(/^application\/json/);
@@ -215,7 +215,7 @@ describe("shared rules", () => {
 	});
 
 	it("answers an unknown path with the JSON error shape and 404", async () => {
-		const response = await request("/v1/nothing-here");
+		const response = await request("/api/v1/nothing-here");
 		expect(response.status).toBe(404);
 		expect(await response.json()).toEqual({ error: { status: 404, code: "not_found", message: "Not found." } });
 	});
@@ -230,7 +230,7 @@ describe("shared rules", () => {
 				},
 			} as unknown as D1Database,
 		};
-		for (const path of ["/v1/dao", "/v1/contracts"]) {
+		for (const path of ["/api/v1/dao", "/api/v1/contracts"]) {
 			const response = await request(path, undefined, broken);
 			expect(response.status).toBe(500);
 			expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -246,7 +246,7 @@ describe("shared rules", () => {
 		const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
 			throw new Error("network is down");
 		});
-		for (const path of ["/v1/dao", "/v1/contracts"]) {
+		for (const path of ["/api/v1/dao", "/api/v1/contracts"]) {
 			const response = await request(path);
 			expect(response.status).toBe(200);
 			await response.text();

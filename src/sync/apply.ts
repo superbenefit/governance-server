@@ -385,7 +385,7 @@ export async function loadMetadata(db: D1Database): Promise<Map<string, string>>
  * One query for both stored type reports (untyped proposals and invalid
  * declarations): every proposal with its type, its plugin's kind and its
  * verified metadata text (NULL while pending). typeReport() turns the rows
- * into the two lists; /v1/status runs it as one of its two queries.
+ * into the two lists; /api/v1/status runs it as one of its two queries.
  */
 export const TYPE_REPORT_QUERY = `SELECT p.plugin AS plugin, p.proposal_id AS proposal_id, p.slug AS slug,
 	p.proposal_type AS proposal_type, pl.kind AS kind, m.json AS json
