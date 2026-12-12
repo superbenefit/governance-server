@@ -107,7 +107,8 @@ async function reset() {
 }
 
 type State = { cursor_block: number | null; last_run_at: number | null; last_error: string | null; rebuild_version: number };
-const state = async () => (await env.DB.prepare("SELECT * FROM sync_state").first<State>())!;
+// The chain sync's columns; the documents columns belong to ingestDocuments().
+const state = async () => (await env.DB.prepare("SELECT cursor_block, last_error, rebuild_version, last_run_at FROM sync_state").first<State>())!;
 const count = async (table: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
 const eventKeys = async () =>
 	(await env.DB.prepare("SELECT block, log_index FROM events ORDER BY block, log_index").all<{ block: number; log_index: number }>()).results.map(

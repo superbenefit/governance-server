@@ -326,6 +326,7 @@ describe("GET /api/v1/status", () => {
 			unsupported_plugins: [],
 			untyped_proposals: [],
 			invalid_type_declarations: [],
+			documents: {},
 			registration: { expected: `${env.PUBLIC_URL}/api/v1/dao`, points_here: false },
 		});
 	});

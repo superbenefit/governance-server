@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 // The §5 tables of docs/PLAN.md and their columns, in the order the
 // migration creates them.
 const SCHEMA: Record<string, string[]> = {
-	sync_state: ["cursor_block", "last_error", "rebuild_version", "last_run_at"],
+	sync_state: ["cursor_block", "last_error", "rebuild_version", "last_run_at", "documents_commit", "documents_hash", "documents_checked_at", "documents_error", "site_build_pending"],
 	dao: ["name", "description", "metadata_cid", "dao_uri"],
 	events: ["block", "time", "log_index", "tx", "address", "name", "args", "topics", "data"],
 	plugins: [
@@ -74,6 +74,7 @@ const SCHEMA: Record<string, string[]> = {
 	],
 	metadata: ["cid", "json", "fetched_at"],
 	names: ["address", "ens", "resolved_at"],
+	documents: ["path", "title", "description", "frontmatter", "body"],
 };
 
 async function columns(table: string): Promise<string[]> {
@@ -84,7 +85,7 @@ async function columns(table: string): Promise<string[]> {
 }
 
 describe("migration", () => {
-	it("creates exactly the ten §5 tables", async () => {
+	it("creates exactly the eleven §5 tables", async () => {
 		const { results } = await env.DB.prepare(
 			"SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
 		).all<{ name: string }>();
@@ -120,7 +121,19 @@ describe("migration", () => {
 
 	it("seeds the single sync_state row", async () => {
 		const { results } = await env.DB.prepare("SELECT * FROM sync_state").all();
-		expect(results).toEqual([{ cursor_block: null, last_error: null, rebuild_version: 0, last_run_at: null }]);
+		expect(results).toEqual([
+			{
+				cursor_block: null,
+				last_error: null,
+				rebuild_version: 0,
+				last_run_at: null,
+				documents_commit: null,
+				documents_hash: null,
+				documents_checked_at: null,
+				documents_error: null,
+				site_build_pending: 0,
+			},
+		]);
 	});
 });
 

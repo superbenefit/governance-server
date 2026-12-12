@@ -39,6 +39,13 @@ export const statusSchema = z
 		invalid_type_declarations: z
 			.array(z.object({ ...proposalRef, value: z.string().openapi({ description: "The declared value, lowercased." }) }))
 			.openapi({ description: "`Proposal type:` declarations that are not DAOIP-4 values; ignored." }),
+		documents: z
+			.object({
+				commit: z.string().optional().openapi({ description: "The governance repository commit of the served documents; omitted before the first load." }),
+				checked_at: z.int().optional().openapi({ description: "When the documents were last checked, Unix seconds; omitted before the first check." }),
+				error: z.string().optional().openapi({ description: "The last check's error, or a site rebuild request that failed; omitted when there is none." }),
+			})
+			.openapi({ description: "The governance documents' load (/api/v1/documents)." }),
 		registration: z
 			.object({
 				dao_uri: z.string().optional().openapi({ description: "The DAO's on-chain daoURI; omitted while it is empty." }),
@@ -83,6 +90,9 @@ interface UnsupportedPlugin {
 export interface StatusHeadRow {
 	last_run_at: number | null;
 	last_error: string | null;
+	documents_commit: string | null;
+	documents_checked_at: number | null;
+	documents_error: string | null;
 	dao_uri: string | null;
 	/** JSON array of UnsupportedPlugin, in prepare order. */
 	unsupported: string | null;
@@ -122,13 +132,18 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 			})),
 			untyped_proposals: report.untyped.map(ref),
 			invalid_type_declarations: report.invalidTypes.map((d) => ({ ...ref(d.slug), value: d.value })),
+			documents: {
+				commit: present(head?.documents_commit),
+				checked_at: head?.documents_checked_at ?? undefined,
+				error: present(head?.documents_error),
+			},
 			registration: { dao_uri: daoUri, expected, points_here: daoUri === expected },
 		},
 	};
 }
 
 /** sync_state, the dao row's daoURI and the unsupported plugins (prepare order) as a JSON array. */
-export const STATUS_QUERY = `SELECT s.last_run_at, s.last_error, d.dao_uri,
+export const STATUS_QUERY = `SELECT s.last_run_at, s.last_error, s.documents_commit, s.documents_checked_at, s.documents_error, d.dao_uri,
 	(SELECT json_group_array(json_object('address', address, 'kind', kind, 'build', build, 'slug', slug, 'name', name,
 		'installed_block', installed_block, 'uninstalled_block', uninstalled_block))
 	 FROM (SELECT * FROM plugins WHERE supported = 0 ORDER BY rowid)) AS unsupported

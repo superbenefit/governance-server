@@ -13,6 +13,7 @@ export const DAO_URI_PATHS = {
 	contractsURI: "/api/v1/contracts",
 	bodiesURI: "/api/v1/bodies",
 	statusURI: "/api/v1/status",
+	documentsURI: "/api/v1/documents",
 } as const;
 
 const absoluteUri = z.url();
@@ -30,6 +31,7 @@ export const daoResponse = z
 		contractsURI: absoluteUri,
 		bodiesURI: absoluteUri.openapi({ description: "Extension: the governance bodies document." }),
 		statusURI: absoluteUri.openapi({ description: "Extension: the sync status document." }),
+		documentsURI: absoluteUri.openapi({ description: "Extension: the governance documents." }),
 		homepage: z.url().openapi({ description: "Extension: the governance site." }),
 	})
 	.openapi("Dao");
@@ -66,6 +68,7 @@ export function daoDocumentOf(row: DaoQueryRow | null, env: Pick<Env, "PUBLIC_UR
 		contractsURI: uri(DAO_URI_PATHS.contractsURI),
 		bodiesURI: uri(DAO_URI_PATHS.bodiesURI),
 		statusURI: uri(DAO_URI_PATHS.statusURI),
+		documentsURI: uri(DAO_URI_PATHS.documentsURI),
 		homepage: env.SITE_URL,
 	};
 }

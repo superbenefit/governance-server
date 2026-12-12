@@ -199,10 +199,11 @@ describe("every list route complies with DAOIP-2", () => {
 });
 
 describe("URI-suffix rule (§6 Extensions)", () => {
-	it("has exactly bodiesURI and statusURI as extension URIs", () => {
+	it("has exactly bodiesURI, statusURI and documentsURI as extension URIs", () => {
 		expect(extensionUriFields(doc("dao"))).toEqual([
 			{ field: "bodiesURI", key: "bodies" },
 			{ field: "statusURI", key: "status" },
+			{ field: "documentsURI", key: "documents" },
 		]);
 	});
 
@@ -217,6 +218,8 @@ describe("URI-suffix rule (§6 Extensions)", () => {
 		expect(Array.isArray(bodies.bodies)).toBe(true);
 		const status = await getJson("/api/v1/status");
 		expect(typeof status.status).toBe("object");
+		const documents = await getJson("/api/v1/documents");
+		expect(Array.isArray(documents.documents)).toBe(true);
 	});
 });
 
