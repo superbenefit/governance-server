@@ -40,7 +40,6 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | `data/snapshot.json` | The retired Snapshot space (`superbenefit.eth`), served as the `1-L` … `16-L` proposals |
 | `scripts/` | OpenAPI generation, ABI vendoring and the one-off Snapshot export |
 | `migrations/` | D1 migrations for `governance-db` |
-| `test/` | Vitest tests, run in the Workers runtime with the migrations applied |
 
 ## Development
 
@@ -49,7 +48,6 @@ Node 26 (`.node-version`).
 ```bash
 npm ci
 npm run typecheck   # checks worker-configuration.d.ts is current, then tsc
-npm test            # Vitest in the Workers runtime
 npm run build       # bundles the Worker without deploying
 npm run openapi     # regenerates openapi.json from the route schemas
 npm run dev         # local Worker with a local D1

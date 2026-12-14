@@ -8,8 +8,6 @@
 // It also writes abi/addresses/mainnet.ts, the trimmed mainnet address book.
 //
 // Entries are copied as they are upstream; only the selection changes.
-// test/abi.test.ts holds the plan's names independently and fails if a file
-// carries anything else.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
