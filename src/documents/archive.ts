@@ -3,9 +3,11 @@
 //
 // GitHub's .tar.gz archives put every file under one top folder
 // (`<repo>-<ref>/`) and record the commit SHA in the pax global header, which
-// nanotar merges into each entry's `attrs.comment`.
+// nanotar merges into each entry's `attrs.comment`. Paths longer than 100
+// bytes keep their folders in the ustar `prefix` field, which nanotar does not
+// read, so readArchive() reads it itself.
 
-import { parseTarGzip } from "nanotar";
+import { type ParsedTarFileItem, parseTar } from "nanotar";
 import { parse as parseYaml } from "yaml";
 
 /** One published document, as stored and served. */
@@ -83,21 +85,28 @@ const SHA = /^[0-9a-f]{40}$/;
  * documents, or a document is invalid.
  */
 export async function readArchive(archive: Uint8Array, ref: string): Promise<DocumentSet> {
-	let entries: Awaited<ReturnType<typeof parseTarGzip>>;
+	let entries: ParsedTarFileItem[];
+	let prefixes: string[];
 	try {
-		entries = await parseTarGzip(archive);
+		const tar = await gunzip(archive);
+		entries = parseTar(tar);
+		prefixes = ustarPrefixes(tar);
 	} catch (error) {
 		throw new DocumentError(`archive could not be read (${error instanceof Error ? error.message : String(error)})`);
 	}
 	const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
 	let commit: string | undefined;
 	const documents: Document[] = [];
-	for (const entry of entries) {
+	for (const [index, entry] of entries.entries()) {
 		// Pax header fields are merged into attrs but are not in nanotar's type.
-		const recorded = (entry.attrs as { comment?: unknown } | undefined)?.comment;
+		const attrs = entry.attrs as { comment?: unknown; path?: unknown } | undefined;
+		const recorded = attrs?.comment;
 		if (commit === undefined && typeof recorded === "string" && SHA.test(recorded)) commit = recorded;
 		if (entry.type !== "file" || !entry.data) continue;
-		const path = entry.name.split("/").slice(1).join("/");
+		// A pax path is already the whole name; otherwise join the ustar prefix.
+		const prefix = attrs?.path === undefined ? prefixes[index] : undefined;
+		const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+		const path = name.split("/").slice(1).join("/");
 		if (!isPublished(path)) continue;
 		let text: string;
 		try {
@@ -112,4 +121,38 @@ export async function readArchive(archive: Uint8Array, ref: string): Promise<Doc
 	if (!documents.some((d) => d.path === "index.md")) throw new DocumentError("archive has no index.md");
 	documents.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 	return { commit, documents };
+}
+
+/** Decompresses a .tar.gz archive. */
+async function gunzip(archive: Uint8Array): Promise<Uint8Array> {
+	const stream = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(new Uint8Array(archive));
+			controller.close();
+		},
+	}).pipeThrough(new DecompressionStream("gzip"));
+	return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/**
+ * Each entry's ustar `prefix` field ("" when it has none), in the order
+ * parseTar() lists entries: every header but pax and GNU long-name headers.
+ */
+function ustarPrefixes(tar: Uint8Array): string[] {
+	const text = new TextDecoder();
+	const field = (at: number, length: number): string => {
+		const bytes = tar.subarray(at, at + length);
+		const end = bytes.indexOf(0);
+		return text.decode(end === -1 ? bytes : bytes.subarray(0, end));
+	};
+	const prefixes: string[] = [];
+	let offset = 0;
+	while (offset < tar.byteLength - 512) {
+		if (field(offset, 100) === "") break;
+		const size = Number.parseInt(field(offset + 124, 12).trim() || "0", 8);
+		const type = field(offset + 156, 1);
+		if (!["x", "g", "L", "K", "N"].includes(type)) prefixes.push(field(offset + 257, 5) === "ustar" ? field(offset + 345, 155) : "");
+		offset += 512 + Math.ceil(size / 512) * 512;
+	}
+	return prefixes;
 }
