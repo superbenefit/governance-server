@@ -1,13 +1,20 @@
 // GET /api/v1/governance.md: the governance document (docs/PLAN.md §6, route
-// table and Compliance rules, "Governance document"; R1). Markdown built from
-// the same body data as /api/v1/bodies (bodiesOf): each body with its settings,
-// members count and permissions in plain language, including grants to
-// anyone and what each condition currently allows; then the grants that
-// involve no body (the DAO's own); then links to the agreements and policies
-// on the site. Two D1 statements in one batch.
+// table and Compliance rules, "Governance document"; R1). It starts with the
+// governance repository's GOVERNANCE.md, as ingestDocuments() last loaded it,
+// then adds Markdown built from the same body data as /api/v1/bodies
+// (bodiesOf): each body with its settings, members count and permissions in
+// plain language, including grants to anyone and what each condition currently
+// allows; then the grants that involve no body (the DAO's own). Without a
+// loaded GOVERNANCE.md it has its own title and ends with links to the
+// agreements and policies on the site. Three D1 statements in one batch.
+//
+// Responses carry `Cache-Tag: documents`, so a documents load that changes
+// GOVERNANCE.md drops the cached copies.
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { formatUnits, getAddress } from "viem";
+import { GOVERNANCE_DOCUMENT_PATH } from "../documents/archive";
+import { DOCUMENTS_CACHE_TAG } from "../documents/ingest";
 import { DAO_ADDRESS } from "../sync/dao";
 import { ANY_ADDR_ID, type Body, type BodyPermission, type BodyRow, bodiesOf, PERMISSIONS_QUERY, type PermissionQueryRow, permissionOf, partyId } from "./bodies";
 import { helperLabel } from "./contracts";
@@ -33,7 +40,8 @@ export const governanceRoute = createRoute({
 	summary: "The governance document",
 	responses: {
 		200: {
-			description: "governanceURI: who can do what, in plain language, generated from the same data as the bodies document.",
+			description:
+				"governanceURI: the governance repository's GOVERNANCE.md, followed by who can do what on chain, in plain language, generated from the same data as the bodies document.",
 			content: { "text/markdown": { schema: z.string() } },
 		},
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
@@ -237,23 +245,42 @@ export interface GovernanceInput {
 	permissions: readonly BodyPermission[];
 }
 
+/** GOVERNANCE.md from the documents table: its title and the Markdown after its front matter. */
+export interface WrittenGovernance {
+	title: string;
+	body: string;
+}
+
+/** The loaded GOVERNANCE.md, if any. */
+export const WRITTEN_GOVERNANCE_QUERY = "SELECT title, body FROM documents WHERE path = ?1";
+
 const key = (p: BodyPermission) => `${p.where} ${p.who} ${p.permissionId}`;
 
-/** The governance document. Pure: the handler reads D1 and passes the rows' data here. */
-export function governanceMarkdown(input: GovernanceInput, env: Pick<Env, "PUBLIC_URL" | "SITE_URL">): string {
+/**
+ * The governance document. Pure: the handler reads D1 and passes the rows' data here.
+ * With `written` (the repository's GOVERNANCE.md), the document is that file,
+ * then the on-chain bodies and permissions under a heading of their own.
+ */
+export function governanceMarkdown(input: GovernanceInput, env: Pick<Env, "PUBLIC_URL" | "SITE_URL">, written: WrittenGovernance | null = null): string {
 	const daoName = input.daoName ?? "DAO";
 	const names = labels(input.bodies, daoName);
 	const kinds = new Map(input.bodies.map((b) => [b.id, b.kind]));
 	const out: string[] = [];
+	const generated = `generated from the same data as the [bodies document](${absolute(env.PUBLIC_URL, "/api/v1/bodies")}), which also gives each grant's evidence`;
 
-	out.push(`# ${escapeMarkdown(daoName)} governance`, "");
-	out.push(`Who can do what in the DAO ${code(getAddress(DAO_ADDRESS))} on Ethereum mainnet.`, "");
-	out.push(
-		`This document is generated from the same data as the [bodies document](${absolute(env.PUBLIC_URL, "/api/v1/bodies")}), which also gives each grant's evidence.`,
-		"",
-	);
-
-	out.push("## Bodies", "");
+	if (written) {
+		out.push(`# ${escapeMarkdown(written.title)}`, "", written.body.trim(), "");
+		out.push("## Current bodies and permissions on chain", "");
+		out.push(
+			`Who can do what in the DAO ${code(getAddress(DAO_ADDRESS))} on Ethereum mainnet, as the contracts set it now. This part is ${generated}, and it is updated every time the server reads the chain.`,
+			"",
+		);
+	} else {
+		out.push(`# ${escapeMarkdown(daoName)} governance`, "");
+		out.push(`Who can do what in the DAO ${code(getAddress(DAO_ADDRESS))} on Ethereum mainnet.`, "");
+		out.push(`This document is ${generated}.`, "");
+		out.push("## Bodies", "");
+	}
 	if (input.bodies.length === 0) out.push("No governance body is installed.", "");
 	const listed = new Set<string>();
 	for (const body of input.bodies) {
@@ -279,14 +306,21 @@ export function governanceMarkdown(input: GovernanceInput, env: Pick<Env, "PUBLI
 		out.push(...others.map((p) => `- ${permissionSentence(p, names, kinds)}`), "");
 	}
 
-	out.push("## Agreements and policies", "");
-	out.push(`- [Agreements](${absolute(env.SITE_URL, SITE_LINKS.agreements)})`);
-	out.push(`- [Policies](${absolute(env.SITE_URL, SITE_LINKS.policies)})`, "");
+	if (!written) {
+		out.push("## Agreements and policies", "");
+		out.push(`- [Agreements](${absolute(env.SITE_URL, SITE_LINKS.agreements)})`);
+		out.push(`- [Policies](${absolute(env.SITE_URL, SITE_LINKS.policies)})`, "");
+	}
 	return out.join("\n");
 }
 
-/** The document from the two statements' rows. */
-export function governanceOf(rows: readonly GovernanceRow[], permissionRows: readonly PermissionQueryRow[], env: Pick<Env, "PUBLIC_URL" | "SITE_URL">): string {
+/** The document from the three statements' rows. */
+export function governanceOf(
+	rows: readonly GovernanceRow[],
+	permissionRows: readonly PermissionQueryRow[],
+	env: Pick<Env, "PUBLIC_URL" | "SITE_URL">,
+	written: WrittenGovernance | null = null,
+): string {
 	const doc = bodiesOf(rows, permissionRows);
 	const memberCounts = new Map<string, number>();
 	for (const row of rows) {
@@ -300,12 +334,22 @@ export function governanceOf(rows: readonly GovernanceRow[], permissionRows: rea
 			permissions: permissionRows.map(permissionOf),
 		},
 		env,
+		written,
 	);
 }
 
 export const governanceHandler: RouteHandler<typeof governanceRoute, ApiEnv> = async (c) => {
 	const db = c.env.DB;
-	const [bodies, permissions] = await db.batch<GovernanceRow | PermissionQueryRow>([db.prepare(GOVERNANCE_QUERY), db.prepare(PERMISSIONS_QUERY)]);
-	const markdown = governanceOf((bodies?.results ?? []) as GovernanceRow[], (permissions?.results ?? []) as PermissionQueryRow[], c.env);
-	return c.body(markdown, 200, { "Content-Type": MARKDOWN_CONTENT_TYPE });
+	const [bodies, permissions, written] = await db.batch<GovernanceRow | PermissionQueryRow | WrittenGovernance>([
+		db.prepare(GOVERNANCE_QUERY),
+		db.prepare(PERMISSIONS_QUERY),
+		db.prepare(WRITTEN_GOVERNANCE_QUERY).bind(GOVERNANCE_DOCUMENT_PATH),
+	]);
+	const markdown = governanceOf(
+		(bodies?.results ?? []) as GovernanceRow[],
+		(permissions?.results ?? []) as PermissionQueryRow[],
+		c.env,
+		((written?.results ?? [])[0] as WrittenGovernance | undefined) ?? null,
+	);
+	return c.body(markdown, 200, { "Content-Type": MARKDOWN_CONTENT_TYPE, "Cache-Tag": DOCUMENTS_CACHE_TAG });
 };

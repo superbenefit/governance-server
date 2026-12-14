@@ -1361,7 +1361,7 @@
         "summary": "The governance document",
         "responses": {
           "200": {
-            "description": "governanceURI: who can do what, in plain language, generated from the same data as the bodies document.",
+            "description": "governanceURI: the governance repository's GOVERNANCE.md, followed by who can do what on chain, in plain language, generated from the same data as the bodies document.",
             "content": {
               "text/markdown": {
                 "schema": {

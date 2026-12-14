@@ -18,7 +18,7 @@ All routes are GET (HEAD is answered too) and read D1 only.
 | `/api/v1/proposals/{slug}` | One proposal with its full description, decoded actions and, once archived, its activity |
 | `/api/v1/activity` | Votes, approvals and executions of archived and Snapshot proposals |
 | `/api/v1/contracts` | The DAO's contracts |
-| `/api/v1/governance.md` | The governance bodies and their permissions, in Markdown |
+| `/api/v1/governance.md` | The governance repository's GOVERNANCE.md, then the governance bodies and their permissions, in Markdown |
 | `/api/v1/bodies` | Each governance body with its settings and permissions |
 | `/api/v1/status` | Sync health, document loading, untyped proposals and daoURI registration |
 | `/api/v1/documents` | The governance documents (agreements, policies, proposal templates, guides) from the governance repository, in Markdown |
