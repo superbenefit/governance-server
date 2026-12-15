@@ -88,7 +88,7 @@ export async function boundedFetch(
 		const body = await Promise.race([readCapped(url, response.body, maxBytes, controller.signal), timedOut]);
 		return { status: response.status, headers: response.headers, body };
 	} finally {
-		clearTimeout(timer);
+		if (timer !== undefined) clearTimeout(timer);
 	}
 }
 
