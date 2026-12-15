@@ -175,14 +175,14 @@ async function main(): Promise<void> {
 	const fsModule = "node:fs/promises";
 	const { writeFile } = (await import(fsModule)) as { writeFile: (path: URL, data: string) => Promise<void> };
 	const data = await exportSnapshot((input, init) => fetch(input, init));
-	const output = new URL("../data/snapshot.json", import.meta.url);
+	const output = new URL("../data/snapshot.json", (import.meta as ImportMeta & { url: string }).url);
 	await writeFile(output, serializeExport(data));
 	console.log(`wrote ${output.pathname}: ${data.proposals.length} proposals, ${data.votes.length} votes`);
 }
 
 const proc = (globalThis as { process?: NodeProcess }).process;
 const entry = proc?.argv[1];
-if (entry !== undefined && import.meta.url === new URL(entry, "file:///").href) {
+if (entry !== undefined && (import.meta as ImportMeta & { url: string }).url === new URL(entry, "file:///").href) {
 	main().catch((error: unknown) => {
 		console.error(error instanceof Error ? error.message : error);
 		proc!.exitCode = 1;
