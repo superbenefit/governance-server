@@ -305,7 +305,7 @@ All were read against this design (`metagov/daostar` `DAOIPs/`, DAOIP-1 to DAOIP
 
 ### Registration
 
-The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. After deploy, a General Circle proposal calls `setDaoURI("https://governance.superbenefit.org/api/v1/dao")` (Admin, GCP and CELL can; token voting cannot). The sync decodes the DAO's `NewURI` event, and `/api/v1/status` reports whether the on-chain value points at this server. Once it is set, anyone can call `logRegistration(dao)` on DAOstar's ERC-4824 index (`0x4f2c…00fa`) to announce it; that is one optional transaction. ENS registration (DAOIP-6) is not available: `sb.dao.eth` records are controlled by Aragon's registrar.
+The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. An admin sets it by calling `setDaoURI("https://governance.superbenefit.org/api/v1/dao")`. The sync decodes the DAO's `NewURI` event, and `/api/v1/status` reports whether the on-chain value points at this server. Once it is set, anyone can call `logRegistration(dao)` on DAOstar's ERC-4824 index (`0x4f2c…00fa`) to announce it; that is one optional transaction. ENS registration (DAOIP-6) is not available: `sb.dao.eth` records are controlled by Aragon's registrar.
 
 ### Serving
 
@@ -382,7 +382,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 8. `sync()` and the cron: cursor, atomic per-chunk writes, rebuild-on-change, the archive step, `sync_state`, the log line.
 9. The DAOIP-2 API: the six standard documents, the three extension routes, the standard's schemas, the committed OpenAPI document and caching headers.
 10. Snapshot export script, the committed `data/snapshot.json`, and serving it in the proposals, activity and detail routes with `-L` slugs.
-11. Deploy on the server's domain, backfill, and a one-time comparison of every proposal, member list and permission against the Aragon app. Then draft the General Circle proposal that registers the daoURI.
+11. Deploy on the server's domain, backfill, and a one-time comparison of every proposal, member list and permission against the Aragon app. Then an admin sets the daoURI.
 
 **Site**
 
@@ -411,7 +411,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 | Sanitizing | on the server, when a proposal row is built; raw verified metadata is kept |
 | API | DAOIP-2 (`daoip-2.md`, 2025-07-15): daoURI plus members, proposals, activity log, contracts and governance documents; complete lists; our data as extension fields |
 | Proposal types | DAOIP-4 `proposal-type`: declared in the description, else derived from actions, else omitted and reported |
-| Registration | on-chain `daoURI()` set by a General Circle proposal; no ENS record |
+| Registration | on-chain `daoURI()` set by an admin; no ENS record |
 | Server ↔ site | the same API over a service binding (`fetch`), read by Astro live collections through one loader; documents read over HTTPS at build time |
 | Documents | loaded by the server from the governance repository on each push to `main` (webhook, cron fallback), served at `/api/v1/documents`; the site rebuilds through its deploy hook |
 | Caching | Workers Cache on both Workers; the server's shared across versions; site pages up to 12 hours, archived and legacy proposal pages 30 days |
