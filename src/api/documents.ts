@@ -1,14 +1,15 @@
 // GET /api/v1/documents: the governance documents (docs/PLAN.md §6, route
 // table; R6). Extension: every published Markdown document of the governance
 // repository, from the last commit ingestDocuments() loaded, with its front
-// matter and body. The governance site builds its agreement and policy pages
-// from it. Like bodies and status, a JSON-LD object holding the key its
+// matter and body, except GOVERNANCE.md, which /api/v1/governance.md serves.
+// The governance site builds its agreement and policy pages from it. Like bodies and status, a JSON-LD object holding the key its
 // daoURI field names (§6 Extensions). Two D1 queries in one batch.
 //
 // Responses carry `Cache-Tag: documents`, which ingestDocuments() purges when
 // the set changes, so the site's rebuild reads the new set.
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
+import { GOVERNANCE_DOCUMENT_PATH } from "../documents/archive";
 import { DOCUMENTS_CACHE_TAG } from "../documents/ingest";
 import { CONTEXT } from "./daoip2";
 import { type ApiEnv, errorSchema, present } from "./http";
@@ -75,7 +76,7 @@ export function documentsOf(rows: readonly DocumentRow[], commit: string | null,
 export const documentsHandler: RouteHandler<typeof documentsRoute, ApiEnv> = async (c) => {
 	const db = c.env.DB;
 	const [rows, state] = await db.batch<DocumentRow | { documents_commit: string | null }>([
-		db.prepare("SELECT path, title, description, frontmatter, body FROM documents ORDER BY path"),
+		db.prepare("SELECT path, title, description, frontmatter, body FROM documents WHERE path <> ?1 ORDER BY path").bind(GOVERNANCE_DOCUMENT_PATH),
 		db.prepare("SELECT documents_commit FROM sync_state LIMIT 1"),
 	]);
 	const commit = (state?.results[0] as { documents_commit: string | null } | undefined)?.documents_commit ?? null;

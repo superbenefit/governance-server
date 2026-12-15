@@ -29,14 +29,18 @@ export interface DocumentSet {
 	documents: Document[];
 }
 
+/** The governance repository's DAOIP-2 governance document, served by /api/v1/governance.md. */
+export const GOVERNANCE_DOCUMENT_PATH = "GOVERNANCE.md";
+
 export class DocumentError extends Error {
 	override readonly name = "DocumentError";
 }
 
 /**
  * Whether a repository path is a published document: the home page, the
- * agreements, the policies, the proposal templates and the two root guides.
- * `readme.md` files are maintainer notes and are not published.
+ * agreements, the policies, the proposal templates, the two root guides and
+ * GOVERNANCE.md. `readme.md` files are maintainer notes and are not published.
+ * GOVERNANCE.md is served at /api/v1/governance.md, not in /api/v1/documents.
  */
 export function isPublished(path: string): boolean {
 	if (!path.endsWith(".md") || /(^|\/)readme\.md$/i.test(path)) return false;
@@ -44,6 +48,7 @@ export function isPublished(path: string): boolean {
 		path === "index.md" ||
 		path === "CODE_OF_CONDUCT.md" ||
 		path === "CONTRIBUTING.md" ||
+		path === GOVERNANCE_DOCUMENT_PATH ||
 		/^(agreements|policies)\/.+\.md$/.test(path) ||
 		/^proposals\/templates\/[^/]+\.md$/.test(path)
 	);
