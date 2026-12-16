@@ -16,7 +16,9 @@
 // Legacy Snapshot votes (#21, src/api/legacy.ts) are appended after the
 // on-chain activities: id `https://snapshot.org/#/superbenefit.eth?voteId=<id>`,
 // kind "vote", option the choice's label, weight the Snapshot voting power,
-// and no block, tx or logIndex.
+// ipfs the CID of the signed vote message Snapshot stored on IPFS, and no
+// block, tx or logIndex (a Snapshot vote is a signed message, not a
+// transaction).
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { CHAIN_ID, CONTEXT, aragonProposalId, caip10 } from "./daoip2";
@@ -48,6 +50,10 @@ export const activitySchema = z
 		time: z.int().openapi({ description: "Block time, Unix seconds; for a legacy vote when it was cast." }),
 		tx: z.string().optional().openapi({ description: "Transaction hash; omitted for a legacy vote." }),
 		logIndex: z.int().optional().openapi({ description: "Log index in the block; omitted for a legacy vote." }),
+		ipfs: z.string().optional().openapi({
+			description: "Extension, legacy votes only: the CID of the signed vote message Snapshot stored on IPFS, which anyone can fetch to check the voter's signature.",
+			example: "bafkreifjswaioi7pjp7hyzlroit2in47jolko54ohdxqwwerpnatubwnje",
+		}),
 	})
 	.openapi("Activity");
 

@@ -273,7 +273,7 @@
           },
           "contentURI": {
             "type": "string",
-            "description": "ipfs://<metadata CID>; for a legacy proposal its Snapshot page."
+            "description": "ipfs://<metadata CID>; for a legacy proposal ipfs://<CID> of the signed proposal message Snapshot stored on IPFS."
           },
           "status": {
             "type": "string",
@@ -306,7 +306,7 @@
               "aragon",
               "snapshot"
             ],
-            "description": "aragon (on chain) or snapshot (legacy, off chain)."
+            "description": "aragon (voted on chain through Aragon) or snapshot (legacy: votes were signed messages stored on IPFS, with voting power read from the chain)."
           },
           "proposalTypeSource": {
             "type": "string",
@@ -362,6 +362,11 @@
                 "description": "The proposal's Snapshot page (legacy proposals)."
               }
             }
+          },
+          "snapshotBlock": {
+            "type": "integer",
+            "description": "Extension, legacy proposals only: the Ethereum block at which Snapshot read each voter's voting power from token balances.",
+            "example": 14314744
           }
         },
         "required": [
@@ -455,7 +460,7 @@
           },
           "contentURI": {
             "type": "string",
-            "description": "ipfs://<metadata CID>; for a legacy proposal its Snapshot page."
+            "description": "ipfs://<metadata CID>; for a legacy proposal ipfs://<CID> of the signed proposal message Snapshot stored on IPFS."
           },
           "status": {
             "type": "string",
@@ -488,7 +493,7 @@
               "aragon",
               "snapshot"
             ],
-            "description": "aragon (on chain) or snapshot (legacy, off chain)."
+            "description": "aragon (voted on chain through Aragon) or snapshot (legacy: votes were signed messages stored on IPFS, with voting power read from the chain)."
           },
           "proposalTypeSource": {
             "type": "string",
@@ -544,6 +549,11 @@
                 "description": "The proposal's Snapshot page (legacy proposals)."
               }
             }
+          },
+          "snapshotBlock": {
+            "type": "integer",
+            "description": "Extension, legacy proposals only: the Ethereum block at which Snapshot read each voter's voting power from token balances.",
+            "example": 14314744
           },
           "description": {
             "type": "string",
@@ -700,6 +710,11 @@
           "logIndex": {
             "type": "integer",
             "description": "Log index in the block; omitted for a legacy vote."
+          },
+          "ipfs": {
+            "type": "string",
+            "description": "Extension, legacy votes only: the CID of the signed vote message Snapshot stored on IPFS, which anyone can fetch to check the voter's signature.",
+            "example": "bafkreifjswaioi7pjp7hyzlroit2in47jolko54ohdxqwwerpnatubwnje"
           }
         },
         "required": [

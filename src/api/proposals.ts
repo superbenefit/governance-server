@@ -80,7 +80,7 @@ const proposalFields = {
 		description: "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>.",
 	}),
 	name: z.string().optional().openapi({ description: "The title; omitted while the metadata is pending." }),
-	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>; for a legacy proposal its Snapshot page." }),
+	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>; for a legacy proposal ipfs://<CID> of the signed proposal message Snapshot stored on IPFS." }),
 	status: z.string().optional().openapi({
 		description: "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
 		example: "EXECUTED",
@@ -89,7 +89,7 @@ const proposalFields = {
 	calls: z.array(callSchema),
 	slug: z.string().openapi({ description: "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.", example: "GCP-1" }),
 	body: z.string().optional().openapi({ description: "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal." }),
-	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon (on chain) or snapshot (legacy, off chain)." }),
+	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon (voted on chain through Aragon) or snapshot (legacy: votes were signed messages stored on IPFS, with voting power read from the chain)." }),
 	proposalTypeSource: z.enum(["declared", "derived"]).optional(),
 	summary: z.string().optional(),
 	proposer: z.string().optional().openapi({ description: "The checksummed 0x address that created the proposal; omitted for a legacy proposal." }),
@@ -105,6 +105,10 @@ const proposalFields = {
 	links: z.object({
 		aragon: z.string().optional().openapi({ description: "The proposal's page in the Aragon app (on-chain proposals)." }),
 		snapshot: z.string().optional().openapi({ description: "The proposal's Snapshot page (legacy proposals)." }),
+	}),
+	snapshotBlock: z.int().optional().openapi({
+		description: "Extension, legacy proposals only: the Ethereum block at which Snapshot read each voter's voting power from token balances.",
+		example: 14314744,
 	}),
 };
 
