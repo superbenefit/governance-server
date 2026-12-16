@@ -15,7 +15,9 @@
 // The id is `https://snapshot.org/#/superbenefit.eth?proposalId=<id>`;
 // contentURI is `ipfs://<CID>`, the signed proposal on IPFS; links.snapshot is
 // the proposal's Snapshot page; snapshotBlock is the block voting power was
-// read at; status is Snapshot's final `state`; the proposal type is a
+// read at; markdown is the body exactly as signed; authors are the names an
+// "Authors:" line of the text gives, from data/snapshot-authors.json (Snapshot
+// records only the wallet that submitted a proposal); status is Snapshot's final `state`; the proposal type is a
 // declaration line in the text, otherwise none (never derived and never
 // reported as untyped). There are no calls, actions, plugin body, proposer or
 // evidence. The tally maps each choice to its score; the dates are Snapshot's
@@ -27,6 +29,7 @@
 
 import type { SnapshotExport, SnapshotProposal, SnapshotVote } from "../../scripts/export-snapshot";
 import raw from "../../data/snapshot.json";
+import authorsById from "../../data/snapshot-authors.json";
 import { declaredType } from "../sync/proposal-type";
 import type { Activity } from "./activity";
 import { CONTEXT, SNAPSHOT_SPACE_URL, caip10, snapshotProposalId, snapshotVoteId } from "./daoip2";
@@ -34,6 +37,9 @@ import type { Proposal, ProposalDetailResponse } from "./proposals";
 
 /** The bundled export. */
 export const SNAPSHOT: SnapshotExport = raw as SnapshotExport;
+
+/** The authors named in a legacy proposal's text, by Snapshot proposal id. */
+const AUTHORS: Readonly<Record<string, string[]>> = authorsById;
 
 /** The `source` of a legacy proposal. */
 export const SNAPSHOT_SOURCE = "snapshot" as const;
@@ -141,6 +147,8 @@ export function legacyDetailOf(slug: string, data: SnapshotExport = SNAPSHOT): P
 		"@context": CONTEXT,
 		...legacyProposalOf(proposal, n),
 		description: legacyDescription(proposal.body),
+		markdown: proposal.body,
+		authors: AUTHORS[proposal.id],
 		actions: [],
 		activities: data.votes.filter((v) => v.proposal === proposal.id).map((vote) => legacyActivityOf(vote, proposal, slug)),
 	};
