@@ -60,25 +60,6 @@ export function choiceLabel(proposal: SnapshotProposal | undefined, choice: Snap
 	return JSON.stringify(choice);
 }
 
-const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-
-/**
- * A Snapshot body (Markdown) as safe HTML: each blank-line separated block is
- * one paragraph of escaped text, line breaks kept as <br> and each line's
- * leading indentation kept (it nests Markdown lists). No Markdown is
- * interpreted, so no markup from the text reaches the reader; the governance
- * site renders the Markdown from this escaped text.
- */
-export function legacyDescription(body: string): string | undefined {
-	const paragraphs = body
-		.replace(/\r\n?/g, "\n")
-		.split(/\n[ \t]*\n/)
-		.map((block) => block.trim())
-		.filter((block) => block !== "")
-		.map((block) => `<p>${block.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string).replace(/[ \t]*\n/g, "<br>")}</p>`);
-	return paragraphs.length === 0 ? undefined : paragraphs.join("");
-}
-
 /** One legacy proposal as served in the list. */
 export function legacyProposalOf(proposal: SnapshotProposal, n: number): Proposal {
 	const type = declaredType(proposal.body).type;
@@ -146,7 +127,6 @@ export function legacyDetailOf(slug: string, data: SnapshotExport = SNAPSHOT): P
 	return {
 		"@context": CONTEXT,
 		...legacyProposalOf(proposal, n),
-		description: legacyDescription(proposal.body),
 		markdown: proposal.body,
 		authors: AUTHORS[proposal.id],
 		actions: [],

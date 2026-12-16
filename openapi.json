@@ -557,7 +557,7 @@
           },
           "description": {
             "type": "string",
-            "description": "Sanitized HTML; for a legacy proposal its Markdown text, HTML-escaped, as paragraphs with <br> line breaks; omitted when there is none."
+            "description": "Sanitized HTML of an on-chain proposal's description; omitted when there is none, and for a legacy proposal, whose text is in markdown."
           },
           "markdown": {
             "type": "string",
