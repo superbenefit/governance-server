@@ -288,7 +288,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
   - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
   - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and, once archived, `activities`;
   - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`, and for a legacy vote `ipfs`.
-- **Compliance schemas.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. The test suite that ran every list route's output through them was removed with the agent-added CI (PR #36); automated checks wait until CI/CD is designed.
+- **Compliance schemas.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. The test suite that ran every list route's output through them was removed with the agent-added CI (PR #36), and the checking code only that suite used was removed after it; the schemas stay as the written record of the standard's fields. Automated checks wait until CI/CD is designed.
 
 ### Other DAOIPs
 
