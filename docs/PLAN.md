@@ -220,7 +220,8 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 
 - The API appends these records to the proposals and activity documents and serves them on the proposal detail route.
 - Slugs are the proposal's number in creation order with `-L` for legacy: `1-L` … `16-L`.
-- `status` is Snapshot's final `state`; each record links to its Snapshot page and is labelled "Legacy (off-chain)" on the site.
+- `status` is Snapshot's final `state`; each record links to its Snapshot page and is labelled "Legacy (Snapshot)" on the site.
+- Each proposal and each vote on Snapshot is a message signed by the author's or voter's wallet, which Snapshot pins to IPFS. The export keeps each one's CID: a proposal's `contentURI` is `ipfs://<CID>` and each vote carries `ipfs`, so anyone can fetch the signed message and check the signature. Voting power was read from token balances at the proposal's snapshot block (an Ethereum block), served as `snapshotBlock`. Signing costs no gas, so there is no transaction or log index to point to.
 
 ---
 
@@ -273,7 +274,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
   - activity: `eip155:1:<tx hash>:<log index>` on chain, `https://snapshot.org/#/superbenefit.eth?voteId=<snapshot id>` off chain (the spec defines no format).
 - **Complete documents.** DAOIP-2 has no paging, so every list route returns the whole list with no required parameters. The data is small (57 members, a few dozen proposals); the proposal list carries summaries, not descriptions.
 - **Empty fields are omitted,** never `null` or `""` (for example `discussionURI`, which we do not have).
-- **Proposal fields:** `name` is the title; `contentURI` is `ipfs://<metadata CID>` (the Snapshot URL for legacy ones); `status` is `OPEN` or the archived outcome from §4 verbatim (the spec leaves it free text), or Snapshot's `state`; `calls` are `{ type: "CallDataEVM", operation: "call", from: <DAO>, to, value, data }` with raw calldata.
+- **Proposal fields:** `name` is the title; `contentURI` is `ipfs://<metadata CID>` (for legacy ones, `ipfs://<CID>` of the signed Snapshot proposal); `status` is `OPEN` or the archived outcome from §4 verbatim (the spec leaves it free text), or Snapshot's `state`; `calls` are `{ type: "CallDataEVM", operation: "call", from: <DAO>, to, value, data }` with raw calldata.
 - **Proposal type:** DAOIP-4's `"proposal-type"` field, spelled and valued exactly as DAOIP-4 has it, resolved as in §4 and omitted when unknown.
 - **Contracts listed:** the DAO, every installed plugin, their helpers (the token) and condition contracts. Not the PluginSetupProcessor, which is Aragon's.
 - **Governance document:** DAOIP-2's `governanceURI` is a Markdown file "for communicating what membership means and how proposals work". It starts with the governance repository's `GOVERNANCE.md`, written for that purpose, then adds a section generated from the same data as the bodies document: each body, its settings, its members count and its permissions in plain language. Until a `GOVERNANCE.md` is loaded, the generated part stands alone under its own title and ends with links to the agreements and policies on the site (`SITE_URL`). It is the standard's human-readable counterpart to R1. Responses carry `Cache-Tag: documents`.
@@ -285,9 +286,9 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
   - daoURI: `homepage` (the site);
   - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`;
   - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
-  - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), and once archived `tally`; on the detail route also `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and, once archived, `activities`;
-  - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`.
-- **Compliance schemas.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. The test suite that ran every list route's output through them was removed with the agent-added CI (PR #36); automated checks wait until CI/CD is designed.
+  - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and, once archived, `activities`;
+  - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`, and for a legacy vote `ipfs`.
+- **Compliance schemas.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. The test suite that ran every list route's output through them was removed with the agent-added CI (PR #36), and the checking code only that suite used was removed after it; the schemas stay as the written record of the standard's fields. Automated checks wait until CI/CD is designed.
 
 ### Other DAOIPs
 
@@ -344,7 +345,7 @@ The site as built is described in `superbenefit/governance-site/.docs/ARCHITECTU
 - **Proposal list:** open and archived proposals together, filterable by body, status (open or outcome) and proposal type.
 - **Proposal page, open:** title, summary, proposal type, start and end dates, proposer, the body that decides, who can vote (that body's members), evidence links for its creation, and "Open in Aragon" to view or vote there. Once its end date has passed it reads "Voting ended, final record pending" and the link is "Open in Aragon" to view only. This uses only the row's `end_date`; there is no live check.
 - **Proposal page, archived:** title, summary, outcome, proposal type, start and end dates, proposer, the body that decided, final tally, votes or approvals, decoded actions, the description (server-sanitized, rendered as is), evidence links (Etherscan and Blockscout for each tx and log), and "Open in Aragon".
-- **Proposal page, legacy:** the Snapshot record as served, with its link to Snapshot.
+- **Proposal page, legacy:** the Snapshot record as served: links to the signed proposal and each signed vote on IPFS, the block voting power was read at, and its link to Snapshot.
 - **Body page:** settings, members, and permissions in plain language, including "anyone can…" grants and what each condition allows, each with its evidence links.
 - **Member page:** memberships with evidence links, and the member's votes from the `activities` collection.
 - Pages render fully without JavaScript (R8).

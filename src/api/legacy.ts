@@ -4,17 +4,26 @@
 // scripts/export-snapshot.ts wrote once and which is bundled with the Worker:
 // nothing here touches D1 or calls Snapshot.
 //
+// On Snapshot, a proposal and each vote are messages signed by the author's or
+// voter's wallet (EIP-712). Snapshot checks the signature and pins the signed
+// message to IPFS; its CID is the `ipfs` field of the export. Voting power is
+// read from token balances at the proposal's snapshot block (an Ethereum block,
+// the space's network). Signing costs no gas, so no vote is an Ethereum
+// transaction: there is no tx or log index to point to.
+//
 // Proposals get the slugs `1-L` … `N-L` in the file's order (creation order).
 // The id is `https://snapshot.org/#/superbenefit.eth?proposalId=<id>`;
-// contentURI and links.snapshot are the proposal's Snapshot page; status is
-// Snapshot's final `state`; the proposal type is a declaration line in the
-// text, otherwise none (never derived and never reported as untyped). There
-// are no calls, actions, plugin body, proposer or evidence. The tally
-// maps each choice to its score; the dates are Snapshot's start and end.
+// contentURI is `ipfs://<CID>`, the signed proposal on IPFS; links.snapshot is
+// the proposal's Snapshot page; snapshotBlock is the block voting power was
+// read at; status is Snapshot's final `state`; the proposal type is a
+// declaration line in the text, otherwise none (never derived and never
+// reported as untyped). There are no calls, actions, plugin body, proposer or
+// evidence. The tally maps each choice to its score; the dates are Snapshot's
+// start and end.
 //
 // Each vote is one activity: id `…?voteId=<id>`, kind "vote", the voter as
 // member, option the chosen choice's label, weight the voting power, time the
-// vote's creation. No block, tx or log index (there is none off chain).
+// vote's creation, ipfs the CID of the signed vote on IPFS.
 
 import type { SnapshotExport, SnapshotProposal, SnapshotVote } from "../../scripts/export-snapshot";
 import raw from "../../data/snapshot.json";
@@ -34,7 +43,7 @@ export function legacySlug(n: number): string {
 	return `${n}-L`;
 }
 
-/** A legacy proposal's Snapshot page: its contentURI and links.snapshot. */
+/** A legacy proposal's Snapshot page: its links.snapshot. */
 export function snapshotPageUrl(proposalId: string): string {
 	return `${SNAPSHOT_SPACE_URL}/proposal/${proposalId}`;
 }
@@ -49,8 +58,10 @@ const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "
 
 /**
  * A Snapshot body (Markdown) as safe HTML: each blank-line separated block is
- * one paragraph of escaped text, line breaks kept as <br>. No Markdown is
- * interpreted, so no markup from the text reaches the reader.
+ * one paragraph of escaped text, line breaks kept as <br> and each line's
+ * leading indentation kept (it nests Markdown lists). No Markdown is
+ * interpreted, so no markup from the text reaches the reader; the governance
+ * site renders the Markdown from this escaped text.
  */
 export function legacyDescription(body: string): string | undefined {
 	const paragraphs = body
@@ -58,7 +69,7 @@ export function legacyDescription(body: string): string | undefined {
 		.split(/\n[ \t]*\n/)
 		.map((block) => block.trim())
 		.filter((block) => block !== "")
-		.map((block) => `<p>${block.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string).replace(/[ \t]*\n[ \t]*/g, "<br>")}</p>`);
+		.map((block) => `<p>${block.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string).replace(/[ \t]*\n/g, "<br>")}</p>`);
 	return paragraphs.length === 0 ? undefined : paragraphs.join("");
 }
 
@@ -74,7 +85,7 @@ export function legacyProposalOf(proposal: SnapshotProposal, n: number): Proposa
 		type: "proposal",
 		id: snapshotProposalId(proposal.id),
 		name: proposal.title.trim() === "" ? undefined : proposal.title,
-		contentURI: snapshotPageUrl(proposal.id),
+		contentURI: `ipfs://${proposal.ipfs}`,
 		status: proposal.state,
 		"proposal-type": type ?? undefined,
 		calls: [],
@@ -85,6 +96,7 @@ export function legacyProposalOf(proposal: SnapshotProposal, n: number): Proposa
 		startDate: proposal.start,
 		endDate: proposal.end,
 		links: { snapshot: snapshotPageUrl(proposal.id) },
+		snapshotBlock: proposal.snapshot,
 	};
 }
 
@@ -100,6 +112,7 @@ export function legacyActivityOf(vote: SnapshotVote, proposal: SnapshotProposal,
 		weight: String(vote.vp),
 		current: true,
 		time: vote.created,
+		ipfs: vote.ipfs,
 	};
 }
 
