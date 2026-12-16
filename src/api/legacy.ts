@@ -58,8 +58,10 @@ const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "
 
 /**
  * A Snapshot body (Markdown) as safe HTML: each blank-line separated block is
- * one paragraph of escaped text, line breaks kept as <br>. No Markdown is
- * interpreted, so no markup from the text reaches the reader.
+ * one paragraph of escaped text, line breaks kept as <br> and each line's
+ * leading indentation kept (it nests Markdown lists). No Markdown is
+ * interpreted, so no markup from the text reaches the reader; the governance
+ * site renders the Markdown from this escaped text.
  */
 export function legacyDescription(body: string): string | undefined {
 	const paragraphs = body
@@ -67,7 +69,7 @@ export function legacyDescription(body: string): string | undefined {
 		.split(/\n[ \t]*\n/)
 		.map((block) => block.trim())
 		.filter((block) => block !== "")
-		.map((block) => `<p>${block.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string).replace(/[ \t]*\n[ \t]*/g, "<br>")}</p>`);
+		.map((block) => `<p>${block.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string).replace(/[ \t]*\n/g, "<br>")}</p>`);
 	return paragraphs.length === 0 ? undefined : paragraphs.join("");
 }
 

@@ -127,7 +127,7 @@ export const proposalDetailResponse = z
 	.object({
 		"@context": z.literal(CONTEXT),
 		...proposalFields,
-		description: z.string().optional().openapi({ description: "Sanitized HTML; omitted when there is none." }),
+		description: z.string().optional().openapi({ description: "Sanitized HTML; for a legacy proposal its Markdown text, HTML-escaped, as paragraphs with <br> line breaks; omitted when there is none." }),
 		actions: z.array(actionSchema),
 		activities: z.array(activitySchema).optional().openapi({ description: "Archived proposals only: every creation, vote or approval, and execution, in block and log order." }),
 	})
