@@ -3,6 +3,7 @@
 
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
+import { etag, RETAINED_304_HEADERS } from "hono/etag";
 import { secureHeaders } from "hono/secure-headers";
 import { activityHandler, activityRoute } from "./api/activity";
 import { bodiesHandler, bodiesRoute } from "./api/bodies";
@@ -29,6 +30,11 @@ import { sync } from "./sync/sync";
  * - Hono's cors: `Access-Control-Allow-Origin: *` without credentials, and the
  *   answer to a browser's OPTIONS preflight, which allows GET and HEAD only.
  * - `shared`: GET/HEAD only, no query string, then Cache-Control.
+ * - Hono's etag: an ETag on every 200 (a hash of the body), and a 304 with no
+ *   body when the request's If-None-Match already holds it. It runs inside
+ *   `shared`, so a 304 still gets Cache-Control and the security headers. The
+ *   CORS header is set before the route runs, so it is added to the headers
+ *   a 304 keeps, as Hono's `retainedHeaders` option allows.
  * HEAD is answered by the GET routes without a body.
  */
 export const app = new OpenAPIHono<ApiEnv>();
@@ -36,6 +42,7 @@ export const app = new OpenAPIHono<ApiEnv>();
 app.use("*", secureHeaders({ crossOriginResourcePolicy: "cross-origin" }));
 app.use("*", cors({ origin: "*", allowMethods: [...ALLOWED_METHODS] }));
 app.use("*", shared);
+app.use("*", etag({ retainedHeaders: [...RETAINED_304_HEADERS, "access-control-allow-origin"] }));
 app.openapi(daoRoute, daoHandler);
 app.openapi(membersRoute, membersHandler);
 app.openapi(proposalsRoute, proposalsHandler);
