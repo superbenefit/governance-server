@@ -13,7 +13,7 @@ import type { ApiEnv } from "./http";
 export const OPENAPI_CONFIG = {
 	openapi: "3.1.0",
 	info: {
-		title: "SuperBenefit governance API",
+		title: "SuperBenefit Governance API",
 		version: "1",
 		description:
 			"Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. " +

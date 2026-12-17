@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SuperBenefit governance API",
+    "title": "SuperBenefit Governance API",
     "version": "1",
     "description": "Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400."
   },
