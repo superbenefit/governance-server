@@ -22,24 +22,25 @@ export const OPENAPI_CONFIG = {
 		title: "SuperBenefit Governance API",
 		version: "1",
 		description:
-			"Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. " +
-			"GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400.",
+			"Read-only data about SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet and published in the DAOIP-2 format. " +
+			"Start at GET /api/v1/dao, which links to the other documents. Only GET and HEAD are allowed. " +
+			"Every response except a server error carries Cache-Control: public, max-age=60, stale-if-error=86400.",
 	},
 	tags: [
-		{ name: TAGS.DAOIP2, description: "The documents the DAOIP-2 standard defines. GET /api/v1/dao is the daoURI, which links to the others." },
-		{ name: TAGS.EXTENSIONS, description: "Data this API publishes beyond DAOIP-2, which the standard allows as extensions." },
+		{ name: TAGS.DAOIP2, description: "The documents the DAOIP-2 standard defines. GET /api/v1/dao links to the others." },
+		{ name: TAGS.EXTENSIONS, description: "More data this API publishes beyond DAOIP-2. The standard allows these as extensions, and fields marked Extension are additions of this kind." },
 	],
 };
 
 export const openapiRoute = createRoute({
 	method: "get",
 	path: "/api/v1/openapi.json",
-	summary: "The OpenAPI document",
-	description: "The OpenAPI specification for this API.",
+	summary: "OpenAPI document",
+	description: "The OpenAPI description of this API, which this reference page is built from.",
 	tags: [TAGS.EXTENSIONS],
 	responses: {
 		200: {
-			description: "This document, generated at build time from the route schemas.",
+			description: "The OpenAPI document, generated from the route definitions at build time.",
 			content: { "application/json": { schema: z.record(z.string(), z.unknown()) } },
 		},
 	},

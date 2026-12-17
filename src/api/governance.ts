@@ -38,16 +38,16 @@ const RATIO_BASE = 1_000_000;
 export const governanceRoute = createRoute({
 	method: "get",
 	path: "/api/v1/governance.md",
-	summary: "The governance document",
-	description: "SuperBenefit's governance document (GOVERNANCE.md), followed by what each body can do, in plain language, as one Markdown document.",
+	summary: "Governance overview",
+	description: "SuperBenefit's GOVERNANCE.md, followed by a plain-language list of what each governance body can do on chain, as one Markdown document.",
 	tags: [TAGS.DAOIP2],
 	responses: {
 		200: {
 			description:
-				"governanceURI: the governance repository's GOVERNANCE.md, followed by who can do what on chain, in plain language, generated from the same data as the bodies document.",
+				"The governanceURI document. The list of who can do what is built from the same data as /api/v1/bodies.",
 			content: { "text/markdown": { schema: z.string() } },
 		},
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

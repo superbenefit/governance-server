@@ -32,12 +32,12 @@ export type ContractsResponse = z.infer<typeof contractsResponse>;
 export const contractsRoute = createRoute({
 	method: "get",
 	path: "/api/v1/contracts",
-	summary: "The contracts document",
-	description: "The DAO's contracts.",
+	summary: "Contracts",
+	description: "The DAO's contracts: the DAO itself, each installed plugin and its helper contracts, and the condition contracts that limit its permissions.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The DAOIP-2 contracts document.", content: { "application/json": { schema: contractsResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "The contracts document.", content: { "application/json": { schema: contractsResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

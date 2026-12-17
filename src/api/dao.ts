@@ -30,10 +30,10 @@ export const daoResponse = z
 		activityLogURI: absoluteUri,
 		governanceURI: absoluteUri,
 		contractsURI: absoluteUri,
-		bodiesURI: absoluteUri.openapi({ description: "Extension: the governance bodies document." }),
-		statusURI: absoluteUri.openapi({ description: "Extension: the sync status document." }),
-		documentsURI: absoluteUri.openapi({ description: "Extension: the governance documents." }),
-		homepage: z.url().openapi({ description: "Extension: the governance site." }),
+		bodiesURI: absoluteUri.openapi({ description: "Extension: the URI of the governance bodies document." }),
+		statusURI: absoluteUri.openapi({ description: "Extension: the URI of the sync status document." }),
+		documentsURI: absoluteUri.openapi({ description: "Extension: the URI of the governance documents." }),
+		homepage: z.url().openapi({ description: "Extension: the governance website." }),
 	})
 	.openapi("Dao");
 
@@ -42,12 +42,12 @@ export type DaoResponse = z.infer<typeof daoResponse>;
 export const daoRoute = createRoute({
 	method: "get",
 	path: "/api/v1/dao",
-	summary: "The daoURI document",
-	description: "SuperBenefit DAO's daoURI document, which links to the other documents.",
+	summary: "DAO",
+	description: "The DAO's name and description, with links to every other document. The DAO's on-chain daoURI should point here; /api/v1/status shows whether it does.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The DAOIP-2 daoURI document.", content: { "application/json": { schema: daoResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "The daoURI document.", content: { "application/json": { schema: daoResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

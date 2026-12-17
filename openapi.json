@@ -3,16 +3,16 @@
   "info": {
     "title": "SuperBenefit Governance API",
     "version": "1",
-    "description": "Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400."
+    "description": "Read-only data about SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet and published in the DAOIP-2 format. Start at GET /api/v1/dao, which links to the other documents. Only GET and HEAD are allowed. Every response except a server error carries Cache-Control: public, max-age=60, stale-if-error=86400."
   },
   "tags": [
     {
       "name": "DAOIP-2 documents",
-      "description": "The documents the DAOIP-2 standard defines. GET /api/v1/dao is the daoURI, which links to the others."
+      "description": "The documents the DAOIP-2 standard defines. GET /api/v1/dao links to the others."
     },
     {
       "name": "Extensions",
-      "description": "Data this API publishes beyond DAOIP-2, which the standard allows as extensions."
+      "description": "More data this API publishes beyond DAOIP-2. The standard allows these as extensions, and fields marked Extension are additions of this kind."
     }
   ],
   "components": {
@@ -61,22 +61,22 @@
           "bodiesURI": {
             "type": "string",
             "format": "uri",
-            "description": "Extension: the governance bodies document."
+            "description": "Extension: the URI of the governance bodies document."
           },
           "statusURI": {
             "type": "string",
             "format": "uri",
-            "description": "Extension: the sync status document."
+            "description": "Extension: the URI of the sync status document."
           },
           "documentsURI": {
             "type": "string",
             "format": "uri",
-            "description": "Extension: the governance documents."
+            "description": "Extension: the URI of the governance documents."
           },
           "homepage": {
             "type": "string",
             "format": "uri",
-            "description": "Extension: the governance site."
+            "description": "Extension: the governance website."
           }
         },
         "required": [
@@ -175,7 +175,7 @@
             "items": {
               "$ref": "#/components/schemas/Membership"
             },
-            "description": "Extension: one per body the address belongs to, in body order."
+            "description": "Extension: one entry for each body the address belongs to."
           }
         },
         "required": [
@@ -198,15 +198,15 @@
           },
           "weight": {
             "type": "string",
-            "description": "Token holders only: current voting power, decimal base units."
+            "description": "Token holders only: current voting power in token base units, as a decimal string."
           },
           "balance": {
             "type": "string",
-            "description": "Token holders only: token balance, decimal base units."
+            "description": "Token holders only: token balance in base units, as a decimal string."
           },
           "delegate": {
             "type": "string",
-            "description": "Token holders only: checksummed address the votes are delegated to; omitted when never delegated."
+            "description": "Token holders only: the checksummed address their votes are delegated to; omitted if they have never delegated."
           },
           "evidence": {
             "type": "object",
@@ -279,7 +279,7 @@
           },
           "name": {
             "type": "string",
-            "description": "The title; omitted while the metadata is pending."
+            "description": "The title; omitted until the proposal's metadata has been read."
           },
           "contentURI": {
             "type": "string",
@@ -287,7 +287,7 @@
           },
           "status": {
             "type": "string",
-            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
+            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED (passed but not executed) or REJECTED. A legacy proposal shows Snapshot's final state, closed.",
             "example": "EXECUTED"
           },
           "proposal-type": {
@@ -303,7 +303,7 @@
           },
           "slug": {
             "type": "string",
-            "description": "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.",
+            "description": "The proposal's short name, such as GCP-1 or ADMIN-4. Legacy Snapshot proposals are 1-L, 2-L and so on.",
             "example": "GCP-1"
           },
           "body": {
@@ -316,17 +316,19 @@
               "aragon",
               "snapshot"
             ],
-            "description": "aragon (voted on chain through Aragon) or snapshot (legacy: votes were signed messages stored on IPFS, with voting power read from the chain)."
+            "description": "aragon for proposals voted on chain in Aragon. snapshot for legacy proposals, voted with signed messages stored on IPFS, with voting power read from token balances on chain."
           },
           "proposalTypeSource": {
             "type": "string",
             "enum": [
               "declared",
               "derived"
-            ]
+            ],
+            "description": "How the type was found: declared (a `Proposal type:` line in the description) or derived (worked out from the proposal's actions); omitted when there is no type."
           },
           "summary": {
-            "type": "string"
+            "type": "string",
+            "description": "The summary from the proposal's metadata; omitted when there is none."
           },
           "proposer": {
             "type": "string",
@@ -335,7 +337,7 @@
           "tally": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score."
+            "description": "Archived proposals only: the final vote count, as decimal strings. For a legacy proposal, each choice's final Snapshot score."
           },
           "startDate": {
             "type": "integer",
@@ -358,7 +360,7 @@
             "required": [
               "created"
             ],
-            "description": "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal."
+            "description": "The ProposalCreated event, and the ProposalExecuted event once the proposal is executed and archived; omitted for a legacy proposal."
           },
           "links": {
             "type": "object",
@@ -466,7 +468,7 @@
           },
           "name": {
             "type": "string",
-            "description": "The title; omitted while the metadata is pending."
+            "description": "The title; omitted until the proposal's metadata has been read."
           },
           "contentURI": {
             "type": "string",
@@ -474,7 +476,7 @@
           },
           "status": {
             "type": "string",
-            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
+            "description": "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED (passed but not executed) or REJECTED. A legacy proposal shows Snapshot's final state, closed.",
             "example": "EXECUTED"
           },
           "proposal-type": {
@@ -490,7 +492,7 @@
           },
           "slug": {
             "type": "string",
-            "description": "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.",
+            "description": "The proposal's short name, such as GCP-1 or ADMIN-4. Legacy Snapshot proposals are 1-L, 2-L and so on.",
             "example": "GCP-1"
           },
           "body": {
@@ -503,17 +505,19 @@
               "aragon",
               "snapshot"
             ],
-            "description": "aragon (voted on chain through Aragon) or snapshot (legacy: votes were signed messages stored on IPFS, with voting power read from the chain)."
+            "description": "aragon for proposals voted on chain in Aragon. snapshot for legacy proposals, voted with signed messages stored on IPFS, with voting power read from token balances on chain."
           },
           "proposalTypeSource": {
             "type": "string",
             "enum": [
               "declared",
               "derived"
-            ]
+            ],
+            "description": "How the type was found: declared (a `Proposal type:` line in the description) or derived (worked out from the proposal's actions); omitted when there is no type."
           },
           "summary": {
-            "type": "string"
+            "type": "string",
+            "description": "The summary from the proposal's metadata; omitted when there is none."
           },
           "proposer": {
             "type": "string",
@@ -522,7 +526,7 @@
           "tally": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score."
+            "description": "Archived proposals only: the final vote count, as decimal strings. For a legacy proposal, each choice's final Snapshot score."
           },
           "startDate": {
             "type": "integer",
@@ -545,7 +549,7 @@
             "required": [
               "created"
             ],
-            "description": "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal."
+            "description": "The ProposalCreated event, and the ProposalExecuted event once the proposal is executed and archived; omitted for a legacy proposal."
           },
           "links": {
             "type": "object",
@@ -567,7 +571,7 @@
           },
           "description": {
             "type": "string",
-            "description": "Sanitized HTML of an on-chain proposal's description; omitted when there is none, and for a legacy proposal, whose text is in markdown."
+            "description": "An on-chain proposal's description, as sanitized HTML; omitted when there is none. A legacy proposal's text is in markdown instead."
           },
           "markdown": {
             "type": "string",
@@ -591,7 +595,7 @@
             "items": {
               "$ref": "#/components/schemas/Activity"
             },
-            "description": "Archived proposals only: every creation, vote or approval, and execution, in block and log order."
+            "description": "Archived proposals only: its creation, votes or approvals, and execution, in the order they happened."
           }
         },
         "required": [
@@ -622,17 +626,17 @@
           },
           "contract": {
             "type": "string",
-            "description": "The ABI the call was decoded with (dao, multisig, token, erc20, …); omitted for a raw action."
+            "description": "The contract interface used to decode the call (dao, multisig, token, erc20, …); omitted when the call could not be decoded."
           },
           "function": {
             "type": "string",
-            "description": "The function name; omitted for a raw action.",
+            "description": "The function name; omitted when the call could not be decoded.",
             "example": "addAddresses"
           },
           "args": {
             "type": "object",
             "additionalProperties": {},
-            "description": "Arguments by ABI name: integers as decimal strings, addresses and bytes as lowercase hex; omitted for a raw action."
+            "description": "The arguments by name: numbers as decimal strings, addresses and bytes as lowercase hex; omitted when the call could not be decoded."
           }
         },
         "required": [
@@ -706,23 +710,23 @@
           },
           "option": {
             "type": "string",
-            "description": "Votes only: the vote option, \"1\" Abstain, \"2\" Yes, \"3\" No; for a legacy vote the chosen Snapshot choice's label."
+            "description": "Votes only: \"1\" Abstain, \"2\" Yes or \"3\" No. For a legacy vote, the label of the Snapshot choice."
           },
           "weight": {
             "type": "string",
-            "description": "Votes only: voting power, decimal base units; for a legacy vote the Snapshot voting power, decimal."
+            "description": "Votes only: voting power in token base units, as a decimal string. For a legacy vote, the Snapshot voting power."
           },
           "current": {
             "type": "boolean",
-            "description": "Votes and approvals: true on the member's latest one for the proposal."
+            "description": "Votes and approvals: true on the member's most recent vote or approval on this proposal."
           },
           "block": {
             "type": "integer",
-            "description": "The log's block; omitted for a legacy vote."
+            "description": "Block number; omitted for a legacy vote."
           },
           "time": {
             "type": "integer",
-            "description": "Block time, Unix seconds; for a legacy vote when it was cast."
+            "description": "Unix seconds: the block time, or when a legacy vote was cast."
           },
           "tx": {
             "type": "string",
@@ -734,7 +738,7 @@
           },
           "ipfs": {
             "type": "string",
-            "description": "Extension, legacy votes only: the CID of the signed vote message Snapshot stored on IPFS, which anyone can fetch to check the voter's signature.",
+            "description": "Extension, legacy votes only: the IPFS CID of the signed vote that Snapshot stored. Anyone can fetch it to check the voter's signature.",
             "example": "bafkreifjswaioi7pjp7hyzlroit2in47jolko54ohdxqwwerpnatubwnje"
           }
         },
@@ -917,7 +921,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "admin, multisig, tokenVoting, or unknown for an unsupported repository."
+            "description": "admin, multisig or tokenVoting; unknown for a plugin type the server does not recognize."
           },
           "build": {
             "type": "string",
@@ -928,7 +932,7 @@
           },
           "supported": {
             "type": "boolean",
-            "description": "False when the build is not one the server can read."
+            "description": "False when the server cannot read this plugin version. Its settings and members are then not tracked."
           },
           "installedBlock": {
             "type": "integer"
@@ -938,7 +942,7 @@
             "items": {
               "type": "string"
             },
-            "description": "CAIP-10 ids of the plugin's helpers, in install order (the token for token voting)."
+            "description": "CAIP-10 ids of the plugin's helper contracts, in install order. For token voting, these are its voting power condition and then its governance token."
           },
           "settings": {
             "type": "object",
@@ -949,7 +953,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Permission"
-            }
+            },
+            "description": "Current permission grants where the plugin or one of its helpers is the grantee (who) or the target (where)."
           }
         },
         "required": [
@@ -997,7 +1002,7 @@
             "required": [
               "id"
             ],
-            "description": "Omitted when the grant has no condition."
+            "description": "The contract that limits this permission; omitted when there is none."
           },
           "evidence": {
             "type": "object",
@@ -1015,7 +1020,7 @@
               "tx",
               "logIndex"
             ],
-            "description": "The Granted event in force."
+            "description": "The Granted event that gave this permission."
           }
         },
         "required": [
@@ -1043,7 +1048,7 @@
                 },
                 "function": {
                   "type": "string",
-                  "description": "Omitted when the selector is not in the vendored ABIs.",
+                  "description": "The function name; omitted when the server does not know the function.",
                   "example": "setMetadata"
                 }
               },
@@ -1059,14 +1064,14 @@
               "type": "string",
               "description": "CAIP-10 id, checksummed, or \"ANY_ADDR\" for a grant to (or on) anyone."
             },
-            "description": "Contracts the condition lets receive ETH."
+            "description": "Addresses the condition allows to receive ETH."
           }
         },
         "required": [
           "selectors",
           "nativeTransfers"
         ],
-        "description": "Omitted for a condition whose rules are not tracked (a plugin's own helper condition)."
+        "description": "Omitted when the server does not track the condition's rules, as for a plugin's own helper condition."
       },
       "StatusDocument": {
         "type": "object",
@@ -1091,11 +1096,11 @@
         "properties": {
           "last_run_at": {
             "type": "integer",
-            "description": "When the last sync run started, Unix seconds; omitted before the first run."
+            "description": "When the last sync started, Unix seconds; omitted before the first sync."
           },
           "last_error": {
             "type": "string",
-            "description": "The last run's error; omitted when there is none."
+            "description": "The error from the last sync; omitted when it succeeded."
           },
           "unsupported_plugins": {
             "type": "array",
@@ -1130,7 +1135,7 @@
                 "installed"
               ]
             },
-            "description": "Plugins whose build the server cannot read: their settings and members are not tracked and their actions decode raw."
+            "description": "Plugins the server cannot read. Their settings and members are not tracked, and their proposals' actions are shown as raw calldata."
           },
           "untyped_proposals": {
             "type": "array",
@@ -1143,7 +1148,7 @@
                 },
                 "id": {
                   "type": "string",
-                  "description": "eip155:1:<plugin>?proposalId=<id>"
+                  "description": "The proposal's id, as in /api/v1/proposals."
                 }
               },
               "required": [
@@ -1151,7 +1156,7 @@
                 "id"
               ]
             },
-            "description": "Proposals with no proposal type."
+            "description": "Proposals that have no proposal type."
           },
           "invalid_type_declarations": {
             "type": "array",
@@ -1164,11 +1169,11 @@
                 },
                 "id": {
                   "type": "string",
-                  "description": "eip155:1:<plugin>?proposalId=<id>"
+                  "description": "The proposal's id, as in /api/v1/proposals."
                 },
                 "value": {
                   "type": "string",
-                  "description": "The declared value, lowercased."
+                  "description": "The type the line names, in lowercase."
                 }
               },
               "required": [
@@ -1177,14 +1182,14 @@
                 "value"
               ]
             },
-            "description": "`Proposal type:` declarations that are not DAOIP-4 values; ignored."
+            "description": "Proposals whose `Proposal type:` line names a type that is not in DAOIP-4. The line is ignored."
           },
           "documents": {
             "type": "object",
             "properties": {
               "commit": {
                 "type": "string",
-                "description": "The governance repository commit of the served documents; omitted before the first load."
+                "description": "The governance repository commit the documents come from; omitted before the first load."
               },
               "checked_at": {
                 "type": "integer",
@@ -1192,10 +1197,10 @@
               },
               "error": {
                 "type": "string",
-                "description": "The last check's error, or a site rebuild request that failed; omitted when there is none."
+                "description": "The error from the last check, or from a failed request to rebuild the website; omitted when there is none."
               }
             },
-            "description": "The governance documents' load (/api/v1/documents)."
+            "description": "The state of the governance documents served at /api/v1/documents."
           },
           "registration": {
             "type": "object",
@@ -1207,7 +1212,7 @@
               "expected": {
                 "type": "string",
                 "format": "uri",
-                "description": "This server's daoURI document."
+                "description": "The URI of this server's daoURI document."
               },
               "points_here": {
                 "type": "boolean",
@@ -1218,7 +1223,7 @@
               "expected",
               "points_here"
             ],
-            "description": "§6 Registration: whether the DAO's daoURI points at this server."
+            "description": "Whether the DAO's on-chain daoURI points to this server."
           }
         },
         "required": [
@@ -1235,14 +1240,14 @@
   "paths": {
     "/api/v1/dao": {
       "get": {
-        "summary": "The daoURI document",
-        "description": "SuperBenefit DAO's daoURI document, which links to the other documents.",
+        "summary": "DAO",
+        "description": "The DAO's name and description, with links to every other document. The DAO's on-chain daoURI should point here; /api/v1/status shows whether it does.",
         "tags": [
           "DAOIP-2 documents"
         ],
         "responses": {
           "200": {
-            "description": "The DAOIP-2 daoURI document.",
+            "description": "The daoURI document.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1252,7 +1257,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1266,14 +1271,14 @@
     },
     "/api/v1/members": {
       "get": {
-        "summary": "The members document",
-        "description": "Every member of every body, with their roles, voting power and delegations.",
+        "summary": "Members",
+        "description": "Everyone who belongs to a governance body, with their roles, voting power and delegations.",
         "tags": [
           "DAOIP-2 documents"
         ],
         "responses": {
           "200": {
-            "description": "The DAOIP-2 members document: every member of every body, once.",
+            "description": "The members document. Each address appears once, with one membership for each body it belongs to.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1283,7 +1288,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1297,14 +1302,14 @@
     },
     "/api/v1/proposals": {
       "get": {
-        "summary": "The proposals document",
-        "description": "Every proposal, on-chain and legacy Snapshot votes, with summaries.",
+        "summary": "Proposals",
+        "description": "Every proposal, on-chain and legacy Snapshot, with its status, type and summary. A proposal is archived once it has ended or been executed, and its outcome is then final.",
         "tags": [
           "DAOIP-2 documents"
         ],
         "responses": {
           "200": {
-            "description": "The DAOIP-2 proposals document: every proposal, with summaries.",
+            "description": "The proposals document.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1314,7 +1319,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1329,7 +1334,7 @@
     "/api/v1/proposals/{slug}": {
       "get": {
         "summary": "One proposal",
-        "description": "One proposal with its description, its actions and, once it's closed, its votes.",
+        "description": "One proposal with its full description, its decoded actions and, once it is archived, its activity.",
         "tags": [
           "Extensions"
         ],
@@ -1349,7 +1354,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Extension: one proposal with its description, decoded actions and, once archived, its activities.",
+            "description": "Extension: one proposal in full.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1369,7 +1374,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1383,14 +1388,14 @@
     },
     "/api/v1/activity": {
       "get": {
-        "summary": "The activity log",
-        "description": "Every creation, vote, approval and execution of closed and legacy proposals.",
+        "summary": "Activity",
+        "description": "Every creation, vote, approval and execution of archived proposals, then every vote on legacy Snapshot proposals. A proposal is archived once it has ended or been executed.",
         "tags": [
           "DAOIP-2 documents"
         ],
         "responses": {
           "200": {
-            "description": "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.",
+            "description": "The activity log, in the order the events happened on chain, followed by the legacy votes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1400,7 +1405,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1414,14 +1419,14 @@
     },
     "/api/v1/governance.md": {
       "get": {
-        "summary": "The governance document",
-        "description": "SuperBenefit's governance document (GOVERNANCE.md), followed by what each body can do, in plain language, as one Markdown document.",
+        "summary": "Governance overview",
+        "description": "SuperBenefit's GOVERNANCE.md, followed by a plain-language list of what each governance body can do on chain, as one Markdown document.",
         "tags": [
           "DAOIP-2 documents"
         ],
         "responses": {
           "200": {
-            "description": "governanceURI: the governance repository's GOVERNANCE.md, followed by who can do what on chain, in plain language, generated from the same data as the bodies document.",
+            "description": "The governanceURI document. The list of who can do what is built from the same data as /api/v1/bodies.",
             "content": {
               "text/markdown": {
                 "schema": {
@@ -1431,7 +1436,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1445,14 +1450,14 @@
     },
     "/api/v1/documents": {
       "get": {
-        "summary": "The governance documents",
-        "description": "The agreements, policies, proposal templates and guides, as Markdown.",
+        "summary": "Governance documents",
+        "description": "The agreements, policies, proposal templates and guides in the governance repository, as Markdown. GOVERNANCE.md is served separately at /api/v1/governance.md.",
         "tags": [
           "Extensions"
         ],
         "responses": {
           "200": {
-            "description": "Extension: the agreements, policies, proposal templates and guides of the governance repository, as Markdown.",
+            "description": "Extension: the governance documents.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1462,7 +1467,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1476,14 +1481,14 @@
     },
     "/api/v1/contracts": {
       "get": {
-        "summary": "The contracts document",
-        "description": "The DAO's contracts.",
+        "summary": "Contracts",
+        "description": "The DAO's contracts: the DAO itself, each installed plugin and its helper contracts, and the condition contracts that limit its permissions.",
         "tags": [
           "DAOIP-2 documents"
         ],
         "responses": {
           "200": {
-            "description": "The DAOIP-2 contracts document.",
+            "description": "The contracts document.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1493,7 +1498,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1507,14 +1512,14 @@
     },
     "/api/v1/bodies": {
       "get": {
-        "summary": "The governance bodies",
-        "description": "Each governing body with its settings and permissions.",
+        "summary": "Governance bodies",
+        "description": "Each governance body (an Aragon plugin installed on the DAO) with its settings and the permissions granted to it or on it.",
         "tags": [
           "Extensions"
         ],
         "responses": {
           "200": {
-            "description": "Extension: each governance body with its settings and permissions.",
+            "description": "Extension: the governance bodies.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1524,7 +1529,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1538,14 +1543,14 @@
     },
     "/api/v1/status": {
       "get": {
-        "summary": "The sync status",
-        "description": "The data sync's health and any gaps in the data.",
+        "summary": "Sync status",
+        "description": "Whether the data sync is working, and where the data is incomplete.",
         "tags": [
           "Extensions"
         ],
         "responses": {
           "200": {
-            "description": "Extension: the sync's health, its data gaps and the daoURI registration.",
+            "description": "Extension: the sync status.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1555,7 +1560,7 @@
             }
           },
           "500": {
-            "description": "The data could not be read.",
+            "description": "The server could not read its data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1569,14 +1574,14 @@
     },
     "/api/v1/openapi.json": {
       "get": {
-        "summary": "The OpenAPI document",
-        "description": "The OpenAPI specification for this API.",
+        "summary": "OpenAPI document",
+        "description": "The OpenAPI description of this API, which this reference page is built from.",
         "tags": [
           "Extensions"
         ],
         "responses": {
           "200": {
-            "description": "This document, generated at build time from the route schemas.",
+            "description": "The OpenAPI document, generated from the route definitions at build time.",
             "content": {
               "application/json": {
                 "schema": {

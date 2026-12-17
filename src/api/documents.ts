@@ -40,15 +40,15 @@ export type DocumentsResponse = z.infer<typeof documentsResponse>;
 export const documentsRoute = createRoute({
 	method: "get",
 	path: "/api/v1/documents",
-	summary: "The governance documents",
-	description: "The agreements, policies, proposal templates and guides, as Markdown.",
+	summary: "Governance documents",
+	description: "The agreements, policies, proposal templates and guides in the governance repository, as Markdown. GOVERNANCE.md is served separately at /api/v1/governance.md.",
 	tags: [TAGS.EXTENSIONS],
 	responses: {
 		200: {
-			description: "Extension: the agreements, policies, proposal templates and guides of the governance repository, as Markdown.",
+			description: "Extension: the governance documents.",
 			content: { "application/json": { schema: documentsResponse } },
 		},
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 
