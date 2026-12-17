@@ -58,12 +58,12 @@ export function errorResponse(code: ErrorCode): Response {
 }
 
 /**
- * First middleware: rejects every method but GET and HEAD, and any request
- * with a query string, then sets the shared headers on whatever response the
- * route or error handler produced. No route takes a query parameter, and
- * Workers Cache keys on the query string, so `?x=1`, `?x=2` … would each miss
- * the cache and read D1; refusing them keeps one cached copy per path.
- * CORS is `*` without credentials, so no Access-Control-Allow-Credentials.
+ * Rejects every method but GET and HEAD, and any request with a query string,
+ * then sets Cache-Control on whatever response the route or error handler
+ * produced. No route takes a query parameter, and Workers Cache keys on the
+ * query string, so `?x=1`, `?x=2` … would each miss the cache and read D1;
+ * refusing them keeps one cached copy per path. CORS and the security headers
+ * come from Hono's own middleware, registered before this in src/index.ts.
  */
 export const shared: MiddlewareHandler<ApiEnv> = async (c, next) => {
 	if (!(ALLOWED_METHODS as readonly string[]).includes(c.req.method)) {
@@ -73,10 +73,7 @@ export const shared: MiddlewareHandler<ApiEnv> = async (c, next) => {
 	} else {
 		await next();
 	}
-	const headers = c.res.headers;
-	headers.set("Cache-Control", c.res.status >= 500 ? ERROR_CACHE_CONTROL : CACHE_CONTROL);
-	headers.set("Access-Control-Allow-Origin", "*");
-	headers.delete("Access-Control-Allow-Credentials");
+	c.res.headers.set("Cache-Control", c.res.status >= 500 ? ERROR_CACHE_CONTROL : CACHE_CONTROL);
 };
 
 /** A stored text value, or undefined (omitted from JSON) when it is null or "". */

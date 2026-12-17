@@ -2,13 +2,15 @@
 // repository's webhook, and the cron: the chain sync and the documents check.
 
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { cors } from "hono/cors";
+import { secureHeaders } from "hono/secure-headers";
 import { activityHandler, activityRoute } from "./api/activity";
 import { bodiesHandler, bodiesRoute } from "./api/bodies";
 import { contractsHandler, contractsRoute } from "./api/contracts";
 import { daoHandler, daoRoute } from "./api/dao";
 import { documentsHandler, documentsRoute } from "./api/documents";
 import { governanceHandler, governanceRoute } from "./api/governance";
-import { type ApiEnv, errorResponse, shared } from "./api/http";
+import { ALLOWED_METHODS, type ApiEnv, errorResponse, shared } from "./api/http";
 import { membersHandler, membersRoute } from "./api/members";
 import { openapiHandler, openapiRoute } from "./api/openapi";
 import { proposalHandler, proposalHook, proposalRoute, proposalsHandler, proposalsRoute } from "./api/proposals";
@@ -20,11 +22,19 @@ import { sync } from "./sync/sync";
 
 /**
  * The API. Handlers read D1 only, so a request never causes an upstream call.
- * `shared` runs first: GET/HEAD only, then Cache-Control and CORS on every
- * response, errors included. HEAD is answered by the GET routes without a body.
+ * Middleware runs in this order, and each sets its headers on every response,
+ * errors included:
+ * - Hono's secureHeaders: the standard security headers. Cross-Origin-Resource-Policy
+ *   is cross-origin because this is a public API that other sites may read.
+ * - Hono's cors: `Access-Control-Allow-Origin: *` without credentials, and the
+ *   answer to a browser's OPTIONS preflight, which allows GET and HEAD only.
+ * - `shared`: GET/HEAD only, no query string, then Cache-Control.
+ * HEAD is answered by the GET routes without a body.
  */
 export const app = new OpenAPIHono<ApiEnv>();
 
+app.use("*", secureHeaders({ crossOriginResourcePolicy: "cross-origin" }));
+app.use("*", cors({ origin: "*", allowMethods: [...ALLOWED_METHODS] }));
 app.use("*", shared);
 app.openapi(daoRoute, daoHandler);
 app.openapi(membersRoute, membersHandler);
