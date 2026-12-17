@@ -41,7 +41,7 @@ Routes are under `/api/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `
 ## Deploy and configuration
 
 - Workers Builds deploys on merge to the production branch. Don't run `wrangler deploy` or upload versions by hand.
-- Domains and routes are set by a person in the Cloudflare dashboard, not in `wrangler.jsonc`. The API is served at `https://governance.superbenefit.org/api/v1` through a Worker route `governance.superbenefit.org/api/*`; the governance site's Worker holds that hostname as its custom domain and serves every other path. `PUBLIC_URL` and `SITE_URL` are both that origin.
+- Domains and routes are set by a person in the Cloudflare dashboard, not in `wrangler.jsonc`. The API is served at `https://governance.superbenefit.org/api/v1` through a Worker route `governance.superbenefit.org/api/*`; the governance site's Worker holds that hostname as its custom domain and serves every other path. `PUBLIC_URL` and `SITE_URL` are both that origin. The workers.dev address is off (`"workers_dev": false`), so that route is the only public way in; preview URLs stay on for Workers Builds previews (`"preview_urls": true`).
 - `vars` in `wrangler.jsonc` hold plain configuration only (`RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL`, `SITE_URL`, `GOVERNANCE_REPO`). List values are comma-separated, in order of preference. Secrets go in as Worker secrets, never in `vars`. The Worker has two, listed under `secrets.required` so a deploy fails without them: `GITHUB_WEBHOOK_SECRET` (the governance repository webhook's secret) and `SITE_DEPLOY_HOOK` (the governance site's Workers Builds deploy hook URL).
 
 ## Rules
