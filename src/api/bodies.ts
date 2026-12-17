@@ -14,7 +14,7 @@ import { type Hex, keccak256, toBytes } from "viem";
 import { ANY_ADDR } from "../sync/permissions";
 import { pluginDescription, pluginLabel } from "./contracts";
 import { CONTEXT, caip10 } from "./daoip2";
-import { type ApiEnv, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 /** How ANY_ADDR (OSx's "anyone") is written in place of an id. */
@@ -133,8 +133,9 @@ export const bodiesRoute = createRoute({
 	description: "Each governance body (an Aragon plugin installed on the DAO) with its settings and the permissions granted to it or on it.",
 	tags: [TAGS.EXTENSIONS],
 	responses: {
-		200: { description: "Extension: the governance bodies.", content: { "application/json": { schema: bodiesResponse } } },
+		200: { description: "Extension: the governance bodies.", headers: okHeaders, content: { "application/json": { schema: bodiesResponse } } },
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 

@@ -33,6 +33,36 @@ export const errorSchema = z
 
 export type ErrorBody = z.infer<typeof errorSchema>;
 
+/** The headers a 200 carries, documented on every route in openapi.json. */
+export const okHeaders = z.object({
+	"Cache-Control": z.string().openapi({ description: "How long a copy may be reused.", example: CACHE_CONTROL }),
+	"Access-Control-Allow-Origin": z.string().openapi({ description: "Any site may read the response.", example: "*" }),
+	ETag: z.string().openapi({
+		description: "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+		example: '"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398"',
+	}),
+});
+
+const errorContent = { "application/json": { schema: errorSchema } };
+
+/**
+ * The responses every route can give besides its own, documented on every
+ * route in openapi.json. The 429 comes from Cloudflare's rate limiting rule
+ * on the zone, set in the dashboard, with a body in the same error shape.
+ */
+export const SHARED_RESPONSES = {
+	304: {
+		description: "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+		headers: okHeaders,
+	},
+	400: { description: "The request had a query string. No route takes one.", content: errorContent },
+	405: { description: "The method was not GET or HEAD.", content: errorContent },
+	429: {
+		description: "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+		content: errorContent,
+	},
+};
+
 export type ErrorCode = "query_not_allowed" | "not_found" | "method_not_allowed" | "internal";
 
 const ERROR_MESSAGES: Record<ErrorCode, [status: 400 | 404 | 405 | 500, message: string]> = {

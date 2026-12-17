@@ -7,7 +7,7 @@
 
 import { createRoute, type OpenAPIHono, type RouteHandler, z } from "@hono/zod-openapi";
 import committed from "../../openapi.json";
-import type { ApiEnv } from "./http";
+import { type ApiEnv, okHeaders, SHARED_RESPONSES } from "./http";
 
 /** The groups the reference page lists the routes under, as DAOIP-2 and docs/PLAN.md §6 divide them. */
 export const TAGS = {
@@ -41,8 +41,10 @@ export const openapiRoute = createRoute({
 	responses: {
 		200: {
 			description: "The OpenAPI document, generated from the route definitions at build time.",
+			headers: okHeaders,
 			content: { "application/json": { schema: z.record(z.string(), z.unknown()) } },
 		},
+		...SHARED_RESPONSES,
 	},
 });
 

@@ -18,7 +18,7 @@ import { DOCUMENTS_CACHE_TAG } from "../documents/ingest";
 import { DAO_ADDRESS } from "../sync/dao";
 import { ANY_ADDR_ID, type Body, type BodyPermission, type BodyRow, bodiesOf, PERMISSIONS_QUERY, type PermissionQueryRow, permissionOf, partyId } from "./bodies";
 import { helperLabel } from "./contracts";
-import { absolute, type ApiEnv, errorSchema, present } from "./http";
+import { absolute, type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
@@ -45,9 +45,11 @@ export const governanceRoute = createRoute({
 		200: {
 			description:
 				"The governanceURI document. The list of who can do what is built from the same data as /api/v1/bodies.",
+			headers: okHeaders,
 			content: { "text/markdown": { schema: z.string() } },
 		},
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 

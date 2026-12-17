@@ -33,7 +33,7 @@ import { OPEN_STATUS, aragonAppUrl } from "../sync/proposals";
 import { ACTIVITY_COLUMNS, type ActivityQueryRow, activityOf, activitySchema } from "./activity";
 import { CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { SNAPSHOT_SOURCE, legacyDetailOf, legacyProposals } from "./legacy";
-import { type ApiEnv, errorBody, errorSchema, present } from "./http";
+import { type ApiEnv, errorBody, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 /**
@@ -151,8 +151,9 @@ export const proposalsRoute = createRoute({
 	description: "Every proposal, on-chain and legacy Snapshot, with its status, type and summary. A proposal is archived once it has ended or been executed, and its outcome is then final.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The proposals document.", content: { "application/json": { schema: proposalsResponse } } },
+		200: { description: "The proposals document.", headers: okHeaders, content: { "application/json": { schema: proposalsResponse } } },
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 
@@ -171,9 +172,10 @@ export const proposalRoute = createRoute({
 		}),
 	},
 	responses: {
-		200: { description: "Extension: one proposal in full.", content: { "application/json": { schema: proposalDetailResponse } } },
+		200: { description: "Extension: one proposal in full.", headers: okHeaders, content: { "application/json": { schema: proposalDetailResponse } } },
 		404: { description: "No proposal has this slug, or the slug is malformed.", content: { "application/json": { schema: errorSchema } } },
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 
