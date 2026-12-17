@@ -17,13 +17,13 @@ import { TAGS } from "./openapi";
 
 const proposalRef = {
 	slug: z.string().openapi({ example: "GCP-1" }),
-	id: z.string().openapi({ description: "eip155:1:<plugin>?proposalId=<id>" }),
+	id: z.string().openapi({ description: "The proposal's id, as in /api/v1/proposals." }),
 };
 
 export const statusSchema = z
 	.object({
-		last_run_at: z.int().optional().openapi({ description: "When the last sync run started, Unix seconds; omitted before the first run." }),
-		last_error: z.string().optional().openapi({ description: "The last run's error; omitted when there is none." }),
+		last_run_at: z.int().optional().openapi({ description: "When the last sync started, Unix seconds; omitted before the first sync." }),
+		last_error: z.string().optional().openapi({ description: "The error from the last sync; omitted when it succeeded." }),
 		unsupported_plugins: z
 			.array(
 				z.object({
@@ -35,25 +35,25 @@ export const statusSchema = z
 					installed: z.boolean().openapi({ description: "True while the plugin is installed on the DAO." }),
 				}),
 			)
-			.openapi({ description: "Plugins whose build the server cannot read: their settings and members are not tracked and their actions decode raw." }),
-		untyped_proposals: z.array(z.object(proposalRef)).openapi({ description: "Proposals with no proposal type." }),
+			.openapi({ description: "Plugins the server cannot read. Their settings and members are not tracked, and their proposals' actions are shown as raw calldata." }),
+		untyped_proposals: z.array(z.object(proposalRef)).openapi({ description: "Proposals that have no proposal type." }),
 		invalid_type_declarations: z
-			.array(z.object({ ...proposalRef, value: z.string().openapi({ description: "The declared value, lowercased." }) }))
-			.openapi({ description: "`Proposal type:` declarations that are not DAOIP-4 values; ignored." }),
+			.array(z.object({ ...proposalRef, value: z.string().openapi({ description: "The type the line names, in lowercase." }) }))
+			.openapi({ description: "Proposals whose `Proposal type:` line names a type that is not in DAOIP-4. The line is ignored." }),
 		documents: z
 			.object({
-				commit: z.string().optional().openapi({ description: "The governance repository commit of the served documents; omitted before the first load." }),
+				commit: z.string().optional().openapi({ description: "The governance repository commit the documents come from; omitted before the first load." }),
 				checked_at: z.int().optional().openapi({ description: "When the documents were last checked, Unix seconds; omitted before the first check." }),
-				error: z.string().optional().openapi({ description: "The last check's error, or a site rebuild request that failed; omitted when there is none." }),
+				error: z.string().optional().openapi({ description: "The error from the last check, or from a failed request to rebuild the website; omitted when there is none." }),
 			})
-			.openapi({ description: "The governance documents' load (/api/v1/documents)." }),
+			.openapi({ description: "The state of the governance documents served at /api/v1/documents." }),
 		registration: z
 			.object({
 				dao_uri: z.string().optional().openapi({ description: "The DAO's on-chain daoURI; omitted while it is empty." }),
-				expected: z.url().openapi({ description: "This server's daoURI document." }),
+				expected: z.url().openapi({ description: "The URI of this server's daoURI document." }),
 				points_here: z.boolean().openapi({ description: "True when the on-chain daoURI equals `expected`." }),
 			})
-			.openapi({ description: "§6 Registration: whether the DAO's daoURI points at this server." }),
+			.openapi({ description: "Whether the DAO's on-chain daoURI points to this server." }),
 	})
 	.openapi("Status");
 
@@ -70,12 +70,12 @@ export type StatusResponse = z.infer<typeof statusResponse>;
 export const statusRoute = createRoute({
 	method: "get",
 	path: "/api/v1/status",
-	summary: "The sync status",
-	description: "The data sync's health and any gaps in the data.",
+	summary: "Sync status",
+	description: "Whether the data sync is working, and where the data is incomplete.",
 	tags: [TAGS.EXTENSIONS],
 	responses: {
-		200: { description: "Extension: the sync's health, its data gaps and the daoURI registration.", content: { "application/json": { schema: statusResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "Extension: the sync status.", content: { "application/json": { schema: statusResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

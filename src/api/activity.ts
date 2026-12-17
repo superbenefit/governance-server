@@ -44,15 +44,15 @@ export const activitySchema = z
 			.object({ id: z.string().openapi({ description: "CAIP-10 id: the creator, voter or approver; for an execution, the plugin that executed it." }) })
 			.openapi({ description: "Who acted." }),
 		kind: z.enum(["created", "vote", "approval", "executed"]).openapi({ description: "Extension: what happened." }),
-		option: z.string().optional().openapi({ description: 'Votes only: the vote option, "1" Abstain, "2" Yes, "3" No; for a legacy vote the chosen Snapshot choice\'s label.' }),
-		weight: z.string().optional().openapi({ description: "Votes only: voting power, decimal base units; for a legacy vote the Snapshot voting power, decimal." }),
-		current: z.boolean().optional().openapi({ description: "Votes and approvals: true on the member's latest one for the proposal." }),
-		block: z.int().optional().openapi({ description: "The log's block; omitted for a legacy vote." }),
-		time: z.int().openapi({ description: "Block time, Unix seconds; for a legacy vote when it was cast." }),
+		option: z.string().optional().openapi({ description: 'Votes only: "1" Abstain, "2" Yes or "3" No. For a legacy vote, the label of the Snapshot choice.' }),
+		weight: z.string().optional().openapi({ description: "Votes only: voting power in token base units, as a decimal string. For a legacy vote, the Snapshot voting power." }),
+		current: z.boolean().optional().openapi({ description: "Votes and approvals: true on the member's most recent vote or approval on this proposal." }),
+		block: z.int().optional().openapi({ description: "Block number; omitted for a legacy vote." }),
+		time: z.int().openapi({ description: "Unix seconds: the block time, or when a legacy vote was cast." }),
 		tx: z.string().optional().openapi({ description: "Transaction hash; omitted for a legacy vote." }),
 		logIndex: z.int().optional().openapi({ description: "Log index in the block; omitted for a legacy vote." }),
 		ipfs: z.string().optional().openapi({
-			description: "Extension, legacy votes only: the CID of the signed vote message Snapshot stored on IPFS, which anyone can fetch to check the voter's signature.",
+			description: "Extension, legacy votes only: the IPFS CID of the signed vote that Snapshot stored. Anyone can fetch it to check the voter's signature.",
 			example: "bafkreifjswaioi7pjp7hyzlroit2in47jolko54ohdxqwwerpnatubwnje",
 		}),
 	})
@@ -73,12 +73,12 @@ export type ActivityLogResponse = z.infer<typeof activityLogResponse>;
 export const activityRoute = createRoute({
 	method: "get",
 	path: "/api/v1/activity",
-	summary: "The activity log",
-	description: "Every creation, vote, approval and execution of closed and legacy proposals.",
+	summary: "Activity",
+	description: "Every creation, vote, approval and execution of archived proposals, then every vote on legacy Snapshot proposals. A proposal is archived once it has ended or been executed.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.", content: { "application/json": { schema: activityLogResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "The activity log, in the order the events happened on chain, followed by the legacy votes.", content: { "application/json": { schema: activityLogResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

@@ -69,9 +69,9 @@ export const actionSchema = z
 		to: z.string().openapi({ description: "The target's checksummed 0x address." }),
 		value: z.string().openapi({ description: "Wei, decimal." }),
 		data: z.string().openapi({ description: "Raw calldata, 0x hex." }),
-		contract: z.string().optional().openapi({ description: "The ABI the call was decoded with (dao, multisig, token, erc20, …); omitted for a raw action." }),
-		function: z.string().optional().openapi({ description: "The function name; omitted for a raw action.", example: "addAddresses" }),
-		args: z.record(z.string(), z.unknown()).optional().openapi({ description: "Arguments by ABI name: integers as decimal strings, addresses and bytes as lowercase hex; omitted for a raw action." }),
+		contract: z.string().optional().openapi({ description: "The contract interface used to decode the call (dao, multisig, token, erc20, …); omitted when the call could not be decoded." }),
+		function: z.string().optional().openapi({ description: "The function name; omitted when the call could not be decoded.", example: "addAddresses" }),
+		args: z.record(z.string(), z.unknown()).optional().openapi({ description: "The arguments by name: numbers as decimal strings, addresses and bytes as lowercase hex; omitted when the call could not be decoded." }),
 	})
 	.openapi("Action");
 
@@ -80,29 +80,31 @@ const proposalFields = {
 	id: z.string().openapi({
 		description: "eip155:1:<plugin address>?proposalId=<on-chain id, decimal>; for a legacy proposal https://snapshot.org/#/superbenefit.eth?proposalId=<snapshot id>.",
 	}),
-	name: z.string().optional().openapi({ description: "The title; omitted while the metadata is pending." }),
+	name: z.string().optional().openapi({ description: "The title; omitted until the proposal's metadata has been read." }),
 	contentURI: z.string().optional().openapi({ description: "ipfs://<metadata CID>; for a legacy proposal ipfs://<CID> of the signed proposal message Snapshot stored on IPFS." }),
 	status: z.string().optional().openapi({
-		description: "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED or REJECTED; for a legacy proposal Snapshot's final state (closed).",
+		description: "OPEN until the proposal is archived, then its outcome: EXECUTED, EXPIRED, ACCEPTED (passed but not executed) or REJECTED. A legacy proposal shows Snapshot's final state, closed.",
 		example: "EXECUTED",
 	}),
 	"proposal-type": z.string().optional().openapi({ description: "DAOIP-4 proposal type; omitted when unknown.", example: "metagov/small-change" }),
 	calls: z.array(callSchema),
-	slug: z.string().openapi({ description: "GCP-1, ADMIN-4, …; 1-L … 16-L for legacy Snapshot proposals.", example: "GCP-1" }),
+	slug: z.string().openapi({ description: "The proposal's short name, such as GCP-1 or ADMIN-4. Legacy Snapshot proposals are 1-L, 2-L and so on.", example: "GCP-1" }),
 	body: z.string().optional().openapi({ description: "CAIP-10 id of the plugin, as in /api/v1/bodies; omitted for a legacy proposal." }),
-	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon (voted on chain through Aragon) or snapshot (legacy: votes were signed messages stored on IPFS, with voting power read from the chain)." }),
-	proposalTypeSource: z.enum(["declared", "derived"]).optional(),
-	summary: z.string().optional(),
+	source: z.enum([ARAGON_SOURCE, SNAPSHOT_SOURCE]).openapi({ description: "aragon for proposals voted on chain in Aragon. snapshot for legacy proposals, voted with signed messages stored on IPFS, with voting power read from token balances on chain." }),
+	proposalTypeSource: z.enum(["declared", "derived"]).optional().openapi({
+		description: "How the type was found: declared (a `Proposal type:` line in the description) or derived (worked out from the proposal's actions); omitted when there is no type.",
+	}),
+	summary: z.string().optional().openapi({ description: "The summary from the proposal's metadata; omitted when there is none." }),
 	proposer: z.string().optional().openapi({ description: "The checksummed 0x address that created the proposal; omitted for a legacy proposal." }),
 	tally: z.record(z.string(), z.unknown()).optional().openapi({
-		description: "Archived proposals only: the final tally, decimal strings; for a legacy proposal each choice's final Snapshot score.",
+		description: "Archived proposals only: the final vote count, as decimal strings. For a legacy proposal, each choice's final Snapshot score.",
 	}),
 	startDate: z.int().optional().openapi({ description: "Unix seconds." }),
 	endDate: z.int().optional().openapi({ description: "Unix seconds." }),
 	evidence: z
 		.object({ created: logRef, executed: logRef.optional() })
 		.optional()
-		.openapi({ description: "The ProposalCreated log, and the ProposalExecuted log once archived as executed; omitted for a legacy proposal." }),
+		.openapi({ description: "The ProposalCreated event, and the ProposalExecuted event once the proposal is executed and archived; omitted for a legacy proposal." }),
 	links: z.object({
 		aragon: z.string().optional().openapi({ description: "The proposal's page in the Aragon app (on-chain proposals)." }),
 		snapshot: z.string().optional().openapi({ description: "The proposal's Snapshot page (legacy proposals)." }),
@@ -128,11 +130,11 @@ export const proposalDetailResponse = z
 	.object({
 		"@context": z.literal(CONTEXT),
 		...proposalFields,
-		description: z.string().optional().openapi({ description: "Sanitized HTML of an on-chain proposal's description; omitted when there is none, and for a legacy proposal, whose text is in markdown." }),
+		description: z.string().optional().openapi({ description: "An on-chain proposal's description, as sanitized HTML; omitted when there is none. A legacy proposal's text is in markdown instead." }),
 		markdown: z.string().optional().openapi({ description: "Legacy proposals only: the proposal's text in Markdown, exactly as its author signed it on Snapshot." }),
 		authors: z.array(z.string()).optional().openapi({ description: "Legacy proposals only: the authors the proposal's text names, when it names them. Snapshot records only the wallet that submitted it." }),
 		actions: z.array(actionSchema),
-		activities: z.array(activitySchema).optional().openapi({ description: "Archived proposals only: every creation, vote or approval, and execution, in block and log order." }),
+		activities: z.array(activitySchema).optional().openapi({ description: "Archived proposals only: its creation, votes or approvals, and execution, in the order they happened." }),
 	})
 	.openapi("ProposalDetail");
 
@@ -145,12 +147,12 @@ export type ProposalDetailResponse = z.infer<typeof proposalDetailResponse>;
 export const proposalsRoute = createRoute({
 	method: "get",
 	path: "/api/v1/proposals",
-	summary: "The proposals document",
-	description: "Every proposal, on-chain and legacy Snapshot votes, with summaries.",
+	summary: "Proposals",
+	description: "Every proposal, on-chain and legacy Snapshot, with its status, type and summary. A proposal is archived once it has ended or been executed, and its outcome is then final.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The DAOIP-2 proposals document: every proposal, with summaries.", content: { "application/json": { schema: proposalsResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "The proposals document.", content: { "application/json": { schema: proposalsResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 
@@ -158,7 +160,7 @@ export const proposalRoute = createRoute({
 	method: "get",
 	path: "/api/v1/proposals/{slug}",
 	summary: "One proposal",
-	description: "One proposal with its description, its actions and, once it's closed, its votes.",
+	description: "One proposal with its full description, its decoded actions and, once it is archived, its activity.",
 	tags: [TAGS.EXTENSIONS],
 	request: {
 		params: z.object({
@@ -169,9 +171,9 @@ export const proposalRoute = createRoute({
 		}),
 	},
 	responses: {
-		200: { description: "Extension: one proposal with its description, decoded actions and, once archived, its activities.", content: { "application/json": { schema: proposalDetailResponse } } },
+		200: { description: "Extension: one proposal in full.", content: { "application/json": { schema: proposalDetailResponse } } },
 		404: { description: "No proposal has this slug, or the slug is malformed.", content: { "application/json": { schema: errorSchema } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

@@ -67,12 +67,12 @@ export const conditionStateSchema = z
 			z.object({
 				where: party,
 				selector: z.string().openapi({ example: "0xee57e36f" }),
-				function: z.string().optional().openapi({ description: "Omitted when the selector is not in the vendored ABIs.", example: "setMetadata" }),
+				function: z.string().optional().openapi({ description: "The function name; omitted when the server does not know the function.", example: "setMetadata" }),
 			}),
 		),
-		nativeTransfers: z.array(party).openapi({ description: "Contracts the condition lets receive ETH." }),
+		nativeTransfers: z.array(party).openapi({ description: "Addresses the condition allows to receive ETH." }),
 	})
-	.openapi("ConditionState", { description: "The calls the condition currently allows, from its own events." });
+	.openapi("ConditionState", { description: "The calls the condition currently allows, read from its own events." });
 
 export const permissionSchema = z
 	.object({
@@ -85,16 +85,16 @@ export const permissionSchema = z
 				id: z.string().openapi({ description: "CAIP-10 id of the condition contract." }),
 				state: conditionStateSchema
 					.optional()
-					.openapi({ description: "Omitted for a condition whose rules are not tracked (a plugin's own helper condition)." }),
+					.openapi({ description: "Omitted when the server does not track the condition's rules, as for a plugin's own helper condition." }),
 			})
 			.optional()
-			.openapi({ description: "Omitted when the grant has no condition." }),
+			.openapi({ description: "The contract that limits this permission; omitted when there is none." }),
 		evidence: z
 			.object({
 				tx: z.string().openapi({ description: "The Granted log's transaction hash." }),
 				logIndex: z.int().openapi({ description: "The Granted log's index in its block." }),
 			})
-			.openapi({ description: "The Granted event in force." }),
+			.openapi({ description: "The Granted event that gave this permission." }),
 	})
 	.openapi("Permission");
 
@@ -103,14 +103,14 @@ export const bodySchema = z
 		id: z.string().openapi({ description: "CAIP-10 id of the plugin, checksummed." }),
 		name: z.string(),
 		description: z.string(),
-		kind: z.string().openapi({ description: "admin, multisig, tokenVoting, or unknown for an unsupported repository." }),
+		kind: z.string().openapi({ description: "admin, multisig or tokenVoting; unknown for a plugin type the server does not recognize." }),
 		build: z.string().optional().openapi({ example: "1.3" }),
 		slug: z.string().optional(),
-		supported: z.boolean().openapi({ description: "False when the build is not one the server can read." }),
+		supported: z.boolean().openapi({ description: "False when the server cannot read this plugin version. Its settings and members are then not tracked." }),
 		installedBlock: z.int(),
-		helpers: z.array(z.string()).openapi({ description: "CAIP-10 ids of the plugin's helpers, in install order (the token for token voting)." }),
+		helpers: z.array(z.string()).openapi({ description: "CAIP-10 ids of the plugin's helper contracts, in install order. For token voting, these are its voting power condition and then its governance token." }),
 		settings: z.record(z.string(), z.unknown()).optional().openapi({ description: "The plugin's current settings, from its settings events." }),
-		permissions: z.array(permissionSchema),
+		permissions: z.array(permissionSchema).openapi({ description: "Current permission grants where the plugin or one of its helpers is the grantee (who) or the target (where)." }),
 	})
 	.openapi("Body");
 
@@ -129,12 +129,12 @@ export type BodiesResponse = z.infer<typeof bodiesResponse>;
 export const bodiesRoute = createRoute({
 	method: "get",
 	path: "/api/v1/bodies",
-	summary: "The governance bodies",
-	description: "Each governing body with its settings and permissions.",
+	summary: "Governance bodies",
+	description: "Each governance body (an Aragon plugin installed on the DAO) with its settings and the permissions granted to it or on it.",
 	tags: [TAGS.EXTENSIONS],
 	responses: {
-		200: { description: "Extension: each governance body with its settings and permissions.", content: { "application/json": { schema: bodiesResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "Extension: the governance bodies.", content: { "application/json": { schema: bodiesResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 

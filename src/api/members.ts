@@ -19,9 +19,9 @@ export const membershipSchema = z
 	.object({
 		body: z.string().openapi({ description: "CAIP-10 id of the body (plugin), as in /api/v1/bodies." }),
 		role: z.string().openapi({ description: "admin, signer or holder.", example: "signer" }),
-		weight: z.string().optional().openapi({ description: "Token holders only: current voting power, decimal base units." }),
-		balance: z.string().optional().openapi({ description: "Token holders only: token balance, decimal base units." }),
-		delegate: z.string().optional().openapi({ description: "Token holders only: checksummed address the votes are delegated to; omitted when never delegated." }),
+		weight: z.string().optional().openapi({ description: "Token holders only: current voting power in token base units, as a decimal string." }),
+		balance: z.string().optional().openapi({ description: "Token holders only: token balance in base units, as a decimal string." }),
+		delegate: z.string().optional().openapi({ description: "Token holders only: the checksummed address their votes are delegated to; omitted if they have never delegated." }),
 		evidence: z
 			.object({
 				tx: z.string().openapi({ description: "Transaction hash of the event that started the membership." }),
@@ -36,7 +36,7 @@ export const memberSchema = z
 		id: z.string().openapi({ description: "CAIP-10 id, checksummed.", example: "eip155:1:0x0000000000000000000000000000000000000000" }),
 		address: z.string().openapi({ description: "Extension: the checksummed address." }),
 		ensName: z.string().optional().openapi({ description: "Extension: the primary ENS name; omitted when there is none." }),
-		memberships: z.array(membershipSchema).openapi({ description: "Extension: one per body the address belongs to, in body order." }),
+		memberships: z.array(membershipSchema).openapi({ description: "Extension: one entry for each body the address belongs to." }),
 	})
 	.openapi("Member");
 
@@ -56,12 +56,12 @@ export type MembersResponse = z.infer<typeof membersResponse>;
 export const membersRoute = createRoute({
 	method: "get",
 	path: "/api/v1/members",
-	summary: "The members document",
-	description: "Every member of every body, with their roles, voting power and delegations.",
+	summary: "Members",
+	description: "Everyone who belongs to a governance body, with their roles, voting power and delegations.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The DAOIP-2 members document: every member of every body, once.", content: { "application/json": { schema: membersResponse } } },
-		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
+		200: { description: "The members document. Each address appears once, with one membership for each body it belongs to.", content: { "application/json": { schema: membersResponse } } },
+		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
 	},
 });
 
