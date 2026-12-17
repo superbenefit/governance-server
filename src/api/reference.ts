@@ -30,10 +30,6 @@ const SITE_THEME = `
 	--scalar-background-3: #e3cfb5;
 	--scalar-background-accent: rgb(196 64 26 / 12%);
 	--scalar-border-color: rgb(45 45 45 / 15%);
-	--scalar-color-green: #5f7a3a;
-	--scalar-color-red: #c4401a;
-	--scalar-color-orange: #b35f12;
-	--scalar-color-yellow: #9a7417;
 	--scalar-sidebar-background-1: #f5ede0;
 	--scalar-sidebar-color-1: #2d2d2d;
 	--scalar-sidebar-color-2: rgb(45 45 45 / 75%);
@@ -47,8 +43,13 @@ const SITE_THEME = `
 }
 `;
 
-export const referenceHandler = Scalar<ApiEnv>({
+/**
+ * The page's settings. baseServerURL is the address the request came in on,
+ * so the code samples and test requests use this server's full address.
+ */
+export const referenceHandler = Scalar<ApiEnv>((c) => ({
 	url: openapiRoute.path,
+	baseServerURL: new URL(c.req.url).origin,
 	pageTitle: "SuperBenefit Governance API",
 	favicon: "/favicon.ico",
 	theme: "default",
@@ -56,8 +57,9 @@ export const referenceHandler = Scalar<ApiEnv>({
 	forceDarkModeState: "light",
 	hideDarkModeToggle: true,
 	telemetry: false,
+	hideClientButton: true,
 	agent: { disabled: true },
-});
+}));
 
 /** Sends /api, /api/ and /api/v1 to the reference. */
 export const referenceRedirect = (c: Context<ApiEnv>) => c.redirect(REFERENCE_PATH);
