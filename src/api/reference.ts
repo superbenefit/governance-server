@@ -44,12 +44,12 @@ const SITE_THEME = `
 `;
 
 /**
- * The page's settings. baseServerURL is the address the request came in on,
- * so the code samples and test requests use this server's full address.
+ * The page's settings. The server it lists is the address the request came
+ * in on, so the code samples and test requests use this server's full address.
  */
 export const referenceHandler = Scalar<ApiEnv>((c) => ({
 	url: openapiRoute.path,
-	baseServerURL: new URL(c.req.url).origin,
+	servers: [{ url: new URL(c.req.url).origin }],
 	pageTitle: "SuperBenefit Governance API",
 	favicon: "/favicon.ico",
 	theme: "default",
