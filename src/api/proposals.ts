@@ -127,7 +127,7 @@ export const proposalDetailResponse = z
 	.object({
 		"@context": z.literal(CONTEXT),
 		...proposalFields,
-		description: z.string().optional().openapi({ description: "Sanitized HTML; for a legacy proposal its Markdown text, HTML-escaped, as paragraphs with <br> line breaks; omitted when there is none." }),
+		description: z.string().optional().openapi({ description: "Sanitized HTML of an on-chain proposal's description; omitted when there is none, and for a legacy proposal, whose text is in markdown." }),
 		markdown: z.string().optional().openapi({ description: "Legacy proposals only: the proposal's text in Markdown, exactly as its author signed it on Snapshot." }),
 		authors: z.array(z.string()).optional().openapi({ description: "Legacy proposals only: the authors the proposal's text names, when it names them. Snapshot records only the wallet that submitted it." }),
 		actions: z.array(actionSchema),
