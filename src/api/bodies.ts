@@ -15,6 +15,7 @@ import { ANY_ADDR } from "../sync/permissions";
 import { pluginDescription, pluginLabel } from "./contracts";
 import { CONTEXT, caip10 } from "./daoip2";
 import { type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 /** How ANY_ADDR (OSx's "anyone") is written in place of an id. */
 export const ANY_ADDR_ID = "ANY_ADDR" as const;
@@ -129,6 +130,8 @@ export const bodiesRoute = createRoute({
 	method: "get",
 	path: "/api/v1/bodies",
 	summary: "The governance bodies",
+	description: "Each governing body with its settings and permissions.",
+	tags: [TAGS.EXTENSIONS],
 	responses: {
 		200: { description: "Extension: each governance body with its settings and permissions.", content: { "application/json": { schema: bodiesResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },

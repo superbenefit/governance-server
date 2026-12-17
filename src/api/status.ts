@@ -13,6 +13,7 @@ import { pluginLabel } from "./contracts";
 import { daoRoute } from "./dao";
 import { aragonProposalId, CONTEXT, caip10 } from "./daoip2";
 import { absolute, type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 const proposalRef = {
 	slug: z.string().openapi({ example: "GCP-1" }),
@@ -70,6 +71,8 @@ export const statusRoute = createRoute({
 	method: "get",
 	path: "/api/v1/status",
 	summary: "The sync status",
+	description: "The data sync's health and any gaps in the data.",
+	tags: [TAGS.EXTENSIONS],
 	responses: {
 		200: { description: "Extension: the sync's health, its data gaps and the daoURI registration.", content: { "application/json": { schema: statusResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },

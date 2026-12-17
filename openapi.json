@@ -5,6 +5,16 @@
     "version": "1",
     "description": "Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400."
   },
+  "tags": [
+    {
+      "name": "DAOIP-2 documents",
+      "description": "The documents the DAOIP-2 standard defines. GET /api/v1/dao is the daoURI, which links to the others."
+    },
+    {
+      "name": "Extensions",
+      "description": "Data this API publishes beyond DAOIP-2, which the standard allows as extensions."
+    }
+  ],
   "components": {
     "schemas": {
       "Dao": {
@@ -1226,6 +1236,10 @@
     "/api/v1/dao": {
       "get": {
         "summary": "The daoURI document",
+        "description": "SuperBenefit DAO's daoURI document, which links to the other documents.",
+        "tags": [
+          "DAOIP-2 documents"
+        ],
         "responses": {
           "200": {
             "description": "The DAOIP-2 daoURI document.",
@@ -1253,6 +1267,10 @@
     "/api/v1/members": {
       "get": {
         "summary": "The members document",
+        "description": "Every member of every body, with their roles, voting power and delegations.",
+        "tags": [
+          "DAOIP-2 documents"
+        ],
         "responses": {
           "200": {
             "description": "The DAOIP-2 members document: every member of every body, once.",
@@ -1280,6 +1298,10 @@
     "/api/v1/proposals": {
       "get": {
         "summary": "The proposals document",
+        "description": "Every proposal, on-chain and legacy Snapshot votes, with summaries.",
+        "tags": [
+          "DAOIP-2 documents"
+        ],
         "responses": {
           "200": {
             "description": "The DAOIP-2 proposals document: every proposal, with summaries.",
@@ -1307,6 +1329,10 @@
     "/api/v1/proposals/{slug}": {
       "get": {
         "summary": "One proposal",
+        "description": "One proposal with its description, its actions and, once it's closed, its votes.",
+        "tags": [
+          "Extensions"
+        ],
         "parameters": [
           {
             "schema": {
@@ -1358,6 +1384,10 @@
     "/api/v1/activity": {
       "get": {
         "summary": "The activity log",
+        "description": "Every creation, vote, approval and execution of closed and legacy proposals.",
+        "tags": [
+          "DAOIP-2 documents"
+        ],
         "responses": {
           "200": {
             "description": "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.",
@@ -1385,6 +1415,10 @@
     "/api/v1/governance.md": {
       "get": {
         "summary": "The governance document",
+        "description": "SuperBenefit's governance document (GOVERNANCE.md), followed by what each body can do, in plain language, as one Markdown document.",
+        "tags": [
+          "DAOIP-2 documents"
+        ],
         "responses": {
           "200": {
             "description": "governanceURI: the governance repository's GOVERNANCE.md, followed by who can do what on chain, in plain language, generated from the same data as the bodies document.",
@@ -1412,6 +1446,10 @@
     "/api/v1/documents": {
       "get": {
         "summary": "The governance documents",
+        "description": "The agreements, policies, proposal templates and guides, as Markdown.",
+        "tags": [
+          "Extensions"
+        ],
         "responses": {
           "200": {
             "description": "Extension: the agreements, policies, proposal templates and guides of the governance repository, as Markdown.",
@@ -1439,6 +1477,10 @@
     "/api/v1/contracts": {
       "get": {
         "summary": "The contracts document",
+        "description": "The DAO's contracts.",
+        "tags": [
+          "DAOIP-2 documents"
+        ],
         "responses": {
           "200": {
             "description": "The DAOIP-2 contracts document.",
@@ -1466,6 +1508,10 @@
     "/api/v1/bodies": {
       "get": {
         "summary": "The governance bodies",
+        "description": "Each governing body with its settings and permissions.",
+        "tags": [
+          "Extensions"
+        ],
         "responses": {
           "200": {
             "description": "Extension: each governance body with its settings and permissions.",
@@ -1493,6 +1539,10 @@
     "/api/v1/status": {
       "get": {
         "summary": "The sync status",
+        "description": "The data sync's health and any gaps in the data.",
+        "tags": [
+          "Extensions"
+        ],
         "responses": {
           "200": {
             "description": "Extension: the sync's health, its data gaps and the daoURI registration.",
@@ -1520,6 +1570,10 @@
     "/api/v1/openapi.json": {
       "get": {
         "summary": "The OpenAPI document",
+        "description": "The OpenAPI specification for this API.",
+        "tags": [
+          "Extensions"
+        ],
         "responses": {
           "200": {
             "description": "This document, generated at build time from the route schemas.",

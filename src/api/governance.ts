@@ -19,6 +19,7 @@ import { DAO_ADDRESS } from "../sync/dao";
 import { ANY_ADDR_ID, type Body, type BodyPermission, type BodyRow, bodiesOf, PERMISSIONS_QUERY, type PermissionQueryRow, permissionOf, partyId } from "./bodies";
 import { helperLabel } from "./contracts";
 import { absolute, type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
@@ -38,6 +39,8 @@ export const governanceRoute = createRoute({
 	method: "get",
 	path: "/api/v1/governance.md",
 	summary: "The governance document",
+	description: "SuperBenefit's governance document (GOVERNANCE.md), followed by what each body can do, in plain language, as one Markdown document.",
+	tags: [TAGS.DAOIP2],
 	responses: {
 		200: {
 			description:

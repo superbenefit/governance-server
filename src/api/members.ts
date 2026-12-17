@@ -13,6 +13,7 @@ import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { getAddress } from "viem";
 import { CONTEXT, caip10 } from "./daoip2";
 import { type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 export const membershipSchema = z
 	.object({
@@ -56,6 +57,8 @@ export const membersRoute = createRoute({
 	method: "get",
 	path: "/api/v1/members",
 	summary: "The members document",
+	description: "Every member of every body, with their roles, voting power and delegations.",
+	tags: [TAGS.DAOIP2],
 	responses: {
 		200: { description: "The DAOIP-2 members document: every member of every body, once.", content: { "application/json": { schema: membersResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
