@@ -12,7 +12,7 @@ import { TYPE_REPORT_QUERY, type TypeReportRow, typeReport } from "../sync/apply
 import { pluginLabel } from "./contracts";
 import { daoRoute } from "./dao";
 import { aragonProposalId, CONTEXT, caip10 } from "./daoip2";
-import { absolute, type ApiEnv, errorSchema, present } from "./http";
+import { absolute, type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 const proposalRef = {
@@ -74,8 +74,9 @@ export const statusRoute = createRoute({
 	description: "Whether the data sync is working, and where the data is incomplete.",
 	tags: [TAGS.EXTENSIONS],
 	responses: {
-		200: { description: "Extension: the sync status.", content: { "application/json": { schema: statusResponse } } },
+		200: { description: "Extension: the sync status.", headers: okHeaders, content: { "application/json": { schema: statusResponse } } },
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 

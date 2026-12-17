@@ -23,7 +23,7 @@
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { CHAIN_ID, CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { legacyActivities } from "./legacy";
-import { type ApiEnv, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 export const activitySchema = z
@@ -77,8 +77,9 @@ export const activityRoute = createRoute({
 	description: "Every creation, vote, approval and execution of archived proposals, then every vote on legacy Snapshot proposals. A proposal is archived once it has ended or been executed.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The activity log, in the order the events happened on chain, followed by the legacy votes.", content: { "application/json": { schema: activityLogResponse } } },
+		200: { description: "The activity log, in the order the events happened on chain, followed by the legacy votes.", headers: okHeaders, content: { "application/json": { schema: activityLogResponse } } },
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 

@@ -2,7 +2,7 @@
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { DAO_CONTEXT } from "./daoip2";
-import { absolute, type ApiEnv, errorSchema, present } from "./http";
+import { absolute, type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 /** The standard's subsidiary URIs plus our two extensions, as paths under PUBLIC_URL. */
@@ -46,8 +46,9 @@ export const daoRoute = createRoute({
 	description: "The DAO's name and description, with links to every other document. The DAO's on-chain daoURI should point here; /api/v1/status shows whether it does.",
 	tags: [TAGS.DAOIP2],
 	responses: {
-		200: { description: "The daoURI document.", content: { "application/json": { schema: daoResponse } } },
+		200: { description: "The daoURI document.", headers: okHeaders, content: { "application/json": { schema: daoResponse } } },
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 

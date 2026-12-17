@@ -1248,10 +1248,101 @@
         "responses": {
           "200": {
             "description": "The daoURI document.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Dao"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1279,10 +1370,101 @@
         "responses": {
           "200": {
             "description": "The members document. Each address appears once, with one membership for each body it belongs to.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1310,10 +1492,101 @@
         "responses": {
           "200": {
             "description": "The proposals document.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Proposals"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1355,6 +1628,35 @@
         "responses": {
           "200": {
             "description": "Extension: one proposal in full.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1363,8 +1665,70 @@
               }
             }
           },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No proposal has this slug, or the slug is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1396,10 +1760,101 @@
         "responses": {
           "200": {
             "description": "The activity log, in the order the events happened on chain, followed by the legacy votes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ActivityLog"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1427,10 +1882,101 @@
         "responses": {
           "200": {
             "description": "The governanceURI document. The list of who can do what is built from the same data as /api/v1/bodies.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "text/markdown": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1458,10 +2004,101 @@
         "responses": {
           "200": {
             "description": "Extension: the governance documents.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Documents"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1489,10 +2126,101 @@
         "responses": {
           "200": {
             "description": "The contracts document.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Contracts"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1520,10 +2248,101 @@
         "responses": {
           "200": {
             "description": "Extension: the governance bodies.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Bodies"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1551,10 +2370,101 @@
         "responses": {
           "200": {
             "description": "Extension: the sync status.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StatusDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1582,11 +2492,102 @@
         "responses": {
           "200": {
             "description": "The OpenAPI document, generated from the route definitions at build time.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

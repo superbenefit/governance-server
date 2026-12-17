@@ -12,7 +12,7 @@ import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { GOVERNANCE_DOCUMENT_PATH } from "../documents/archive";
 import { DOCUMENTS_CACHE_TAG } from "../documents/ingest";
 import { CONTEXT } from "./daoip2";
-import { type ApiEnv, errorSchema, present } from "./http";
+import { type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
 export const documentSchema = z
@@ -46,9 +46,11 @@ export const documentsRoute = createRoute({
 	responses: {
 		200: {
 			description: "Extension: the governance documents.",
+			headers: okHeaders,
 			content: { "application/json": { schema: documentsResponse } },
 		},
 		500: { description: "The server could not read its data.", content: { "application/json": { schema: errorSchema } } },
+		...SHARED_RESPONSES,
 	},
 });
 
