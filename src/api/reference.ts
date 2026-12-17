@@ -1,7 +1,9 @@
 // GET /api/v1/: the API reference, a page that shows openapi.json as browsable
 // documentation. It is Scalar's Hono middleware (@scalar/hono-api-reference),
 // set up as its documentation shows; the page loads Scalar from its CDN and
-// reads /api/v1/openapi.json. /api, /api/ and /api/v1 redirect here.
+// reads /api/v1/openapi.json. /api/ and /api/v1 redirect here. /api without
+// a slash never reaches this Worker, whose route is /api/*, so the governance
+// site redirects it.
 
 import { Scalar } from "@scalar/hono-api-reference";
 import type { Context } from "hono";
@@ -12,7 +14,7 @@ import { openapiRoute } from "./openapi";
 export const REFERENCE_PATH = "/api/v1/";
 
 /** The addresses that send people to the reference of the newest version. */
-export const REFERENCE_REDIRECTS = ["/api", "/api/", "/api/v1"] as const;
+export const REFERENCE_REDIRECTS = ["/api/", "/api/v1"] as const;
 
 /**
  * Scalar's documented theme variables set to the governance site's colours
