@@ -13,6 +13,7 @@ import { GOVERNANCE_DOCUMENT_PATH } from "../documents/archive";
 import { DOCUMENTS_CACHE_TAG } from "../documents/ingest";
 import { CONTEXT } from "./daoip2";
 import { type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 export const documentSchema = z
 	.object({
@@ -40,6 +41,8 @@ export const documentsRoute = createRoute({
 	method: "get",
 	path: "/api/v1/documents",
 	summary: "The governance documents",
+	description: "The agreements, policies, proposal templates and guides, as Markdown.",
+	tags: [TAGS.EXTENSIONS],
 	responses: {
 		200: {
 			description: "Extension: the agreements, policies, proposal templates and guides of the governance repository, as Markdown.",

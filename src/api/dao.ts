@@ -3,6 +3,7 @@
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { DAO_CONTEXT } from "./daoip2";
 import { absolute, type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 /** The standard's subsidiary URIs plus our two extensions, as paths under PUBLIC_URL. */
 export const DAO_URI_PATHS = {
@@ -42,6 +43,8 @@ export const daoRoute = createRoute({
 	method: "get",
 	path: "/api/v1/dao",
 	summary: "The daoURI document",
+	description: "SuperBenefit DAO's daoURI document, which links to the other documents.",
+	tags: [TAGS.DAOIP2],
 	responses: {
 		200: { description: "The DAOIP-2 daoURI document.", content: { "application/json": { schema: daoResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },

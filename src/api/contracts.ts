@@ -9,6 +9,7 @@ import { DAO_ADDRESS, PLUGIN_SETUP_PROCESSOR_ADDRESS } from "../sync/dao";
 import { SUPPORTED_BUILDS } from "../sync/discovery";
 import { CONTEXT, caip10 } from "./daoip2";
 import { type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 export const contractSchema = z
 	.object({
@@ -32,6 +33,8 @@ export const contractsRoute = createRoute({
 	method: "get",
 	path: "/api/v1/contracts",
 	summary: "The contracts document",
+	description: "The DAO's contracts.",
+	tags: [TAGS.DAOIP2],
 	responses: {
 		200: { description: "The DAOIP-2 contracts document.", content: { "application/json": { schema: contractsResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },

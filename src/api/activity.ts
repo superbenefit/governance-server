@@ -24,6 +24,7 @@ import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { CHAIN_ID, CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { legacyActivities } from "./legacy";
 import { type ApiEnv, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 export const activitySchema = z
 	.object({
@@ -73,6 +74,8 @@ export const activityRoute = createRoute({
 	method: "get",
 	path: "/api/v1/activity",
 	summary: "The activity log",
+	description: "Every creation, vote, approval and execution of closed and legacy proposals.",
+	tags: [TAGS.DAOIP2],
 	responses: {
 		200: { description: "The DAOIP-2 activity log: every creation, vote, approval and execution of the archived and legacy proposals.", content: { "application/json": { schema: activityLogResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },

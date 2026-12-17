@@ -9,6 +9,12 @@ import { createRoute, type OpenAPIHono, type RouteHandler, z } from "@hono/zod-o
 import committed from "../../openapi.json";
 import type { ApiEnv } from "./http";
 
+/** The groups the reference page lists the routes under, as DAOIP-2 and docs/PLAN.md §6 divide them. */
+export const TAGS = {
+	DAOIP2: "DAOIP-2 documents",
+	EXTENSIONS: "Extensions",
+} as const;
+
 /** The document's top level; the paths and components come from the registered routes. */
 export const OPENAPI_CONFIG = {
 	openapi: "3.1.0",
@@ -19,12 +25,18 @@ export const OPENAPI_CONFIG = {
 			"Read-only DAOIP-2 documents of the SuperBenefit DAO (sb.dao.eth), synced from Ethereum mainnet. " +
 			"GET /api/v1/dao is the daoURI. Responses other than server errors carry Cache-Control: public, max-age=60, stale-if-error=86400.",
 	},
-} as const;
+	tags: [
+		{ name: TAGS.DAOIP2, description: "The documents the DAOIP-2 standard defines. GET /api/v1/dao is the daoURI, which links to the others." },
+		{ name: TAGS.EXTENSIONS, description: "Data this API publishes beyond DAOIP-2, which the standard allows as extensions." },
+	],
+};
 
 export const openapiRoute = createRoute({
 	method: "get",
 	path: "/api/v1/openapi.json",
 	summary: "The OpenAPI document",
+	description: "The OpenAPI specification for this API.",
+	tags: [TAGS.EXTENSIONS],
 	responses: {
 		200: {
 			description: "This document, generated at build time from the route schemas.",

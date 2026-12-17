@@ -34,6 +34,7 @@ import { ACTIVITY_COLUMNS, type ActivityQueryRow, activityOf, activitySchema } f
 import { CONTEXT, aragonProposalId, caip10 } from "./daoip2";
 import { SNAPSHOT_SOURCE, legacyDetailOf, legacyProposals } from "./legacy";
 import { type ApiEnv, errorBody, errorSchema, present } from "./http";
+import { TAGS } from "./openapi";
 
 /**
  * A proposal slug: an on-chain `<prefix>-<n>` (GCP-1, ADMIN-4, or the
@@ -145,6 +146,8 @@ export const proposalsRoute = createRoute({
 	method: "get",
 	path: "/api/v1/proposals",
 	summary: "The proposals document",
+	description: "Every proposal, on-chain and legacy Snapshot votes, with summaries.",
+	tags: [TAGS.DAOIP2],
 	responses: {
 		200: { description: "The DAOIP-2 proposals document: every proposal, with summaries.", content: { "application/json": { schema: proposalsResponse } } },
 		500: { description: "The data could not be read.", content: { "application/json": { schema: errorSchema } } },
@@ -155,6 +158,8 @@ export const proposalRoute = createRoute({
 	method: "get",
 	path: "/api/v1/proposals/{slug}",
 	summary: "One proposal",
+	description: "One proposal with its description, its actions and, once it's closed, its votes.",
+	tags: [TAGS.EXTENSIONS],
 	request: {
 		params: z.object({
 			slug: z

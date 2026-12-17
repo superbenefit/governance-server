@@ -12,6 +12,7 @@ import { type ApiEnv, errorResponse, shared } from "./api/http";
 import { membersHandler, membersRoute } from "./api/members";
 import { openapiHandler, openapiRoute } from "./api/openapi";
 import { proposalHandler, proposalHook, proposalRoute, proposalsHandler, proposalsRoute } from "./api/proposals";
+import { REFERENCE_PATH, REFERENCE_REDIRECTS, referenceHandler, referenceRedirect } from "./api/reference";
 import { statusHandler, statusRoute } from "./api/status";
 import { ingestDocuments } from "./documents/ingest";
 import { handleWebhook, WEBHOOK_PATH } from "./documents/webhook";
@@ -36,6 +37,8 @@ app.openapi(contractsRoute, contractsHandler);
 app.openapi(bodiesRoute, bodiesHandler);
 app.openapi(statusRoute, statusHandler);
 app.openapi(openapiRoute, openapiHandler);
+app.get(REFERENCE_PATH, referenceHandler);
+for (const path of REFERENCE_REDIRECTS) app.get(path, referenceRedirect);
 app.notFound(() => errorResponse("not_found"));
 app.onError((error) => {
 	// No upstream details in the response; the log has them.
