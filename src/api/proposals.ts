@@ -15,7 +15,7 @@
 // Aragon app URL}). The list carries summaries only;
 // the detail route adds description (sanitized HTML, as stored), actions
 // (decoded with the vendored ABIs; raw when unknown) and, once archived, the
-// proposal's activities. The list is in creation order (the ProposalCreated
+// proposal's activities. A legacy detail also carries markdown and authors. The list is in creation order (the ProposalCreated
 // log's block and log index). Empty values are omitted. Legacy Snapshot records (#21,
 // src/api/legacy.ts) are appended to the list after the on-chain ones and
 // served on their `-L` slugs; they have source "snapshot", links {snapshot},
@@ -128,6 +128,8 @@ export const proposalDetailResponse = z
 		"@context": z.literal(CONTEXT),
 		...proposalFields,
 		description: z.string().optional().openapi({ description: "Sanitized HTML; for a legacy proposal its Markdown text, HTML-escaped, as paragraphs with <br> line breaks; omitted when there is none." }),
+		markdown: z.string().optional().openapi({ description: "Legacy proposals only: the proposal's text in Markdown, exactly as its author signed it on Snapshot." }),
+		authors: z.array(z.string()).optional().openapi({ description: "Legacy proposals only: the authors the proposal's text names, when it names them. Snapshot records only the wallet that submitted it." }),
 		actions: z.array(actionSchema),
 		activities: z.array(activitySchema).optional().openapi({ description: "Archived proposals only: every creation, vote or approval, and execution, in block and log order." }),
 	})

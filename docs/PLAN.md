@@ -216,10 +216,11 @@ Admin proposals have no description and are always derived. Legacy Snapshot prop
 
 ### Snapshot
 
-The retired space (16 proposals, 101 votes) is static data and is served as such. A local script, `scripts/export-snapshot.ts`, is run once against Snapshot's API; its output, `data/snapshot.json`, is committed and bundled with the Worker. Nothing is entered by hand and nothing is stored in D1.
+The retired space (16 proposals, 101 votes) is static data and is served as such. A local script, `scripts/export-snapshot.ts`, is run once against Snapshot's API; its output, `data/snapshot.json`, is committed and bundled with the Worker and never edited by hand. Nothing is stored in D1.
 
 - The API appends these records to the proposals and activity documents and serves them on the proposal detail route.
 - Slugs are the proposal's number in creation order with `-L` for legacy: `1-L` … `16-L`.
+- The detail route serves each proposal's text as `markdown`, exactly as signed, for the site to render. Snapshot records only the wallet that submitted a proposal; two proposals (14-L and 15-L) name their authors in an "Authors:" line of the text, and those names are served as `authors`. They are the one hand-entered data, in `data/snapshot-authors.json`, keyed by Snapshot proposal id.
 - `status` is Snapshot's final `state`; each record links to its Snapshot page and is labelled "Legacy (Snapshot)" on the site.
 - Each proposal and each vote on Snapshot is a message signed by the author's or voter's wallet, which Snapshot pins to IPFS. The export keeps each one's CID: a proposal's `contentURI` is `ipfs://<CID>` and each vote carries `ipfs`, so anyone can fetch the signed message and check the signature. Voting power was read from token balances at the proposal's snapshot block (an Ethereum block), served as `snapshotBlock`. Signing costs no gas, so there is no transaction or log index to point to.
 
@@ -286,7 +287,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
   - daoURI: `homepage` (the site);
   - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`;
   - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
-  - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description`, `actions` (decoded with the vendored ABIs; raw when unknown) and, once archived, `activities`;
+  - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description`, `actions` (decoded with the vendored ABIs; raw when unknown), once archived `activities`, and for a legacy proposal `markdown` and `authors`;
   - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`, and for a legacy vote `ipfs`.
 - **Compliance schemas.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. The test suite that ran every list route's output through them was removed with the agent-added CI (PR #36), and the checking code only that suite used was removed after it; the schemas stay as the written record of the standard's fields. Automated checks wait until CI/CD is designed.
 

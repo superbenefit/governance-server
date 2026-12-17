@@ -559,6 +559,17 @@
             "type": "string",
             "description": "Sanitized HTML; for a legacy proposal its Markdown text, HTML-escaped, as paragraphs with <br> line breaks; omitted when there is none."
           },
+          "markdown": {
+            "type": "string",
+            "description": "Legacy proposals only: the proposal's text in Markdown, exactly as its author signed it on Snapshot."
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Legacy proposals only: the authors the proposal's text names, when it names them. Snapshot records only the wallet that submitted it."
+          },
           "actions": {
             "type": "array",
             "items": {
