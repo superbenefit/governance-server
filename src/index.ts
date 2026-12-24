@@ -1,5 +1,6 @@
 // Worker entry point (docs/PLAN.md §6): the read-only API, the governance
-// repository's webhook, and the cron: the chain sync and the documents check.
+// repository's webhook, and the cron: the chain sync, the documents check and
+// the cells.
 
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
@@ -17,7 +18,7 @@ import { openapiHandler, openapiRoute } from "./api/openapi";
 import { proposalHandler, proposalHook, proposalRoute, proposalsHandler, proposalsRoute } from "./api/proposals";
 import { REFERENCE_PATH, REFERENCE_REDIRECTS, referenceHandler, referenceRedirect } from "./api/reference";
 import { statusHandler, statusRoute } from "./api/status";
-import { ingestDocuments } from "./documents/ingest";
+import { refresh } from "./cells/refresh";
 import { handleWebhook, WEBHOOK_PATH } from "./documents/webhook";
 import { sync } from "./sync/sync";
 
@@ -70,11 +71,12 @@ export default {
 		return Promise.resolve(app.fetch(request, env, ctx));
 	},
 
-	// §4: each cron tick runs one sync() and, alongside it, one documents
-	// check, the fallback for a missed webhook delivery. They write different
-	// sync_state columns. Neither throws; each records its failures in
-	// sync_state and its log line.
+	// §4: each cron tick runs one sync(), then one refresh(): the documents
+	// check, which is the fallback for a missed webhook delivery, and the
+	// cells, whose list starts from the members sync() stored. Neither throws;
+	// each records its failures in D1 and its log lines.
 	async scheduled(_controller, env, ctx): Promise<void> {
-		await Promise.all([sync(env), ingestDocuments(env, { purge: (tags) => ctx.cache?.purge({ tags }) ?? Promise.resolve() })]);
+		await sync(env);
+		await refresh(env, { purge: (tags) => ctx.cache?.purge({ tags }) ?? Promise.resolve() });
 	},
 } satisfies ExportedHandler<Env>;

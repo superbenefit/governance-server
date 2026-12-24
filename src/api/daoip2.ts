@@ -57,6 +57,14 @@ export const daoDocument = z.looseObject({
 	contractsURI: uri.optional(),
 });
 
+/** The daoURI document of an entity that is not a DAO, whose `type` is then another word, such as "Entity". Only the fields the server reads from a cell's own document. */
+export const entityDocument = z.looseObject({
+	"@context": text,
+	type: text,
+	name: text,
+	description: z.string().optional(),
+});
+
 /** The Members JSON-LD Schema. */
 export const membersDocument = z.looseObject({
 	"@context": z.literal(CONTEXT),

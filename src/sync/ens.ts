@@ -1,5 +1,5 @@
-// ENS primary names for member addresses (docs/PLAN.md §4 Sync step 6, §5
-// `names`).
+// ENS primary names for the addresses of members, cells and cells' members
+// (docs/PLAN.md §4 Sync step 6 and Cells, §5 `names`).
 //
 // Names are read with viem's `getEnsName`, which calls the ENS Universal
 // Resolver with `eth_call`. Every request goes through the RpcClient (the
@@ -9,8 +9,8 @@
 // contract chose. Such a revert, like any other revert, counts as "no
 // primary name".
 //
-// Each run looks up at most ENS_MAX_PER_RUN addresses: member addresses with
-// no `names` row first (in address order), then those whose row is at least
+// Each run looks up at most ENS_MAX_PER_RUN addresses: addresses with no
+// `names` row first (in address order), then those whose row is at least
 // ENS_REFRESH_SECONDS old (oldest first). Every lookup that answers is
 // stored, including "no name" (`ens` NULL), with `resolved_at` set, so it is
 // not looked up again for 7 days. A lookup that fails without an answer (no
@@ -18,7 +18,7 @@
 
 import { BaseError, ContractFunctionRevertedError, type Hex, createPublicClient, custom } from "viem";
 import { mainnet } from "viem/chains";
-import { getEnsName } from "viem/ens";
+import { getEnsName, getEnsText, normalize } from "viem/ens";
 import { z } from "zod";
 import { errorMessage } from "./fetch";
 import { RpcError, type RpcClient } from "./rpc";
@@ -88,7 +88,7 @@ export interface ResolveNamesOptions {
 }
 
 /**
- * The member addresses due for a lookup at `now`, at most `limit`: those
+ * The addresses due for a lookup at `now`, at most `limit`: those
  * with no `names` row first, in address order, then those resolved at least
  * ENS_REFRESH_SECONDS ago, oldest first.
  */
@@ -96,7 +96,7 @@ export async function dueAddresses(db: D1Database, now: number, limit: number): 
 	const { results } = await db
 		.prepare(
 			`SELECT m.address AS address
-			FROM (SELECT DISTINCT address FROM members) AS m
+			FROM (SELECT address FROM members UNION SELECT account FROM cells UNION SELECT address FROM cell_members) AS m
 			LEFT JOIN names AS n ON n.address = m.address
 			WHERE n.address IS NULL OR n.resolved_at <= ?1
 			ORDER BY n.resolved_at IS NOT NULL, n.resolved_at, m.address
@@ -123,8 +123,19 @@ export async function lookupName(client: EnsClient, address: Hex): Promise<strin
 	}
 }
 
+/** A text record of an ENS name: its value, null when it is not set, or throws when no provider answered. */
+export async function lookupText(client: EnsClient, name: string, key: string): Promise<string | null> {
+	try {
+		const value = await getEnsText(client, { name: normalize(name), key });
+		return value === null || value === "" ? null : value;
+	} catch (error) {
+		if (isContractRevert(error)) return null;
+		throw error;
+	}
+}
+
 /**
- * Resolves the due member addresses (§4 Sync step 6) and stores each answer
+ * Resolves the due addresses (§4 Sync step 6) and stores each answer
  * in `names` with `resolved_at = now`, in one batch. Throws only for a D1
  * error.
  */
