@@ -58,7 +58,7 @@ The site reads the server through Astro **live collections**: one loader module 
                      /api/v1/documents
 ```
 
-Two Workers, one D1 database, one Cron Trigger. No KV, R2, Queues, Durable Objects or Workflows. Two secrets, both on the server: the governance repository webhook's secret and the site's deploy hook URL.
+Two Workers, one D1 database, one Cron Trigger. No KV, R2, Queues, Durable Objects or Workflows. Two required secrets, both on the server: the governance repository webhook's secret and the site's deploy hook URL. Two optional ones do the same for the cells' own repositories (§4 Cells).
 
 The **API is the contract** between the two. The site never reads D1 or the chain.
 
@@ -66,7 +66,7 @@ The **API is the contract** between the two. The site never reads D1 or the chai
 
 **Why a plain cron and not Workflows:** a normal run is a handful of outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next run is the retry, so durable steps would add a primitive without removing any code.
 
-**Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, `"workers_dev": false` with `"preview_urls": true` (the API is reached only through its route, whose zone rules don't cover a workers.dev address; preview versions keep their URLs), plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document), `SITE_URL` and `GOVERNANCE_REPO` (`superbenefit/governance`), and `"secrets": { "required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"] }`, so a deploy fails while either secret is missing. The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
+**Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, `"workers_dev": false` with `"preview_urls": true` (the API is reached only through its route, whose zone rules don't cover a workers.dev address; preview versions keep their URLs), plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document), `SITE_URL` and `GOVERNANCE_REPO` (`superbenefit/governance`), and `"secrets": { "required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"] }`, so a deploy fails while either secret is missing (`CELL_WEBHOOK_SECRET` and `CELL_DEPLOY_HOOKS` are optional, so they are typed in `src/env.d.ts` instead). The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
 
 ---
 
@@ -220,13 +220,20 @@ Admin proposals have no description and are always derived. Legacy Snapshot prop
 A cell is a member of the DAO that is itself a group (R9). Cells come from two places, and one cell is one account:
 
 - **Detected:** the current signers of Operational Governance (the installed plugin whose slug is `CELL`), from the synced `members`. Nothing has to be done for a cell to be listed.
-- **Cell files:** `cells/<slug>.md` in the governance repository, whose front matter is defined once, in `src/cells/schema.ts`: `title`, `description`, `account` (CAIP-10, checksummed), `members.source`, `members.cells`, `hosting` (`hosted` or `self`), `daoURI` for a self-hosted cell, `website`, `avatar`, `issue`. The Markdown after it is a longer description. Unknown keys are refused.
+- **Cell files:** `cells/<slug>.md` in the governance repository, whose front matter is defined once, in `src/cells/schema.ts`: `title`, `description`, `account` (CAIP-10, checksummed), `members.source`, `members.cells`, `hosting` (`hosted` or `self`), `daoURI` for a self-hosted cell, `repo`, `website`, `avatar`, `issue`. The Markdown after it is a longer description. Unknown keys are refused.
 
 **Loading files.** The files are in the archive `ingestDocuments()` already downloads, and are stored before the documents and apart from them (`src/cells/files.ts`), so a wrong cell file can't hold up the documents and a wrong document can't hold up the cells. Files are read one by one. One that is not valid, or uses a slug or account another cell has, keeps its last good version, and its error is stored in `cell_repositories.file_errors`. A change to any cell marks the site's build as due, because its Cells page is cached until then.
 
 **Reading members.** `syncCells()` (`src/cells/sync.ts`) runs after the files are loaded, and after `sync()` on the cron. For every cell's account, at one finalized block, it calls `getOwners()` and `getThreshold()`: a Safe's owners are the cell's members. An account that does not answer as a Safe has no member list and still needs setting up. It also reads the `daoURI` text record of the account's ENS name (DAOIP-6), and the name and description in a self-hosted cell's own document. An account that can't be read keeps its last good read and records the error.
 
 **Cells in cells.** A cell's members can be cells: an owner whose address is another cell's account, or a slug the file lists under `members.cells` when the membership is not on chain. A cell can be a member of any number of cells. Only direct members are listed, so a loop does no harm.
+
+**A cell's own repository.** A cell file in the DAO's governance repository can name the cell's own governance repository (`repo`). `ingestCellRepositories()` (`src/cells/repositories.ts`) then loads that repository's `main` the same way, as the second step of `refresh()`:
+
+- its documents: `index.md` and every Markdown file in its folders, except `cells/`, `readme.md` notes and hidden folders, kept apart from the DAO's in `cell_documents` and replaced as one set. They need front matter with a `title`, like the DAO's;
+- its own cell files, `cells/<slug>.md`, for the cells it is made of. They can't name a repository, so only the DAO's repository decides what the server reads, and they can't use a slug or account that another repository's cell has.
+
+The repository's webhook goes to the same address with a secret of its own, `CELL_WEBHOOK_SECRET`. A delivery signed with it can only make the server load `main` of a repository a cell file already names. When the documents change, or any cell or its members do, the cell's site is asked to rebuild through its deploy hook in `CELL_DEPLOY_HOOKS` (a JSON object of cell slug to URL). Both are optional secrets: without them the cron still loads the repository, and no site is called.
 
 **Other member sources** (Splits, Hats, badges) are added as readers beside `src/cells/safe.ts`, each with its value of `members.source`, when a cell needs one.
 
@@ -257,7 +264,8 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 | `metadata` | `cid`, `json` (null when undecodable), `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
 | `cells` | `slug`, `repo` (the repository the file is in), `account`, `frontmatter` (JSON), `body` (Markdown); one row per cell file |
-| `cell_repositories` | `repo`, `file_errors` (JSON: the cell files that were not accepted) |
+| `cell_repositories` | `repo`, `file_errors` (JSON: the cell files that were not accepted); for a cell's own repository also `cell`, `commit_sha`, `documents_hash`, `checked_at`, `error`, `site_build_pending` |
+| `cell_documents` | `repo`, then the columns of `documents`; replaced as one set per repository |
 | `cell_accounts` | `account`, `is_safe`, `threshold`, `block`, `read_at`, `dao_uri` (the ENS text record), `document` (JSON: a self-hosted cell's name and description), `error`; one row per cell account |
 | `cell_members` | `account`, `address` (a Safe's owners) |
 | `documents` | `path` (in the governance repository), `title`, `description`, `frontmatter` (JSON), `body` (Markdown); replaced as one set (§4 Documents) |
@@ -340,9 +348,9 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 **Documents:** `/api/v1/documents` and `/api/v1/governance.md` responses carry `Cache-Tag: documents`, which a load that changes the set purges before it asks the site to rebuild.
 
-**Security:** the API is `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; a request with a query string gets a 400, since no route takes one and each distinct query string would otherwise miss the cache and read D1; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials, from Hono's `cors()`, whose preflight answer allows GET and HEAD only; the standard security headers from Hono's `secureHeaders()`, with `Cross-Origin-Resource-Policy: cross-origin` since other sites may read the API; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, and its only upstream call is the archive download, after the response.
+**Security:** the API is `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; a request with a query string gets a 400, since no route takes one and each distinct query string would otherwise miss the cache and read D1; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials, from Hono's `cors()`, whose preflight answer allows GET and HEAD only; the standard security headers from Hono's `secureHeaders()`, with `Cross-Origin-Resource-Policy: cross-origin` since other sites may read the API; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, or with `CELL_WEBHOOK_SECRET` from a cell's own repository, and makes its upstream calls after the response.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `sync`, `refresh`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `repositories`, `sync`, `refresh`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
 
 ---
 
@@ -387,6 +395,7 @@ The site as built is described in `superbenefit/governance-site/.docs/ARCHITECTU
 | Webhook delivery missed, or GitHub down | The documents stay as they are; the next cron tick loads `main`. The error is shown on `/api/v1/status`. |
 | Deploy hook fails | The documents are stored; the request stays pending and the next load (push or cron) asks again. |
 | A cell file is not valid | That cell keeps its last good version, or is not listed as set up if it has none. Other cells and the documents are not affected. |
+| A cell's own repository can't be loaded, or one of its documents is not valid | That repository's last good set stays, with the error on `/api/v1/status`. Nothing else is affected. |
 | A cell's account can't be read | That cell keeps the members last read, with the error beside them. |
 
 Failures are diagnosed from Workers Logs; each run logs one structured summary line.
