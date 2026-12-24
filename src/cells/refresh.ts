@@ -3,11 +3,14 @@
 // cell files, load the repositories those cells name, read the cells' accounts
 // from Ethereum, then ask each site to rebuild if what it shows changed. No
 // step throws, and each records its own failures.
+//
+// load() is all of it but the last step, for the first load
+// (src/first-load.ts), which asks the sites only once everything is loaded.
 
 import { requestSiteBuilds } from "../documents/builds";
-import { type IngestOptions, ingestDocuments } from "../documents/ingest";
-import { CELLS_CACHE_TAG, ingestCellRepositories } from "./repositories";
-import { syncCells } from "./sync";
+import { type DocumentsSummary, type IngestOptions, ingestDocuments } from "../documents/ingest";
+import { CELLS_CACHE_TAG, type CellRepositoriesSummary, ingestCellRepositories } from "./repositories";
+import { type CellsSummary, syncCells } from "./sync";
 
 export interface RefreshOptions extends IngestOptions {
 	/** The cell repository a webhook delivery came from: the DAO's own repository and the other cells' are then left alone. */
@@ -46,17 +49,30 @@ async function markSites(db: D1Database): Promise<void> {
 		.catch(() => {});
 }
 
+/** What each step of a load reported. `documents` is null when only one cell's repository was loaded. */
+export interface LoadSummary {
+	documents: DocumentsSummary | null;
+	repositories: CellRepositoriesSummary;
+	cells: CellsSummary;
+}
+
 export async function refresh(env: Env, options: RefreshOptions = {}): Promise<void> {
+	await load(env, options);
+	await requestSiteBuilds(env, options);
+}
+
+/** Loads the documents and the cells, and marks the builds that are due. */
+export async function load(env: Env, options: RefreshOptions = {}): Promise<LoadSummary> {
 	const { cellRepo, ...rest } = options;
 	const before = await cellsState(env.DB);
-	if (cellRepo === undefined) await ingestDocuments(env, rest);
-	await ingestCellRepositories(env, { ...rest, only: cellRepo });
-	await syncCells(env, rest);
+	const documents = cellRepo === undefined ? await ingestDocuments(env, rest) : null;
+	const repositories = await ingestCellRepositories(env, { ...rest, only: cellRepo });
+	const cells = await syncCells(env, rest);
 	const after = await cellsState(env.DB);
 	if (before !== null && after !== null && after !== before) {
 		await markSites(env.DB);
 		// The builds read /api/v1/cells next, so drop the cached copies first.
 		await options.purge?.([CELLS_CACHE_TAG]).catch(() => {});
 	}
-	await requestSiteBuilds(env, rest);
+	return { documents, repositories, cells };
 }

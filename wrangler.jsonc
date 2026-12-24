@@ -23,6 +23,15 @@
 	"triggers": {
 		"crons": ["0 */12 * * *"]
 	},
+	// The first load, a Workflow started by hand after a release that adds
+	// tables or sources (docs/PLAN.md §4 First load). Its name is unique in the
+	// account.
+	"exports": {
+		"FirstLoad": {
+			"type": "workflow",
+			"name": "governance-first-load"
+		}
+	},
 	// Workers Cache, shared across versions so a deploy keeps the stale
 	// copies that stale-if-error serves (docs/PLAN.md §2, §8).
 	"cache": {

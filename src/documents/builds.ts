@@ -4,7 +4,8 @@
 // documents, or any change to the cells and their members, marks its build as
 // pending; the mark is cleared once the site's Workers Builds deploy hook
 // accepts the request, so a failed request is made again by the next run.
-// Never throws; emits one log line when a build was due.
+// Never throws; returns what it asked, and emits one log line when a build was
+// due.
 
 import { type FetchFn, boundedFetch, errorMessage } from "../sync/fetch";
 
@@ -38,7 +39,15 @@ function cellHooks(value: string | undefined): Record<string, unknown> {
 	return parsed as Record<string, unknown>;
 }
 
-export async function requestSiteBuilds(env: BuildsEnv, options: BuildsOptions = {}): Promise<void> {
+export interface BuildsSummary {
+	/** The sites that were asked to rebuild: "governance site", or a cell's slug. */
+	requested: string[];
+	/** The sites whose deploy hook did not accept the request. */
+	failed: string[];
+	error: string | null;
+}
+
+export async function requestSiteBuilds(env: BuildsEnv, options: BuildsOptions = {}): Promise<BuildsSummary> {
 	const log = options.log ?? ((line: string) => console.log(line));
 	const doFetch: FetchFn = options.fetch ?? ((input, init) => fetch(input, init));
 	const db = env.DB;
@@ -49,7 +58,7 @@ export async function requestSiteBuilds(env: BuildsEnv, options: BuildsOptions =
 		const state = await db.prepare("SELECT site_build_pending FROM sync_state LIMIT 1").first<{ site_build_pending: number }>();
 		if (state?.site_build_pending === 1) {
 			if (await requestBuild(env.SITE_DEPLOY_HOOK, doFetch)) {
-				await db.prepare("UPDATE sync_state SET site_build_pending = 0").run();
+				await db.prepare("UPDATE sync_state SET site_build_pending = 0, documents_error = NULLIF(documents_error, ?1)").bind(HOOK_ERROR).run();
 				requested.push("governance site");
 			} else {
 				await db.prepare("UPDATE sync_state SET documents_error = COALESCE(documents_error, ?1)").bind(HOOK_ERROR).run();
@@ -69,7 +78,7 @@ export async function requestSiteBuilds(env: BuildsEnv, options: BuildsOptions =
 				const hook = hooks[cell];
 				// A cell with no hook has no site to rebuild.
 				if (typeof hook !== "string" || (await requestBuild(hook, doFetch))) {
-					await db.prepare("UPDATE cell_repositories SET site_build_pending = 0 WHERE repo = ?1").bind(repo).run();
+					await db.prepare("UPDATE cell_repositories SET site_build_pending = 0, error = NULLIF(error, ?2) WHERE repo = ?1").bind(repo, HOOK_ERROR).run();
 					if (typeof hook === "string") requested.push(cell);
 				} else {
 					await db.prepare("UPDATE cell_repositories SET error = COALESCE(error, ?2) WHERE repo = ?1").bind(repo, HOOK_ERROR).run();
@@ -81,4 +90,5 @@ export async function requestSiteBuilds(env: BuildsEnv, options: BuildsOptions =
 		error = errorMessage(caught);
 	}
 	if (requested.length > 0 || failed.length > 0 || error !== null) log(JSON.stringify({ event: "site_builds", requested, failed, error }));
+	return { requested, failed, error };
 }

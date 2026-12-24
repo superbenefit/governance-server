@@ -1,6 +1,6 @@
 // Worker entry point (docs/PLAN.md §6): the read-only API, the governance
-// repository's webhook, and the cron: the chain sync, the documents check and
-// the cells.
+// repository's webhook, the cron (the chain sync, the documents check and the
+// cells), and the Workflow that does the same once, on demand.
 
 import { app } from "./api/app";
 import { refresh } from "./cells/refresh";
@@ -8,6 +8,7 @@ import { handleWebhook, WEBHOOK_PATH } from "./documents/webhook";
 import { sync } from "./sync/sync";
 
 export { app };
+export { FirstLoad } from "./first-load";
 
 export default {
 	fetch(request, env, ctx): Promise<Response> {

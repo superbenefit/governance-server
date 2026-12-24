@@ -58,15 +58,15 @@ The site reads the server through Astro **live collections**: one loader module 
                      /api/v1/documents
 ```
 
-Two Workers, one D1 database, one Cron Trigger. No KV, R2, Queues, Durable Objects or Workflows. Two required secrets, both on the server: the governance repository webhook's secret and the site's deploy hook URL. Two optional ones do the same for the cells' own repositories (§4 Cells).
+Two Workers, one D1 database, one Cron Trigger, and one Workflow, which runs only when someone starts it (§4 First load). No KV, R2, Queues or Durable Objects. Two required secrets, both on the server: the governance repository webhook's secret and the site's deploy hook URL. Two optional ones do the same for the cells' own repositories (§4 Cells).
 
 The **API is the contract** between the two. The site never reads D1 or the chain.
 
 **The server is a DAO API.** It is structured the way DAOIP-2 / ERC-4824 describes a DAO: one entry document, the **daoURI**, that links to five resources: **members**, **proposals**, **activity log**, **contracts** and **governance**. The tables (§5), the API routes (§6) and the site's collections (§7) all follow those five resources. Everything SuperBenefit needs beyond the standard (bodies, voting power, outcomes, evidence) is carried as extra fields on the standard documents, which DAOIP-2 allows.
 
-**Why a plain cron and not Workflows:** a normal run is a handful of outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next run is the retry, so durable steps would add a primitive without removing any code.
+**Why a plain cron and not Workflows:** a normal run is a handful of outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next run is the retry, so durable steps would add a primitive without removing any code. The first load is a Workflow for another reason: a cron can't be run on demand, and a Workflow can, by someone signed in to the Cloudflare account, with no route added to the public API.
 
-**Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, `"workers_dev": false` with `"preview_urls": true` (the API is reached only through its route, whose zone rules don't cover a workers.dev address; preview versions keep their URLs), plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document), `SITE_URL` and `GOVERNANCE_REPO` (`superbenefit/governance`), and `"secrets": { "required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"] }`, so a deploy fails while either secret is missing (`CELL_WEBHOOK_SECRET` and `CELL_DEPLOY_HOOKS` are optional, so they are typed in `src/env.d.ts` instead). The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
+**Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, the Workflow `governance-first-load` under `exports`, `"workers_dev": false` with `"preview_urls": true` (the API is reached only through its route, whose zone rules don't cover a workers.dev address; preview versions keep their URLs), plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document), `SITE_URL` and `GOVERNANCE_REPO` (`superbenefit/governance`), and `"secrets": { "required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"] }`, so a deploy fails while either secret is missing (`CELL_WEBHOOK_SECRET` and `CELL_DEPLOY_HOOKS` are optional, so they are typed in `src/env.d.ts` instead). The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
 
 ---
 
@@ -239,6 +239,19 @@ The repository's webhook goes to the same address with a secret of its own, `CEL
 
 **Other member sources** (Splits, Hats, badges) are added as readers beside `src/cells/safe.ts`, each with its value of `members.source`, when a cell needs one.
 
+### First load
+
+New tables are empty until something fills them, and the scheduled check is a poor way to do it: it runs up to 12 hours later, and a source that doesn't answer waits another 12. So a release that adds tables or sources has a step of its own, the Workflow `governance-first-load` (`src/first-load.ts`), started by hand once the migrations are applied and the code that loads the data is deployed.
+
+- **It runs the server's own load:** `sync()`, then the documents, the cells' repositories and the cells' accounts, as on the cron.
+- **It retries by itself:** a run in which any source could not be read is tried again, up to 5 times over about 5 minutes. Each try keeps what it read. If something is still missing, the Workflow ends with an error that names it, and it can be started again.
+- **The sites come last:** once everything is loaded it waits a minute, so that the API's cached answers (`max-age=60`) are gone, then asks the sites that are due to rebuild.
+- **It ends with the row counts** of what is stored and any cell file that was refused.
+
+Only someone signed in to the Cloudflare account can start it: with Wrangler, in the dashboard or through Cloudflare's API. Running it again when the tables are full changes nothing and asks for no rebuild. The README has the release steps.
+
+A push that arrives before a migration is applied fails, because its tables don't exist, and GitHub doesn't send it again. The first load reads `main` of every repository, so it picks up what that push would have loaded.
+
 ### Snapshot
 
 The retired space (16 proposals, 101 votes) is static data and is served as such. A local script, `scripts/export-snapshot.ts`, is run once against Snapshot's API; its output, `data/snapshot.json`, is committed and bundled with the Worker and never edited by hand. Nothing is stored in D1.
@@ -361,7 +374,7 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 **Security:** the API is `GET`/`HEAD` only; the only parameters are a proposal's and a cell's slug, pattern-matched; a request with a query string gets a 400, since no route takes one and each distinct query string would otherwise miss the cache and read D1; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials, from Hono's `cors()`, whose preflight answer allows GET and HEAD only; the standard security headers from Hono's `secureHeaders()`, with `Cross-Origin-Resource-Policy: cross-origin` since other sites may read the API; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, or with `CELL_WEBHOOK_SECRET` from a cell's own repository, and makes its upstream calls after the response.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies`, `cells`, `documents` and `status`; `app.ts` registers them; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `repositories`, `sync`, `refresh`, and `check` for the script), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`, `scripts/check-cell.mjs`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/first-load.ts` (the Workflow), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies`, `cells`, `documents` and `status`; `app.ts` registers them; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `repositories`, `sync`, `refresh`, and `check` for the script), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`, `scripts/check-cell.mjs`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
 
 ---
 
@@ -404,6 +417,8 @@ The site as built is described in `superbenefit/governance-site/.docs/ARCHITECTU
 | Server or D1 down | The site's cached pages keep serving; on a page miss, the server's Workers Cache returns its last API responses for up to a day (`stale-if-error`), across deploys. A route never requested before has nothing to fall back on and shows "data unavailable". Agreements and policies are prerendered; a site build that cannot read them fails and leaves the live site as it was. |
 | Unknown plugin or build | Listed on `/api/v1/status`; supported by adding its ABI and redeploying. |
 | Webhook delivery missed, or GitHub down | The documents stay as they are; the next cron tick loads `main`. The error is shown on `/api/v1/status`. |
+| A push arrives before the migration its code needs | Nothing is loaded, and the error is shown on `/api/v1/status`. The first load, run after the migration, loads it. |
+| A source is down during the first load | What could be read is stored, and the Workflow tries again. After its last try it ends with an error that names what is missing, and the sites are not asked to rebuild by it. |
 | Deploy hook fails | The documents are stored; the request stays pending and the next load (push or cron) asks again. |
 | A cell file is not valid | That cell keeps its last good version, or is not listed as set up if it has none. Other cells and the documents are not affected. |
 | A cell's own repository can't be loaded, or one of its documents is not valid | That repository's last good set stays, with the error on `/api/v1/status`. Nothing else is affected. |

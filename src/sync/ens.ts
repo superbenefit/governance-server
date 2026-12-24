@@ -150,7 +150,8 @@ export async function resolveNames(rpc: RpcClient, db: D1Database, options: Reso
 		try {
 			report.resolved.push({ address, ens: await lookupName(client, address) });
 		} catch (error) {
-			report.failed = { address, error: errorMessage(error) };
+			// viem's message also holds the whole call; its details are the provider's answer.
+			report.failed = { address, error: (error instanceof BaseError && error.details) || errorMessage(error) };
 			break;
 		}
 	}

@@ -6,7 +6,7 @@ governance-server is a Cloudflare Worker. Every 12 hours it syncs the `sb.dao.et
 
 - Node 26.15.0 (`.node-version`), npm 11.21.3 (`packageManager`)
 - TypeScript 7, Hono 5 with `@hono/zod-openapi`, zod 4, viem (RPC and ABI decoding)
-- D1 database `governance-db` (binding `DB`), one Cron Trigger (`0 */12 * * *`), Workers Cache
+- D1 database `governance-db` (binding `DB`), one Cron Trigger (`0 */12 * * *`), one Workflow (`governance-first-load`), Workers Cache
 
 ## Commands
 
@@ -26,6 +26,7 @@ npm run db:migrate:local
 | Path | Contents |
 |---|---|
 | `src/index.ts` | Entry point: `fetch` (the webhook, then the API app) and `scheduled` (calls `sync()`, then `refresh()`) |
+| `src/first-load.ts` | The Workflow that fills the tables once, on demand, after a release that adds tables or sources |
 | `src/api/` | One module per route; `app.ts` registers them, and `http.ts` holds the shared middleware, headers and error shape |
 | `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS, sanitizing |
 | `src/documents/` | Governance documents: reading the repository's source archive, `ingestDocuments()`, the sites' deploy hooks, and the GitHub webhook |
@@ -44,6 +45,7 @@ Routes are under `/api/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `
 ## Deploy and configuration
 
 - Workers Builds deploys on merge to the production branch. Don't run `wrangler deploy` or upload versions by hand.
+- A release that adds tables or sources follows the steps in `README.md`, "Releasing new tables or sources". Applying a migration and starting the first load change live data, so each needs the owner's yes.
 - Domains and routes are set by a person in the Cloudflare dashboard, not in `wrangler.jsonc`. The API is served at `https://governance.superbenefit.org/api/v1` through a Worker route `governance.superbenefit.org/api/*`; the governance site's Worker holds that hostname as its custom domain and serves every other path. `PUBLIC_URL` and `SITE_URL` are both that origin. The workers.dev address is off (`"workers_dev": false`), so that route is the only public way in; preview URLs stay on for Workers Builds previews (`"preview_urls": true`).
 - `vars` in `wrangler.jsonc` hold plain configuration only (`RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL`, `SITE_URL`, `GOVERNANCE_REPO`). List values are comma-separated, in order of preference. Secrets go in as Worker secrets, never in `vars`. The Worker has two, listed under `secrets.required` so a deploy fails without them: `GITHUB_WEBHOOK_SECRET` (the governance repository webhook's secret) and `SITE_DEPLOY_HOOK` (the governance site's Workers Builds deploy hook URL). Two more are optional and typed in `src/env.d.ts`: `CELL_WEBHOOK_SECRET` (the secret of the webhooks on cells' own repositories) and `CELL_DEPLOY_HOOKS` (a JSON object of cell slug to that cell's site's deploy hook URL).
 
@@ -52,6 +54,6 @@ Routes are under `/api/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `
 - After changing `wrangler.jsonc`, run `npm run cf-typegen` and commit `worker-configuration.d.ts`.
 - After changing a route or its schema, run `npm run openapi` and commit `openapi.json`.
 - Schema changes go in a new migration in `migrations/`.
-- Keep sync failures inside `sync()`: it records them in `sync_state.last_error` and its log line and never throws. `ingestDocuments()` does the same with `sync_state.documents_error`, and keeps the last good set of documents. `syncCells()` does it per cell with `cell_accounts.error`.
+- Keep sync failures inside `sync()`: it records them in `sync_state.last_error` and its log line and never throws. `ingestDocuments()` does the same with `sync_state.documents_error`, and keeps the last good set of documents. `syncCells()` does it per cell with `cell_accounts.error`. A new source also reports what it could not read to `missing()` in `src/first-load.ts`.
 - The cell file is defined once, in `src/cells/schema.ts`. A new place to read members from is a new reader beside `src/cells/safe.ts` with its own value of `members.source`.
 - No paid services or API keys: data comes from keyless public RPCs, IPFS gateways, GitHub's public source archives and the bundled Snapshot export.

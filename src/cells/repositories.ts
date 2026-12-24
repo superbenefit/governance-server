@@ -46,10 +46,18 @@ SELECT ?1, json_extract(value, '$.path'), json_extract(value, '$.title'), json_e
 	json(json_extract(value, '$.frontmatter')), json_extract(value, '$.body')
 FROM json_each(?2)`;
 
+export interface CellRepositoriesSummary {
+	/** `<repo>: <error>` for each repository that could not be loaded. */
+	errors: string[];
+	/** The error of each cell file that was not accepted. */
+	cell_errors: string[];
+}
+
 /** Loads every cell's repository, or only `options.only`. */
-export async function ingestCellRepositories(env: Pick<Env, "DB" | "GOVERNANCE_REPO">, options: IngestOptions & { only?: string } = {}): Promise<void> {
+export async function ingestCellRepositories(env: Pick<Env, "DB" | "GOVERNANCE_REPO">, options: IngestOptions & { only?: string } = {}): Promise<CellRepositoriesSummary> {
 	const db = env.DB;
 	const log = options.log ?? ((line: string) => console.log(line));
+	const summary: CellRepositoriesSummary = { errors: [], cell_errors: [] };
 	try {
 		const repositories = await cellRepositories(db, env.GOVERNANCE_REPO);
 		// A repository no cell names any more is dropped, with everything read from it.
@@ -58,14 +66,18 @@ export async function ingestCellRepositories(env: Pick<Env, "DB" | "GOVERNANCE_R
 		await db.batch(dropped);
 		for (const repository of repositories) {
 			if (options.only !== undefined && !sameRepo(options.only, repository.repo)) continue;
-			await ingestRepository(env, repository, options, log);
+			const { error, cell_errors } = await ingestRepository(env, repository, options, log);
+			if (error !== null) summary.errors.push(`${repository.repo}: ${error}`);
+			summary.cell_errors.push(...cell_errors);
 		}
 	} catch (error) {
+		summary.errors.push(errorMessage(error));
 		log(JSON.stringify({ event: "cell_documents", outcome: "failed", error: errorMessage(error) }));
 	}
+	return summary;
 }
 
-async function ingestRepository(env: Pick<Env, "DB" | "GOVERNANCE_REPO">, { repo, cell }: CellRepository, options: IngestOptions, log: (line: string) => void): Promise<void> {
+async function ingestRepository(env: Pick<Env, "DB" | "GOVERNANCE_REPO">, { repo, cell }: CellRepository, options: IngestOptions, log: (line: string) => void): Promise<{ error: string | null; cell_errors: string[] }> {
 	const started = Date.now();
 	const now = options.now ?? (() => Math.floor(Date.now() / 1000));
 	const doFetch: FetchFn = options.fetch ?? ((input, init) => fetch(input, init));
@@ -107,4 +119,5 @@ async function ingestRepository(env: Pick<Env, "DB" | "GOVERNANCE_REPO">, { repo
 	}
 	summary.duration_ms = Date.now() - started;
 	log(JSON.stringify(summary));
+	return summary;
 }
