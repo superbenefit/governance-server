@@ -2,7 +2,7 @@
 // Serving). Run with `npm run openapi` and commit the result; CI runs it
 // again and fails when the committed file differs.
 //
-// The document comes from the route schemas themselves: the Worker's app is
+// The document comes from the route schemas themselves: the API's app is
 // bundled for Node with esbuild, loaded, and asked for its document, which is
 // written with the same serialization the Worker serves.
 
@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const output = join(root, "openapi.json");
 
 const entry = `
-import { app } from "./src/index.ts";
+import { app } from "./src/api/app.ts";
 import { openapiDocument, serializeOpenapi } from "./src/api/openapi.ts";
 export const text = serializeOpenapi(openapiDocument(app));
 `;
