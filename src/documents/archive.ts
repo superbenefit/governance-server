@@ -1,5 +1,5 @@
-// Reads the governance repository's published documents out of a GitHub
-// source archive (docs/PLAN.md §4 Documents). Pure: no I/O.
+// Reads files out of a repository's GitHub source archive, and its published
+// documents out of those files (docs/PLAN.md §4 Documents). Pure: no I/O.
 //
 // GitHub's .tar.gz archives put every file under one top folder
 // (`<repo>-<ref>/`) and record the commit SHA in the pax global header, which
@@ -22,11 +22,18 @@ export interface Document {
 	body: string;
 }
 
-export interface DocumentSet {
+/** One file of an archive. */
+export interface RepositoryFile {
+	/** Path in the repository. */
+	path: string;
+	bytes: Uint8Array;
+}
+
+export interface Archive {
 	/** The commit the archive was made from. */
 	commit: string;
-	/** Sorted by path. */
-	documents: Document[];
+	/** The files that were asked for. */
+	files: RepositoryFile[];
 }
 
 /** The governance repository's DAOIP-2 governance document, served by /api/v1/governance.md. */
@@ -56,8 +63,8 @@ export function isPublished(path: string): boolean {
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
-/** Splits a Markdown file into its front matter and body. Throws DocumentError when the front matter is missing or has no title. */
-export function parseDocument(path: string, text: string): Document {
+/** Splits a Markdown file into its front matter and body. Throws DocumentError when the front matter is missing or is not a YAML mapping. */
+export function parseFrontMatter(path: string, text: string): { frontmatter: Record<string, unknown>; body: string } {
 	const source = text.replace(/^﻿/, "");
 	const match = FRONTMATTER.exec(source);
 	if (!match) throw new DocumentError(`${path}: no front matter`);
@@ -68,7 +75,12 @@ export function parseDocument(path: string, text: string): Document {
 		throw new DocumentError(`${path}: front matter is not valid YAML (${error instanceof Error ? error.message : String(error)})`);
 	}
 	if (data === null || typeof data !== "object" || Array.isArray(data)) throw new DocumentError(`${path}: front matter is not a mapping`);
-	const frontmatter = data as Record<string, unknown>;
+	return { frontmatter: data as Record<string, unknown>, body: source.slice(match[0].length) };
+}
+
+/** Reads a published document. Throws DocumentError when its front matter is not valid or has no title. */
+export function parseDocument(path: string, text: string): Document {
+	const { frontmatter, body } = parseFrontMatter(path, text);
 	const { title, description } = frontmatter;
 	if (typeof title !== "string" || title.trim() === "") throw new DocumentError(`${path}: front matter has no title`);
 	if (description !== undefined && typeof description !== "string") throw new DocumentError(`${path}: description is not text`);
@@ -77,19 +89,28 @@ export function parseDocument(path: string, text: string): Document {
 		title,
 		...(description?.trim() ? { description } : {}),
 		frontmatter: JSON.parse(JSON.stringify(frontmatter)) as Record<string, unknown>,
-		body: source.slice(match[0].length),
+		body,
 	};
+}
+
+/** A file's text. Throws DocumentError when it is not UTF-8. */
+export function decodeText(path: string, bytes: Uint8Array): string {
+	try {
+		return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+	} catch {
+		throw new DocumentError(`${path}: not UTF-8 text`);
+	}
 }
 
 const SHA = /^[0-9a-f]{40}$/;
 
 /**
- * The published documents in a GitHub .tar.gz archive. `ref` is what was
- * requested, used as the commit when it is a full SHA and the archive does
- * not record one. Throws DocumentError when the archive has no commit or no
- * documents, or a document is invalid.
+ * The files of a GitHub .tar.gz archive whose path `wanted` accepts. `ref` is
+ * what was requested, used as the commit when it is a full SHA and the archive
+ * does not record one. Throws DocumentError when the archive can't be read or
+ * has no commit.
  */
-export async function readArchive(archive: Uint8Array, ref: string): Promise<DocumentSet> {
+export async function readArchive(archive: Uint8Array, ref: string, wanted: (path: string) => boolean): Promise<Archive> {
 	let entries: ParsedTarFileItem[];
 	let prefixes: string[];
 	try {
@@ -99,9 +120,8 @@ export async function readArchive(archive: Uint8Array, ref: string): Promise<Doc
 	} catch (error) {
 		throw new DocumentError(`archive could not be read (${error instanceof Error ? error.message : String(error)})`);
 	}
-	const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
 	let commit: string | undefined;
-	const documents: Document[] = [];
+	const files: RepositoryFile[] = [];
 	for (const [index, entry] of entries.entries()) {
 		// Pax header fields are merged into attrs but are not in nanotar's type.
 		const attrs = entry.attrs as { comment?: unknown; path?: unknown } | undefined;
@@ -112,20 +132,21 @@ export async function readArchive(archive: Uint8Array, ref: string): Promise<Doc
 		const prefix = attrs?.path === undefined ? prefixes[index] : undefined;
 		const name = prefix ? `${prefix}/${entry.name}` : entry.name;
 		const path = name.split("/").slice(1).join("/");
-		if (!isPublished(path)) continue;
-		let text: string;
-		try {
-			text = decoder.decode(entry.data);
-		} catch {
-			throw new DocumentError(`${path}: not UTF-8 text`);
-		}
-		documents.push(parseDocument(path, text));
+		if (wanted(path)) files.push({ path, bytes: entry.data });
 	}
 	commit ??= SHA.test(ref) ? ref : undefined;
 	if (commit === undefined) throw new DocumentError("archive records no commit");
+	return { commit, files };
+}
+
+/**
+ * The documents among `files`, sorted by path. Throws DocumentError when a
+ * document is not valid or there is no index.md.
+ */
+export function readDocuments(files: readonly RepositoryFile[], published: (path: string) => boolean): Document[] {
+	const documents = files.filter(({ path }) => published(path)).map(({ path, bytes }) => parseDocument(path, decodeText(path, bytes)));
 	if (!documents.some((d) => d.path === "index.md")) throw new DocumentError("archive has no index.md");
-	documents.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-	return { commit, documents };
+	return documents.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /** Decompresses a .tar.gz archive. */
