@@ -58,6 +58,8 @@ export interface SyncOptions {
 	/** The code's rebuild version; defaults to REBUILD_VERSION. */
 	rebuildVersion?: number;
 	maxChunks?: number;
+	/** Most ENS lookups; defaults to ENS_MAX_PER_RUN. */
+	nameLimit?: number;
 	/** Receives the run's one log line; defaults to console.log. */
 	log?: (line: string) => void;
 }
@@ -263,7 +265,7 @@ export async function sync(env: Pick<Env, "DB" | "RPC_URLS" | "IPFS_GATEWAYS">, 
 		}
 
 		// 6. Names.
-		const names = await step("names", () => resolveNames(client, db, { now: now() }));
+		const names = await step("names", () => resolveNames(client, db, { now: now(), limit: options.nameLimit }));
 		summary.names_resolved = names.resolved.length;
 		summary.names_failed = names.failed ? `${names.failed.address}: ${names.failed.error}` : null;
 
