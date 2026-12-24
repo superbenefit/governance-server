@@ -5,7 +5,7 @@ import { DAO_CONTEXT } from "./daoip2";
 import { absolute, type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
 
-/** The standard's subsidiary URIs plus our two extensions, as paths under PUBLIC_URL. */
+/** The standard's subsidiary URIs plus our extensions, as paths under PUBLIC_URL. */
 export const DAO_URI_PATHS = {
 	membersURI: "/api/v1/members",
 	proposalsURI: "/api/v1/proposals",
@@ -15,6 +15,7 @@ export const DAO_URI_PATHS = {
 	bodiesURI: "/api/v1/bodies",
 	statusURI: "/api/v1/status",
 	documentsURI: "/api/v1/documents",
+	cellsURI: "/api/v1/cells",
 } as const;
 
 const absoluteUri = z.url();

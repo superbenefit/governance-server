@@ -290,11 +290,17 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 | `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration |
 | `GET /api/v1/documents` | extension (`documentsURI`) | `documents: [{ path, title, description, frontmatter, body }]` with the `repository` and the loaded `commit` (§4 Documents) |
 | `GET /api/v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and, once archived, its activities |
+| `GET /api/v1/cells` | extension | `cells: [...]`: every cell with its account, state, members and what it is a member of (§4 Cells) |
+| `GET /api/v1/cells/schema.json` | extension | the cell file's front matter as JSON Schema, from `src/cells/schema.ts` |
+| `GET /api/v1/cells/{slug}` | the cell's own **daoURI** | `type: "Entity"`, `name`, `description`, `membersURI`, `memberOfURI`, `documentsURI` |
+| `GET /api/v1/cells/{slug}/members` | the cell's membersURI | `type: "Entity"`, `name`, `members: [{ id }]` |
+| `GET /api/v1/cells/{slug}/member-of` | extension (`memberOfURI`) | `memberOf: [...]`: the DAO and the cells it is a member of |
+| `GET /api/v1/cells/{slug}/documents` | extension (`documentsURI`) | the documents of the cell's own repository, in the shape of `/api/v1/documents` |
 | `GET /api/v1/openapi.json` | extension | the OpenAPI document |
 
 ### Compliance rules
 
-- **Context and types** are the spec's literal strings: `"@context": "http://www.daostar.org/schemas"` on the daoURI document and `"https://www.daostar.org/schemas"` on the others; `type` values `DAO`, `proposal`, `activity`, `CallDataEVM`. The context URL does not resolve, so nothing may depend on JSON-LD expansion.
+- **Context and types** are the spec's literal strings: `"@context": "http://www.daostar.org/schemas"` on the daoURI document and `"https://www.daostar.org/schemas"` on the others; `type` values `DAO`, `proposal`, `activity`, `CallDataEVM`, and `Entity` for a cell, since DAOIP-2 asks for another value than `DAO` when the entity is not one. The context URL does not resolve, so nothing may depend on JSON-LD expansion.
 - **Ids:**
   - member and contract: CAIP-10, `eip155:1:0x…` checksummed;
   - call `from` and `to`: a plain `0x…` address, which is what the spec's `<EthereumAddress>` means there;
@@ -309,12 +315,13 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 - **Governance document:** DAOIP-2's `governanceURI` is a Markdown file "for communicating what membership means and how proposals work". It starts with the governance repository's `GOVERNANCE.md`, written for that purpose, then adds a section generated from the same data as the bodies document: each body, its settings, its members count and its permissions in plain language. Until a `GOVERNANCE.md` is loaded, the generated part stands alone under its own title and ends with links to the agreements and policies on the site (`SITE_URL`). It is the standard's human-readable counterpart to R1. Responses carry `Cache-Tag: documents`.
 - **Extensions** follow the spec's own rules, which invite them ("the choice of JSON-LD allows for easier extension"; "we encourage extensions of the Membership JSON-LD Schema"):
   - they are extra fields on the standard objects, never changes to a standard field;
-  - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI`, `statusURI` and `documentsURI` do exactly that; nothing else of ours ends in `URI`;
+  - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI`, `statusURI`, `documentsURI` and a cell's `memberOfURI` do exactly that. The one other field of ours that ends in `URI` is `daoURI`, the standard's own name for a cell's document;
   - no extension uses a name the DAOIPs define: `members`, `proposals`, `activityLog`, `governance`, `contracts` on the daoURI document (those would mean an embedded standard document), `attestationIssuersURI`, `grantPoolsURI`, `legalURI`, `taxURI`.
 - **Extension fields:**
   - daoURI: `homepage` (the site);
   - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`;
   - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
+  - cell: `slug` (a cell without a file goes by its account's lowercase address), `state` (`detected`: a signer of Operational Governance with no file; `set-up`: it has a file; `linked`: the `daoURI` record of its account's ENS name points at its document here; `self-hosted`: it hosts its own document), `source`, `threshold`, `file` (its cell file on GitHub), `repository`, `readAt`, `block`, `error`, and a member's `source` and `cell`;
   - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description` (on-chain proposals only), `actions` (decoded with the vendored ABIs; raw when unknown), once archived `activities`, and for a legacy proposal `markdown` and `authors`;
   - activity: `kind`, `option`, `weight`, `current`, `block`, `time`, `tx`, `logIndex`, and for a legacy vote `ipfs`.
 - **Compliance schemas.** There is no official validator, so the repo holds Zod schemas of the standard fields written from the spec, separate from the route schemas. The test suite that ran every list route's output through them was removed with the agent-added CI (PR #36), and the checking code only that suite used was removed after it; the schemas stay as the written record of the standard's fields. Automated checks wait until CI/CD is designed.
@@ -328,7 +335,7 @@ All were read against this design (`metagov/daostar` `DAOIPs/`, DAOIP-1 to DAOIP
 | 3 Attestations | `attestationIssuersURI`, required only of DAOs that claim DAOIP-3 | Not claimed; field absent. |
 | 4 Proposal types | `proposal-type` on proposals (`treasury/grant`, `metagov/small-change`, …) | **Used:** the Proposal Policy adopts these categories. Only DAOIP-4's own values are emitted. |
 | 5 Grants | `grantPoolsURI` | Not applicable. |
-| 6 daoURI via ENS | a `daoURI` text record | Not available (see Registration). |
+| 6 daoURI via ENS | a `daoURI` text record | Not available for the DAO (see Registration). Read for cells, whose ENS name can point at their document here. |
 | 7 EAS schema registry | schemas for DAOIP-3 attestations | Not applicable. |
 | 8 Security controls | recommended governance controls, not an API | Not applicable to the server. |
 | 9 Legal, 10 Tax | `legalURI`, `taxURI` | Not published. |
@@ -346,11 +353,13 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 **Cheap requests:** each handler is one or two D1 queries. The slug parameter is validated; responses are not re-validated at request time (they were validated when written). `openapi.json` is generated by `npm run openapi`, committed, and served as a static module; regenerate it whenever a route changes.
 
+**Cells:** responses under `/api/v1/cells` carry `Cache-Tag: cells`, purged when a cell's documents change.
+
 **Documents:** `/api/v1/documents` and `/api/v1/governance.md` responses carry `Cache-Tag: documents`, which a load that changes the set purges before it asks the site to rebuild.
 
-**Security:** the API is `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; a request with a query string gets a 400, since no route takes one and each distinct query string would otherwise miss the cache and read D1; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials, from Hono's `cors()`, whose preflight answer allows GET and HEAD only; the standard security headers from Hono's `secureHeaders()`, with `Cross-Origin-Resource-Policy: cross-origin` since other sites may read the API; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, or with `CELL_WEBHOOK_SECRET` from a cell's own repository, and makes its upstream calls after the response.
+**Security:** the API is `GET`/`HEAD` only; the only parameters are a proposal's and a cell's slug, pattern-matched; a request with a query string gets a 400, since no route takes one and each distinct query string would otherwise miss the cache and read D1; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials, from Hono's `cors()`, whose preflight answer allows GET and HEAD only; the standard security headers from Hono's `secureHeaders()`, with `Cross-Origin-Resource-Policy: cross-origin` since other sites may read the API; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, or with `CELL_WEBHOOK_SECRET` from a cell's own repository, and makes its upstream calls after the response.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `repositories`, `sync`, `refresh`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies`, `cells`, `documents` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `repositories`, `sync`, `refresh`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
 
 ---
 
