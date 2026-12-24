@@ -73,6 +73,11 @@
             "format": "uri",
             "description": "Extension: the URI of the governance documents."
           },
+          "cellsURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the URI of the DAO's cells."
+          },
           "homepage": {
             "type": "string",
             "format": "uri",
@@ -90,6 +95,7 @@
           "bodiesURI",
           "statusURI",
           "documentsURI",
+          "cellsURI",
           "homepage"
         ]
       },
@@ -176,6 +182,9 @@
               "$ref": "#/components/schemas/Membership"
             },
             "description": "Extension: one entry for each body the address belongs to."
+          },
+          "cell": {
+            "$ref": "#/components/schemas/CellRef"
           }
         },
         "required": [
@@ -232,6 +241,29 @@
           "role",
           "evidence"
         ]
+      },
+      "CellRef": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "aifs"
+          },
+          "name": {
+            "type": "string"
+          },
+          "daoURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's DAOIP-2 document."
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "daoURI"
+        ],
+        "description": "Extension: the cell this address is the account of, as in /api/v1/cells; omitted when it is not a cell."
       },
       "Proposals": {
         "type": "object",
@@ -1232,7 +1264,14 @@
             "description": "Extension: how the membership is known. safe: an owner of the cell's Safe. file: a cell that the cell's file lists."
           },
           "cell": {
-            "$ref": "#/components/schemas/CellRef"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CellRef"
+              },
+              {
+                "description": "Extension: the cell this member is; omitted when it is not a cell."
+              }
+            ]
           }
         },
         "required": [
@@ -1240,29 +1279,6 @@
           "address",
           "source"
         ]
-      },
-      "CellRef": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "example": "aifs"
-          },
-          "name": {
-            "type": "string"
-          },
-          "daoURI": {
-            "type": "string",
-            "format": "uri",
-            "description": "The cell's DAOIP-2 document."
-          }
-        },
-        "required": [
-          "slug",
-          "name",
-          "daoURI"
-        ],
-        "description": "Extension: the cell this member is; omitted when it is not a cell."
       },
       "CellMembershipOf": {
         "type": "object",
@@ -1605,6 +1621,47 @@
             },
             "description": "The state of the governance documents served at /api/v1/documents."
           },
+          "cell_repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "The repository on GitHub."
+                },
+                "cell": {
+                  "type": "string",
+                  "description": "The slug of the cell whose repository it is; omitted for the DAO's governance repository."
+                },
+                "commit": {
+                  "type": "string",
+                  "description": "Cell repositories only: the commit its documents come from; omitted before the first load."
+                },
+                "checked_at": {
+                  "type": "integer",
+                  "description": "Cell repositories only: when it was last checked, Unix seconds."
+                },
+                "error": {
+                  "type": "string",
+                  "description": "Cell repositories only: the error from the last check, or from a failed request to rebuild the cell's website; omitted when there is none."
+                },
+                "file_errors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Why each cell file that was not accepted was refused. The cell's last good file, if there is one, is still in use."
+                }
+              },
+              "required": [
+                "repository",
+                "file_errors"
+              ]
+            },
+            "description": "The repositories that cell files are read from. Errors reading a cell's account are in /api/v1/cells."
+          },
           "registration": {
             "type": "object",
             "properties": {
@@ -1634,6 +1691,7 @@
           "untyped_proposals",
           "invalid_type_declarations",
           "documents",
+          "cell_repositories",
           "registration"
         ]
       }
