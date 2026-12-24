@@ -34,7 +34,6 @@ export const documentsResponse = z
 	})
 	.openapi("Documents");
 
-export type DocumentEntry = z.infer<typeof documentSchema>;
 export type DocumentsResponse = z.infer<typeof documentsResponse>;
 
 export const documentsRoute = createRoute({
