@@ -34,6 +34,19 @@ test("a rate limit is not taken for a range that is too large", async () => {
 	expect(await chunk(world)).toMatchObject({ size: 64, provider: TWO });
 });
 
+test("a provider that is behind the finalized block is passed over, not asked for less and less", async () => {
+	const world = await smallDao();
+	// PublicNode's and Pocket's answer to a range past their newest block, 2026-12-24.
+	world.rpc = (host, method) => (host === ONE && method === "eth_getLogs" ? { error: { code: -32602, message: "block range extends beyond current head block" } } : undefined);
+	expect(await chunk(world)).toMatchObject({ size: 64, provider: TWO });
+});
+
+test("a provider that refuses even one block doesn't stop the others from being asked", async () => {
+	const world = await smallDao();
+	world.rpc = (host, method) => (host === ONE && method === "eth_getLogs" ? { error: { code: -32602, message: "range not available" } } : undefined);
+	expect((await chunk(world)).provider).toBe(TWO);
+});
+
 test("logs from outside the range asked for, or from another chain history, are refused", async () => {
 	const world = await smallDao();
 	const stray = { ...world.logs[0], blockNumber: "0x1" };
