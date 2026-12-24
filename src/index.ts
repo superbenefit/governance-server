@@ -8,6 +8,21 @@ import { etag, RETAINED_304_HEADERS } from "hono/etag";
 import { secureHeaders } from "hono/secure-headers";
 import { activityHandler, activityRoute } from "./api/activity";
 import { bodiesHandler, bodiesRoute } from "./api/bodies";
+import {
+	cellDocumentsHandler,
+	cellDocumentsRoute,
+	cellFileSchemaHandler,
+	cellFileSchemaRoute,
+	cellHandler,
+	cellHook,
+	cellMemberOfHandler,
+	cellMemberOfRoute,
+	cellMembersHandler,
+	cellMembersRoute,
+	cellRoute,
+	cellsHandler,
+	cellsRoute,
+} from "./api/cells";
 import { contractsHandler, contractsRoute } from "./api/contracts";
 import { daoHandler, daoRoute } from "./api/dao";
 import { documentsHandler, documentsRoute } from "./api/documents";
@@ -53,6 +68,13 @@ app.openapi(governanceRoute, governanceHandler);
 app.openapi(documentsRoute, documentsHandler);
 app.openapi(contractsRoute, contractsHandler);
 app.openapi(bodiesRoute, bodiesHandler);
+app.openapi(cellsRoute, cellsHandler);
+// Before /cells/{slug}, which would take "schema.json" for a malformed slug.
+app.openapi(cellFileSchemaRoute, cellFileSchemaHandler);
+app.openapi(cellRoute, cellHandler, cellHook);
+app.openapi(cellMembersRoute, cellMembersHandler, cellHook);
+app.openapi(cellMemberOfRoute, cellMemberOfHandler, cellHook);
+app.openapi(cellDocumentsRoute, cellDocumentsHandler, cellHook);
 app.openapi(statusRoute, statusHandler);
 app.openapi(openapiRoute, openapiHandler);
 app.get(REFERENCE_PATH, referenceHandler);

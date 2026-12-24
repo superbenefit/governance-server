@@ -1073,6 +1073,409 @@
         ],
         "description": "Omitted when the server does not track the condition's rules, as for a plugin's own helper condition."
       },
+      "Cells": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cell"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "cells"
+        ]
+      },
+      "Cell": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "The cell's name in this API: its file's name, or its account's lowercase address while it has no file.",
+            "example": "aifs"
+          },
+          "id": {
+            "type": "string",
+            "description": "CAIP-10 id of the cell's account, checksummed."
+          },
+          "address": {
+            "type": "string",
+            "description": "The account's checksummed address."
+          },
+          "ensName": {
+            "type": "string",
+            "description": "The account's primary ENS name; omitted when there is none."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "detected",
+              "set-up",
+              "linked",
+              "self-hosted"
+            ],
+            "description": "detected: known only as a signer of Operational Governance. set-up: it has a cell file. linked: its account's ENS name also has a daoURI record that points at its document here. self-hosted: it hosts its own document, which this server has read."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "safe"
+            ],
+            "description": "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up."
+          },
+          "threshold": {
+            "type": "integer",
+            "description": "How many of the Safe's owners must sign."
+          },
+          "file": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's file on GitHub; omitted when it has none."
+          },
+          "website": {
+            "type": "string",
+            "format": "uri"
+          },
+          "avatar": {
+            "type": "string",
+            "format": "uri"
+          },
+          "repository": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's own governance repository on GitHub."
+          },
+          "readAt": {
+            "type": "integer",
+            "description": "When the account was last read, Unix seconds; omitted before the first read."
+          },
+          "block": {
+            "type": "integer",
+            "description": "The Ethereum block it was read at."
+          },
+          "error": {
+            "type": "string",
+            "description": "The error from the last read; the rest is then from the last good one. Omitted when there is none."
+          },
+          "name": {
+            "type": "string",
+            "description": "From the cell's file or its own document; otherwise its ENS name or short address."
+          },
+          "description": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string",
+            "description": "The longer description in the cell's file, in Markdown."
+          },
+          "daoURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's DAOIP-2 document: hosted here, or its own."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CellMember"
+            },
+            "description": "Direct members only, by address."
+          },
+          "memberOf": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CellMembershipOf"
+            },
+            "description": "The DAO, when the cell signs for Operational Governance, and the cells it is a member of."
+          }
+        },
+        "required": [
+          "slug",
+          "id",
+          "address",
+          "state",
+          "name",
+          "daoURI",
+          "members",
+          "memberOf"
+        ]
+      },
+      "CellMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CAIP-10 id, checksummed.",
+            "example": "eip155:1:0x0000000000000000000000000000000000000000"
+          },
+          "address": {
+            "type": "string",
+            "description": "Extension: the checksummed address."
+          },
+          "ensName": {
+            "type": "string",
+            "description": "Extension: the primary ENS name; omitted when there is none."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "safe",
+              "file"
+            ],
+            "description": "Extension: how the membership is known. safe: an owner of the cell's Safe. file: a cell that the cell's file lists."
+          },
+          "cell": {
+            "$ref": "#/components/schemas/CellRef"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "source"
+        ]
+      },
+      "CellRef": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "aifs"
+          },
+          "name": {
+            "type": "string"
+          },
+          "daoURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's DAOIP-2 document."
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "daoURI"
+        ],
+        "description": "Extension: the cell this member is; omitted when it is not a cell."
+      },
+      "CellMembershipOf": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "DAO",
+              "Entity"
+            ],
+            "description": "DAO for SuperBenefit DAO, Entity for a cell."
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The cell's slug; omitted for the DAO."
+          },
+          "daoURI": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "type",
+          "daoURI"
+        ]
+      },
+      "CellDocument": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "http://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Entity"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "membersURI": {
+            "type": "string",
+            "format": "uri"
+          },
+          "memberOfURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the URI of what the cell is a member of."
+          },
+          "documentsURI": {
+            "type": "string",
+            "format": "uri",
+            "description": "Extension: the URI of the cell's governance documents; omitted when it has no repository of its own."
+          },
+          "about": {
+            "type": "string",
+            "description": "Extension: the longer description in the cell's file, in Markdown."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The cell's name in this API: its file's name, or its account's lowercase address while it has no file.",
+            "example": "aifs"
+          },
+          "id": {
+            "type": "string",
+            "description": "CAIP-10 id of the cell's account, checksummed."
+          },
+          "address": {
+            "type": "string",
+            "description": "The account's checksummed address."
+          },
+          "ensName": {
+            "type": "string",
+            "description": "The account's primary ENS name; omitted when there is none."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "detected",
+              "set-up",
+              "linked",
+              "self-hosted"
+            ],
+            "description": "detected: known only as a signer of Operational Governance. set-up: it has a cell file. linked: its account's ENS name also has a daoURI record that points at its document here. self-hosted: it hosts its own document, which this server has read."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "safe"
+            ],
+            "description": "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up."
+          },
+          "threshold": {
+            "type": "integer",
+            "description": "How many of the Safe's owners must sign."
+          },
+          "file": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's file on GitHub; omitted when it has none."
+          },
+          "website": {
+            "type": "string",
+            "format": "uri"
+          },
+          "avatar": {
+            "type": "string",
+            "format": "uri"
+          },
+          "repository": {
+            "type": "string",
+            "format": "uri",
+            "description": "The cell's own governance repository on GitHub."
+          },
+          "readAt": {
+            "type": "integer",
+            "description": "When the account was last read, Unix seconds; omitted before the first read."
+          },
+          "block": {
+            "type": "integer",
+            "description": "The Ethereum block it was read at."
+          },
+          "error": {
+            "type": "string",
+            "description": "The error from the last read; the rest is then from the last good one. Omitted when there is none."
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "name",
+          "membersURI",
+          "memberOfURI",
+          "slug",
+          "id",
+          "address",
+          "state"
+        ]
+      },
+      "CellMembers": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Entity"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CellMember"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "name",
+          "members"
+        ]
+      },
+      "CellMemberOf": {
+        "type": "object",
+        "properties": {
+          "@context": {
+            "type": "string",
+            "enum": [
+              "https://www.daostar.org/schemas"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Entity"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "memberOf": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CellMembershipOf"
+            }
+          }
+        },
+        "required": [
+          "@context",
+          "type",
+          "name",
+          "memberOf"
+        ]
+      },
       "StatusDocument": {
         "type": "object",
         "properties": {
@@ -2319,6 +2722,829 @@
           },
           "400": {
             "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not read its data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cells": {
+      "get": {
+        "summary": "Cells",
+        "description": "Every cell with its account, its members and the cells it belongs to. Cells are the signers of Operational Governance and the cells with a file in the governance repository.",
+        "tags": [
+          "Extensions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Extension: the cells.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cells"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not read its data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cells/schema.json": {
+      "get": {
+        "summary": "Cell file schema",
+        "description": "The JSON Schema of a cell file's front matter, generated from the schema this server reads cell files with.",
+        "tags": [
+          "Extensions"
+        ],
+        "responses": {
+          "200": {
+            "description": "The JSON Schema, Draft 2020-12.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cells/{slug}": {
+      "get": {
+        "summary": "One cell",
+        "description": "A cell's own DAOIP-2 document. A cell can point a daoURI at it.",
+        "tags": [
+          "Extensions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(?!0x[0-9a-f]{40}$)[a-z0-9]+(?:-[a-z0-9]+)*$|^0x[0-9a-f]{40}$",
+              "example": "aifs",
+              "description": "The cell's slug, as in /api/v1/cells."
+            },
+            "required": true,
+            "description": "The cell's slug, as in /api/v1/cells.",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cell's daoURI document.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cell has this slug, or the slug is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not read its data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cells/{slug}/members": {
+      "get": {
+        "summary": "A cell's members",
+        "description": "The members of one cell. A member that is itself a cell carries a link to that cell.",
+        "tags": [
+          "Extensions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(?!0x[0-9a-f]{40}$)[a-z0-9]+(?:-[a-z0-9]+)*$|^0x[0-9a-f]{40}$",
+              "example": "aifs",
+              "description": "The cell's slug, as in /api/v1/cells."
+            },
+            "required": true,
+            "description": "The cell's slug, as in /api/v1/cells.",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cell's members document.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellMembers"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cell has this slug, or the slug is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not read its data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cells/{slug}/member-of": {
+      "get": {
+        "summary": "What a cell is a member of",
+        "description": "The DAO and the cells that one cell is a member of. A cell can be a member of any number of them.",
+        "tags": [
+          "Extensions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(?!0x[0-9a-f]{40}$)[a-z0-9]+(?:-[a-z0-9]+)*$|^0x[0-9a-f]{40}$",
+              "example": "aifs",
+              "description": "The cell's slug, as in /api/v1/cells."
+            },
+            "required": true,
+            "description": "The cell's slug, as in /api/v1/cells.",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extension: what the cell is a member of.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellMemberOf"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cell has this slug, or the slug is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "The method was not GET or HEAD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from one address in a short time. Cloudflare sends this before the request reaches the API. Wait a few seconds and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not read its data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cells/{slug}/documents": {
+      "get": {
+        "summary": "A cell's governance documents",
+        "description": "The documents in a cell's own governance repository, as Markdown.",
+        "tags": [
+          "Extensions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(?!0x[0-9a-f]{40}$)[a-z0-9]+(?:-[a-z0-9]+)*$|^0x[0-9a-f]{40}$",
+              "example": "aifs",
+              "description": "The cell's slug, as in /api/v1/cells."
+            },
+            "required": true,
+            "description": "The cell's slug, as in /api/v1/cells.",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extension: the cell's governance documents.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Documents"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the request's If-None-Match holds the current ETag, so the client's copy is still good. No body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "How long a copy may be reused.",
+                  "example": "public, max-age=60, stale-if-error=86400"
+                },
+                "required": true,
+                "description": "How long a copy may be reused."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "description": "Any site may read the response.",
+                  "example": "*"
+                },
+                "required": true,
+                "description": "Any site may read the response."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed.",
+                  "example": "\"8a54aa667bf43b2d6b5c82a80c240bbbb7f0a398\""
+                },
+                "required": true,
+                "description": "A hash of the body. Send it back in If-None-Match to get a 304 when nothing has changed."
+              }
+            }
+          },
+          "400": {
+            "description": "The request had a query string. No route takes one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cell has this slug, the cell has no repository of its own, or the slug is malformed.",
             "content": {
               "application/json": {
                 "schema": {

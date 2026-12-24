@@ -22,6 +22,9 @@ All routes are GET (HEAD is answered too) and read D1 only.
 | `/api/v1/bodies` | Each governance body with its settings and permissions |
 | `/api/v1/status` | Sync health, document loading, untyped proposals and daoURI registration |
 | `/api/v1/documents` | The governance documents (agreements, policies, proposal templates, guides) from the governance repository, in Markdown |
+| `/api/v1/cells` | Every cell with its account, members and what it belongs to |
+| `/api/v1/cells/{slug}` | One cell's own DAOIP-2 document, with `/members`, `/member-of` and, for a cell with its own governance repository, `/documents` |
+| `/api/v1/cells/schema.json` | The JSON Schema of a cell file |
 | `/api/v1/openapi.json` | The OpenAPI document, generated from the route schemas |
 
 Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if-error=86400`.
