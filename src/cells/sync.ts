@@ -5,14 +5,15 @@
 // For each account, at one finalized block: the owners and threshold when it
 // is a Safe, the `daoURI` text record of its ENS name, and, for a cell that
 // hosts its own DAOIP-2 document, that document's name and description. One
-// account's failure keeps its last good read and leaves the others alone.
+// account's failure keeps its last good read and leaves the others alone, and
+// when no block can be read at all, every account records that error.
 // Like sync(), it never throws and emits exactly one log line.
 
 import { entityDocument } from "../api/daoip2";
 import { CELL_BODY_SLUG } from "../sync/dao";
 import { type EnsClient, ensClient, lookupText, resolveNames } from "../sync/ens";
 import { type FetchFn, boundedFetchText, errorMessage } from "../sync/fetch";
-import { RpcClient } from "../sync/rpc";
+import { type Pin, RpcClient } from "../sync/rpc";
 import { readSafe } from "./safe";
 import type { CellData } from "./schema";
 
@@ -54,6 +55,10 @@ LEFT JOIN names n ON n.address = a.account
 LEFT JOIN cell_accounts s ON s.account = a.account
 ORDER BY a.account`;
 
+/** Records a read's error on each account of a JSON array, and keeps what the last good read stored. */
+const RECORD_ERROR = `INSERT INTO cell_accounts (account, error) SELECT value, ?2 FROM json_each(?1) WHERE true
+ON CONFLICT(account) DO UPDATE SET error = excluded.error`;
+
 interface AccountRow {
 	account: string;
 	frontmatter: string | null;
@@ -83,6 +88,7 @@ export async function syncCells(env: Pick<Env, "DB" | "RPC_URLS">, options: Sync
 	const doFetch: FetchFn = options.fetch ?? ((input, init) => fetch(input, init));
 	const db = env.DB;
 	const summary: CellsSummary = { event: "cells", outcome: "failed", block: null, accounts: 0, safes: 0, errors: [], duration_ms: 0, error: null };
+	const recordError = (accounts: readonly string[], message: string) => db.prepare(RECORD_ERROR).bind(JSON.stringify(accounts), message).run();
 
 	try {
 		const rpc = RpcClient.fromEnv(env, { fetch: doFetch });
@@ -94,7 +100,16 @@ export async function syncCells(env: Pick<Env, "DB" | "RPC_URLS">, options: Sync
 		await db.batch([gone, goneMembers]);
 		if (rows.length > 0) {
 			const client = ensClient(rpc);
-			const pin = await rpc.pin();
+			let pin: Pin;
+			try {
+				pin = await rpc.pin();
+			} catch (error) {
+				await recordError(
+					rows.map((row) => row.account),
+					errorMessage(error),
+				);
+				throw error;
+			}
 			summary.block = pin.number;
 			for (const row of rows) {
 				try {
@@ -102,10 +117,7 @@ export async function syncCells(env: Pick<Env, "DB" | "RPC_URLS">, options: Sync
 				} catch (error) {
 					const message = errorMessage(error);
 					summary.errors.push(`${row.account}: ${message}`);
-					await db
-						.prepare("INSERT INTO cell_accounts (account, error) VALUES (?1, ?2) ON CONFLICT(account) DO UPDATE SET error = excluded.error")
-						.bind(row.account, message)
-						.run();
+					await recordError([row.account], message);
 				}
 			}
 			// The names of members read for the first time.

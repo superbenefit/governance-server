@@ -1,7 +1,7 @@
 // GET /api/v1/status: the status extension document (docs/PLAN.md §6, route
 // table and Registration). One D1 batch: sync_state with the dao row and the
-// unsupported plugins, the proposals' type report, then the repositories cell
-// files are read from.
+// unsupported plugins, the proposals' type report, the repositories cell files
+// are read from, then the cells, for the ones never read.
 //
 // The fields named in §6 keep the plan's spelling (`last_run_at`,
 // `last_error`), and the rest of the object follows it in snake_case. Empty values are omitted, so `last_error` is absent after a
@@ -10,6 +10,7 @@
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { TYPE_REPORT_QUERY, type TypeReportRow, typeReport } from "../sync/apply";
+import { type CellEntry, cellRowsOf, cellStatements, cellsOf } from "./cells";
 import { pluginLabel } from "./contracts";
 import { daoRoute } from "./dao";
 import { aragonProposalId, CONTEXT, caip10 } from "./daoip2";
@@ -59,7 +60,16 @@ export const statusSchema = z
 					file_errors: z.array(z.string()).openapi({ description: "Why each cell file that was not accepted was refused. The cell's last good file, if there is one, is still in use." }),
 				}),
 			)
-			.openapi({ description: "The repositories that cell files are read from. Errors reading a cell's account are in /api/v1/cells." }),
+			.openapi({ description: "The repositories that cell files are read from. An account that has never been read is in `unread_cells`; other errors reading an account are in /api/v1/cells." }),
+		unread_cells: z
+			.array(
+				z.object({
+					slug: z.string().openapi({ description: "The cell's slug, as in /api/v1/cells.", example: "aifs" }),
+					id: z.string().openapi({ description: "CAIP-10 id of the cell's account." }),
+					error: z.string().openapi({ description: "That the account has not been read yet, and why when a read failed." }),
+				}),
+			)
+			.openapi({ description: "Cells whose account has never been read from Ethereum, so their members on chain are not known." }),
 		registration: z
 			.object({
 				dao_uri: z.string().optional().openapi({ description: "The DAO's on-chain daoURI; omitted while it is empty." }),
@@ -137,8 +147,8 @@ function unsupportedOf(text: string | null): UnsupportedPlugin[] {
 	}
 }
 
-/** The status document from the queries' rows and PUBLIC_URL. */
-export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportRow[], repositories: readonly CellRepositoryRow[], env: Pick<Env, "PUBLIC_URL">): StatusResponse {
+/** The status document from the queries' rows, the cells and PUBLIC_URL. */
+export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportRow[], repositories: readonly CellRepositoryRow[], cells: readonly CellEntry[], env: Pick<Env, "PUBLIC_URL">): StatusResponse {
 	const report = typeReport(types);
 	const bySlug = new Map(types.map((row) => [row.slug, row]));
 	const ref = (slug: string) => {
@@ -175,6 +185,7 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 				error: present(row.error),
 				file_errors: (JSON.parse(row.file_errors) as { error: string }[]).map(({ error }) => error),
 			})),
+			unread_cells: cells.flatMap(({ slug, id, readAt, error }) => (readAt === undefined && error !== undefined ? [{ slug, id, error }] : [])),
 			registration: { dao_uri: daoUri, expected, points_here: daoUri === expected },
 		},
 	};
@@ -189,9 +200,15 @@ FROM sync_state s LEFT JOIN dao d LIMIT 1`;
 
 export const statusHandler: RouteHandler<typeof statusRoute, ApiEnv> = async (c) => {
 	const db = c.env.DB;
-	const [head, types, repositories] = await db.batch<StatusHeadRow | TypeReportRow | CellRepositoryRow>([db.prepare(STATUS_QUERY), db.prepare(TYPE_REPORT_QUERY), db.prepare(CELL_REPOSITORIES_QUERY)]);
+	const [head, types, repositories, ...cells] = await db.batch<unknown>([db.prepare(STATUS_QUERY), db.prepare(TYPE_REPORT_QUERY), db.prepare(CELL_REPOSITORIES_QUERY), ...cellStatements(db)]);
 	return c.json(
-		statusOf((head?.results[0] as StatusHeadRow | undefined) ?? null, (types?.results ?? []) as TypeReportRow[], (repositories?.results ?? []) as CellRepositoryRow[], c.env),
+		statusOf(
+			(head?.results[0] as StatusHeadRow | undefined) ?? null,
+			(types?.results ?? []) as TypeReportRow[],
+			(repositories?.results ?? []) as CellRepositoryRow[],
+			cellsOf(cellRowsOf(cells), c.env),
+			c.env,
+		),
 		200,
 	);
 };
