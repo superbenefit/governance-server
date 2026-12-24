@@ -34,6 +34,7 @@ export const daoResponse = z
 		bodiesURI: absoluteUri.openapi({ description: "Extension: the URI of the governance bodies document." }),
 		statusURI: absoluteUri.openapi({ description: "Extension: the URI of the sync status document." }),
 		documentsURI: absoluteUri.openapi({ description: "Extension: the URI of the governance documents." }),
+		cellsURI: absoluteUri.openapi({ description: "Extension: the URI of the DAO's cells." }),
 		homepage: z.url().openapi({ description: "Extension: the governance website." }),
 	})
 	.openapi("Dao");
@@ -74,6 +75,7 @@ export function daoDocumentOf(row: DaoQueryRow | null, env: Pick<Env, "PUBLIC_UR
 		bodiesURI: uri(DAO_URI_PATHS.bodiesURI),
 		statusURI: uri(DAO_URI_PATHS.statusURI),
 		documentsURI: uri(DAO_URI_PATHS.documentsURI),
+		cellsURI: uri(DAO_URI_PATHS.cellsURI),
 		homepage: env.SITE_URL,
 	};
 }

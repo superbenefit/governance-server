@@ -1,6 +1,7 @@
 // GET /api/v1/status: the status extension document (docs/PLAN.md §6, route
-// table and Registration). Two D1 queries in one batch: sync_state with the
-// dao row and the unsupported plugins, then the proposals' type report.
+// table and Registration). One D1 batch: sync_state with the dao row and the
+// unsupported plugins, the proposals' type report, then the repositories cell
+// files are read from.
 //
 // The fields named in §6 keep the plan's spelling (`last_run_at`,
 // `last_error`), and the rest of the object follows it in snake_case. Empty values are omitted, so `last_error` is absent after a
@@ -47,6 +48,18 @@ export const statusSchema = z
 				error: z.string().optional().openapi({ description: "The error from the last check, or from a failed request to rebuild the website; omitted when there is none." }),
 			})
 			.openapi({ description: "The state of the governance documents served at /api/v1/documents." }),
+		cell_repositories: z
+			.array(
+				z.object({
+					repository: z.url().openapi({ description: "The repository on GitHub." }),
+					cell: z.string().optional().openapi({ description: "The slug of the cell whose repository it is; omitted for the DAO's governance repository." }),
+					commit: z.string().optional().openapi({ description: "Cell repositories only: the commit its documents come from; omitted before the first load." }),
+					checked_at: z.int().optional().openapi({ description: "Cell repositories only: when it was last checked, Unix seconds." }),
+					error: z.string().optional().openapi({ description: "Cell repositories only: the error from the last check, or from a failed request to rebuild the cell's website; omitted when there is none." }),
+					file_errors: z.array(z.string()).openapi({ description: "Why each cell file that was not accepted was refused. The cell's last good file, if there is one, is still in use." }),
+				}),
+			)
+			.openapi({ description: "The repositories that cell files are read from. Errors reading a cell's account are in /api/v1/cells." }),
 		registration: z
 			.object({
 				dao_uri: z.string().optional().openapi({ description: "The DAO's on-chain daoURI; omitted while it is empty." }),
@@ -102,6 +115,19 @@ export interface StatusHeadRow {
 	unsupported: string | null;
 }
 
+/** A row of CELL_REPOSITORIES_QUERY. */
+export interface CellRepositoryRow {
+	repo: string;
+	cell: string | null;
+	commit_sha: string | null;
+	checked_at: number | null;
+	error: string | null;
+	/** JSON array of { path, error }. */
+	file_errors: string;
+}
+
+export const CELL_REPOSITORIES_QUERY = "SELECT repo, cell, commit_sha, checked_at, error, file_errors FROM cell_repositories ORDER BY cell IS NOT NULL, cell";
+
 function unsupportedOf(text: string | null): UnsupportedPlugin[] {
 	try {
 		const parsed: unknown = JSON.parse(text ?? "[]");
@@ -111,8 +137,8 @@ function unsupportedOf(text: string | null): UnsupportedPlugin[] {
 	}
 }
 
-/** The status document from the two queries' rows and PUBLIC_URL. */
-export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportRow[], env: Pick<Env, "PUBLIC_URL">): StatusResponse {
+/** The status document from the queries' rows and PUBLIC_URL. */
+export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportRow[], repositories: readonly CellRepositoryRow[], env: Pick<Env, "PUBLIC_URL">): StatusResponse {
 	const report = typeReport(types);
 	const bySlug = new Map(types.map((row) => [row.slug, row]));
 	const ref = (slug: string) => {
@@ -141,6 +167,14 @@ export function statusOf(head: StatusHeadRow | null, types: readonly TypeReportR
 				checked_at: head?.documents_checked_at ?? undefined,
 				error: present(head?.documents_error),
 			},
+			cell_repositories: repositories.map((row) => ({
+				repository: `https://github.com/${row.repo}`,
+				cell: present(row.cell),
+				commit: present(row.commit_sha),
+				checked_at: row.checked_at ?? undefined,
+				error: present(row.error),
+				file_errors: (JSON.parse(row.file_errors) as { error: string }[]).map(({ error }) => error),
+			})),
 			registration: { dao_uri: daoUri, expected, points_here: daoUri === expected },
 		},
 	};
@@ -155,6 +189,9 @@ FROM sync_state s LEFT JOIN dao d LIMIT 1`;
 
 export const statusHandler: RouteHandler<typeof statusRoute, ApiEnv> = async (c) => {
 	const db = c.env.DB;
-	const [head, types] = await db.batch<StatusHeadRow | TypeReportRow>([db.prepare(STATUS_QUERY), db.prepare(TYPE_REPORT_QUERY)]);
-	return c.json(statusOf((head?.results[0] as StatusHeadRow | undefined) ?? null, (types?.results ?? []) as TypeReportRow[], c.env), 200);
+	const [head, types, repositories] = await db.batch<StatusHeadRow | TypeReportRow | CellRepositoryRow>([db.prepare(STATUS_QUERY), db.prepare(TYPE_REPORT_QUERY), db.prepare(CELL_REPOSITORIES_QUERY)]);
+	return c.json(
+		statusOf((head?.results[0] as StatusHeadRow | undefined) ?? null, (types?.results ?? []) as TypeReportRow[], (repositories?.results ?? []) as CellRepositoryRow[], c.env),
+		200,
+	);
 };

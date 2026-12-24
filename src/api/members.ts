@@ -1,6 +1,7 @@
 // GET /api/v1/members: the DAOIP-2 members document (docs/PLAN.md §6, route
-// table and Compliance rules, "Extension fields: member"). Two D1 queries in
-// one batch: the DAO's name, then the memberships with ENS names.
+// table and Compliance rules, "Extension fields: member"). One D1 batch: the
+// DAO's name, the memberships with ENS names, then the cells, so a member that
+// is a cell names it.
 //
 // One entry per address across all bodies, in address order. A body is a
 // currently installed plugin, the same set /api/v1/bodies lists, so members of an
@@ -11,6 +12,7 @@
 
 import { createRoute, type RouteHandler, z } from "@hono/zod-openapi";
 import { getAddress } from "viem";
+import { type CellEntry, type CellRef, cellRefSchema, cellRowsOf, cellStatements, cellsOf } from "./cells";
 import { CONTEXT, caip10 } from "./daoip2";
 import { type ApiEnv, errorSchema, okHeaders, present, SHARED_RESPONSES } from "./http";
 import { TAGS } from "./openapi";
@@ -37,6 +39,7 @@ export const memberSchema = z
 		address: z.string().openapi({ description: "Extension: the checksummed address." }),
 		ensName: z.string().optional().openapi({ description: "Extension: the primary ENS name; omitted when there is none." }),
 		memberships: z.array(membershipSchema).openapi({ description: "Extension: one entry for each body the address belongs to." }),
+		cell: cellRefSchema.optional().openapi({ description: "Extension: the cell this address is the account of, as in /api/v1/cells; omitted when it is not a cell." }),
 	})
 	.openapi("Member");
 
@@ -106,8 +109,9 @@ export function membershipOf(row: MembershipRow): Membership {
 	};
 }
 
-/** The members document from the two queries' rows. Rows must be grouped by address (MEMBERSHIPS_QUERY order). */
-export function membersOf(head: MembersHeadRow | null, rows: readonly MembershipRow[]): MembersResponse {
+/** The members document from the two queries' rows and the cells. Rows must be grouped by address (MEMBERSHIPS_QUERY order). */
+export function membersOf(head: MembersHeadRow | null, rows: readonly MembershipRow[], cells: readonly CellEntry[]): MembersResponse {
+	const cellByAddress = new Map(cells.map(({ address, slug, name, daoURI }): [string, CellRef] => [address, { slug, name, daoURI }]));
 	const members: Member[] = [];
 	const byAddress = new Map<string, Member>();
 	for (const row of rows) {
@@ -115,7 +119,7 @@ export function membersOf(head: MembersHeadRow | null, rows: readonly Membership
 		let member = byAddress.get(key);
 		if (member === undefined) {
 			const address = getAddress(key);
-			member = { id: caip10(address), address, ensName: present(row.ens), memberships: [] };
+			member = { id: caip10(address), address, ensName: present(row.ens), memberships: [], cell: cellByAddress.get(address) };
 			byAddress.set(key, member);
 			members.push(member);
 		}
@@ -126,6 +130,9 @@ export function membersOf(head: MembersHeadRow | null, rows: readonly Membership
 
 export const membersHandler: RouteHandler<typeof membersRoute, ApiEnv> = async (c) => {
 	const db = c.env.DB;
-	const [head, rows] = await db.batch<MembersHeadRow | MembershipRow>([db.prepare(MEMBERS_HEAD_QUERY), db.prepare(MEMBERSHIPS_QUERY)]);
-	return c.json(membersOf(((head?.results ?? [])[0] as MembersHeadRow | undefined) ?? null, (rows?.results ?? []) as MembershipRow[]), 200);
+	const [head, rows, ...cells] = await db.batch<unknown>([db.prepare(MEMBERS_HEAD_QUERY), db.prepare(MEMBERSHIPS_QUERY), ...cellStatements(db)]);
+	return c.json(
+		membersOf(((head?.results ?? [])[0] as MembersHeadRow | undefined) ?? null, (rows?.results ?? []) as MembershipRow[], cellsOf(cellRowsOf(cells), c.env)),
+		200,
+	);
 };

@@ -280,17 +280,17 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 
 | Route | DAOIP-2 role | Returns |
 |---|---|---|
-| `GET /api/v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI`, `documentsURI` |
+| `GET /api/v1/dao` | **daoURI** | `type: "DAO"`, `name`, `description`, and absolute `membersURI`, `proposalsURI`, `activityLogURI`, `governanceURI`, `contractsURI`, `bodiesURI`, `statusURI`, `documentsURI`, `cellsURI` |
 | `GET /api/v1/members` | membersURI | `type: "DAO"`, `name`, `members: [{ id }]`, one entry per address |
 | `GET /api/v1/proposals` | proposalsURI | `proposals: [{ type: "proposal", id, name, contentURI, status, "proposal-type", calls }]`, Aragon and Snapshot |
 | `GET /api/v1/activity` | activityLogURI | `activities: [{ id, type: "activity", proposal: { type, id }, member: { id } }]`, for archived and Snapshot proposals |
 | `GET /api/v1/contracts` | contractsURI | `contracts: [{ id, name, description }]` |
 | `GET /api/v1/governance.md` | governanceURI | Markdown (`text/markdown`) |
 | `GET /api/v1/bodies` | extension (`bodiesURI`) | `bodies: [...]`: each governance body with its settings and permissions |
-| `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration |
+| `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration, the repositories cell files are read from |
 | `GET /api/v1/documents` | extension (`documentsURI`) | `documents: [{ path, title, description, frontmatter, body }]` with the `repository` and the loaded `commit` (§4 Documents) |
 | `GET /api/v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and, once archived, its activities |
-| `GET /api/v1/cells` | extension | `cells: [...]`: every cell with its account, state, members and what it is a member of (§4 Cells) |
+| `GET /api/v1/cells` | extension (`cellsURI`) | `cells: [...]`: every cell with its account, state, members and what it is a member of (§4 Cells) |
 | `GET /api/v1/cells/schema.json` | extension | the cell file's front matter as JSON Schema, from `src/cells/schema.ts` |
 | `GET /api/v1/cells/{slug}` | the cell's own **daoURI** | `type: "Entity"`, `name`, `description`, `membersURI`, `memberOfURI`, `documentsURI` |
 | `GET /api/v1/cells/{slug}/members` | the cell's membersURI | `type: "Entity"`, `name`, `members: [{ id }]` |
@@ -315,11 +315,11 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 - **Governance document:** DAOIP-2's `governanceURI` is a Markdown file "for communicating what membership means and how proposals work". It starts with the governance repository's `GOVERNANCE.md`, written for that purpose, then adds a section generated from the same data as the bodies document: each body, its settings, its members count and its permissions in plain language. Until a `GOVERNANCE.md` is loaded, the generated part stands alone under its own title and ends with links to the agreements and policies on the site (`SITE_URL`). It is the standard's human-readable counterpart to R1. Responses carry `Cache-Tag: documents`.
 - **Extensions** follow the spec's own rules, which invite them ("the choice of JSON-LD allows for easier extension"; "we encourage extensions of the Membership JSON-LD Schema"):
   - they are extra fields on the standard objects, never changes to a standard field;
-  - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI`, `statusURI`, `documentsURI` and a cell's `memberOfURI` do exactly that. The one other field of ours that ends in `URI` is `daoURI`, the standard's own name for a cell's document;
+  - a field ending in `URI` on the daoURI document must dereference to a JSON-LD object holding the same key without the suffix. `bodiesURI`, `statusURI`, `documentsURI`, `cellsURI` and a cell's `memberOfURI` do exactly that. The one other field of ours that ends in `URI` is `daoURI`, the standard's own name for a cell's document;
   - no extension uses a name the DAOIPs define: `members`, `proposals`, `activityLog`, `governance`, `contracts` on the daoURI document (those would mean an embedded standard document), `attestationIssuersURI`, `grantPoolsURI`, `legalURI`, `taxURI`.
 - **Extension fields:**
   - daoURI: `homepage` (the site);
-  - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`;
+  - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`, and `cell: { slug, name, daoURI }` when the address is a cell's account;
   - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
   - cell: `slug` (a cell without a file goes by its account's lowercase address), `state` (`detected`: a signer of Operational Governance with no file; `set-up`: it has a file; `linked`: the `daoURI` record of its account's ENS name points at its document here; `self-hosted`: it hosts its own document), `source`, `threshold`, `file` (its cell file on GitHub), `repository`, `readAt`, `block`, `error`, and a member's `source` and `cell`;
   - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description` (on-chain proposals only), `actions` (decoded with the vendored ABIs; raw when unknown), once archived `activities`, and for a legacy proposal `markdown` and `authors`;
