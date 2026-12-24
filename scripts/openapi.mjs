@@ -1,6 +1,6 @@
 // Writes openapi.json, the OpenAPI document of the API (docs/PLAN.md §6,
-// Serving). Run with `npm run openapi` and commit the result; CI runs it
-// again and fails when the committed file differs.
+// Serving). Run with `npm run openapi` and commit the result; `npm test` fails
+// when the committed file differs.
 //
 // The document comes from the route schemas themselves: the Worker's app is
 // bundled for Node with esbuild, loaded, and asked for its document, which is

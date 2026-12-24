@@ -12,7 +12,8 @@ governance-server is a Cloudflare Worker. Every 12 hours it syncs the `sb.dao.et
 
 ```bash
 npm ci
-npm run typecheck   # checks worker-configuration.d.ts is current, then tsc --noEmit
+npm run typecheck   # checks worker-configuration.d.ts is current, then tsc for src and test
+npm test            # vitest run, in the Workers runtime with a local D1
 npm run build       # wrangler build (dry run, no deploy)
 npm run openapi     # regenerates openapi.json from the route schemas
 npm run cf-typegen  # regenerates worker-configuration.d.ts after a wrangler.jsonc change
@@ -35,6 +36,7 @@ npm run db:migrate:local
 | `data/snapshot.json` | The retired Snapshot space, written by `scripts/export-snapshot.ts`; never edit by hand |
 | `data/snapshot-authors.json` | The authors two legacy proposals name in their text, keyed by Snapshot proposal id; entered by hand |
 | `migrations/` | D1 migrations for `governance-db` |
+| `test/` | Tests. `world.ts` is the stand-in for Ethereum and IPFS that they run against |
 | `openapi.json` | Committed OpenAPI document, served at `/api/v1/openapi.json` |
 
 ## API
@@ -46,6 +48,13 @@ Routes are under `/api/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `
 - Workers Builds deploys on merge to the production branch. Don't run `wrangler deploy` or upload versions by hand.
 - Domains and routes are set by a person in the Cloudflare dashboard, not in `wrangler.jsonc`. The API is served at `https://governance.superbenefit.org/api/v1` through a Worker route `governance.superbenefit.org/api/*`; the governance site's Worker holds that hostname as its custom domain and serves every other path. `PUBLIC_URL` and `SITE_URL` are both that origin. The workers.dev address is off (`"workers_dev": false`), so that route is the only public way in; preview URLs stay on for Workers Builds previews (`"preview_urls": true`).
 - `vars` in `wrangler.jsonc` hold plain configuration only (`RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL`, `SITE_URL`, `GOVERNANCE_REPO`). List values are comma-separated, in order of preference. Secrets go in as Worker secrets, never in `vars`. The Worker has two, listed under `secrets.required` so a deploy fails without them: `GITHUB_WEBHOOK_SECRET` (the governance repository webhook's secret) and `SITE_DEPLOY_HOOK` (the governance site's Workers Builds deploy hook URL). Two more are optional and typed in `src/env.d.ts`: `CELL_WEBHOOK_SECRET` (the secret of the webhooks on cells' own repositories) and `CELL_DEPLOY_HOOKS` (a JSON object of cell slug to that cell's site's deploy hook URL).
+
+## Tests
+
+- Vitest with `@cloudflare/vitest-plugin`, set up as [Cloudflare documents](https://developers.cloudflare.com/workers/testing/vitest-integration/). Run them before opening a pull request. There is no CI.
+- Test where a fault would hurt: chain events becoming proposals, votes, members and permissions; a failed run keeping the last good data; what is accepted from outside. Not wording, layout or what a type already guarantees.
+- A bug fix comes with a test that fails without it.
+- No test reaches the network or real data. `test/setup.ts` makes any unplanned request fail.
 
 ## Rules
 
