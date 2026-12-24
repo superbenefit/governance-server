@@ -63,4 +63,8 @@ Its configuration is the plain `vars` in `wrangler.jsonc`: `RPC_URLS` and `IPFS_
 
 It needs two Worker secrets, and a deploy fails without them: `GITHUB_WEBHOOK_SECRET`, the secret of the governance repository's webhook (content type `application/json`, push events, URL `https://governance.superbenefit.org/api/v1/hooks/github`), and `SITE_DEPLOY_HOOK`, the URL of the governance site's Workers Builds deploy hook.
 
+A cell with its own governance repository needs two more, both optional: `CELL_WEBHOOK_SECRET`, the secret of the webhook on that repository (same URL, content type and event), and `CELL_DEPLOY_HOOKS`, a JSON object of cell slug to the Workers Builds deploy hook of that cell's site, such as `{"aifs": "https://…"}`. Without them the cron still loads the repository every 12 hours.
+
+A deploy doesn't apply D1 migrations. Apply a new one to `governance-db` before the change that needs it is merged: `npx wrangler d1 migrations apply governance-db --remote`.
+
 Workers Builds deploys the `main` branch and uploads a preview version for every other branch. Domains and routes are set in the Cloudflare dashboard: the API is reached through the Worker route `governance.superbenefit.org/api/*`, and the governance site's Worker serves every other path on that hostname.
