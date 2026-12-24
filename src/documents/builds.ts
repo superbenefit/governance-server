@@ -1,10 +1,10 @@
 // requestSiteBuilds() (docs/PLAN.md §4 Documents): asks a site to rebuild when
 // what it was built from has changed: the governance site, and the site of each
 // cell with its own governance repository. A load that changes a site's
-// documents, or for a cell's site any change to the cells and their members,
-// marks its build as pending; the mark is cleared once the site's
-// Workers Builds deploy hook accepts the request, so a failed request is made
-// again by the next run. Never throws; emits one log line when a build was due.
+// documents, or any change to the cells and their members, marks its build as
+// pending; the mark is cleared once the site's Workers Builds deploy hook
+// accepts the request, so a failed request is made again by the next run.
+// Never throws; emits one log line when a build was due.
 
 import { type FetchFn, boundedFetch, errorMessage } from "../sync/fetch";
 

@@ -14,7 +14,7 @@ import { type IngestOptions, documentsHash, fetchArchive } from "../documents/in
 import { type FetchFn, errorMessage } from "../sync/fetch";
 import { isCellFile, sameRepo, storeCellFiles } from "./files";
 
-/** Cache-Tag on a cell's documents, purged when any cell's set changes. */
+/** Cache-Tag on every answer under /api/v1/cells, purged when a cell, its members or its documents change. */
 export const CELLS_CACHE_TAG = "cells";
 
 /**

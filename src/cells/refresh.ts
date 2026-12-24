@@ -6,7 +6,7 @@
 
 import { requestSiteBuilds } from "../documents/builds";
 import { type IngestOptions, ingestDocuments } from "../documents/ingest";
-import { ingestCellRepositories } from "./repositories";
+import { CELLS_CACHE_TAG, ingestCellRepositories } from "./repositories";
 import { syncCells } from "./sync";
 
 export interface RefreshOptions extends IngestOptions {
@@ -35,11 +35,14 @@ async function cellsState(db: D1Database): Promise<string | null> {
 		.catch(() => null);
 }
 
-/** Marks a build of every cell's own site as due. The sites show the cells, and are built ahead of time. */
-async function markCellSites(db: D1Database): Promise<void> {
+/**
+ * Marks a build of the governance site and of every cell's own site as due.
+ * They all show the cells: the governance site's Cells page is cached until its
+ * next build, and the cells' sites are built ahead of time.
+ */
+async function markSites(db: D1Database): Promise<void> {
 	await db
-		.prepare("UPDATE cell_repositories SET site_build_pending = 1 WHERE cell IS NOT NULL")
-		.run()
+		.batch([db.prepare("UPDATE sync_state SET site_build_pending = 1"), db.prepare("UPDATE cell_repositories SET site_build_pending = 1 WHERE cell IS NOT NULL")])
 		.catch(() => {});
 }
 
@@ -50,6 +53,10 @@ export async function refresh(env: Env, options: RefreshOptions = {}): Promise<v
 	await ingestCellRepositories(env, { ...rest, only: cellRepo });
 	await syncCells(env, rest);
 	const after = await cellsState(env.DB);
-	if (before !== null && after !== null && after !== before) await markCellSites(env.DB);
+	if (before !== null && after !== null && after !== before) {
+		await markSites(env.DB);
+		// The builds read /api/v1/cells next, so drop the cached copies first.
+		await options.purge?.([CELLS_CACHE_TAG]).catch(() => {});
+	}
 	await requestSiteBuilds(env, rest);
 }
