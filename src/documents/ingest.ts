@@ -6,10 +6,12 @@
 // One archive download per run. The set is replaced in one D1 batch, so the
 // API always serves one commit's documents. A run whose archive or documents
 // are invalid keeps the last good set and records the error. Like sync(), it
-// never throws and emits exactly one log line.
+// never throws, and it emits one log line, plus the one for the site's rebuild
+// when that was due (src/documents/builds.ts).
 
 import { errorMessage, type FetchFn, boundedFetch } from "../sync/fetch";
-import { type DocumentSet, readArchive } from "./archive";
+import { type Archive, type Document, isPublished, readArchive, readDocuments } from "./archive";
+import { requestSiteBuilds } from "./builds";
 
 /** Cache-Tag on /api/v1/documents, purged when the set changes. */
 export const DOCUMENTS_CACHE_TAG = "documents";
@@ -17,7 +19,6 @@ export const DOCUMENTS_CACHE_TAG = "documents";
 /** The archive download's limits. The repository's archive is under 100 KB today. */
 export const ARCHIVE_TIMEOUT_MS = 15_000;
 export const ARCHIVE_MAX_BYTES = 10_000_000;
-const HOOK_TIMEOUT_MS = 10_000;
 
 export interface DocumentsSummary {
 	event: "documents";
@@ -25,8 +26,6 @@ export interface DocumentsSummary {
 	ref: string;
 	commit: string | null;
 	documents: number | null;
-	/** "requested" when the deploy hook accepted the request, "failed" when it did not, null when no request was due. */
-	site_build: "requested" | "failed" | null;
 	duration_ms: number;
 	error: string | null;
 }
@@ -41,7 +40,6 @@ export interface IngestOptions {
 	log?: (line: string) => void;
 }
 
-type DocumentsEnv = Pick<Env, "DB" | "GOVERNANCE_REPO" | "SITE_DEPLOY_HOOK">;
 
 /** The documented source-archive URL for a branch or commit. */
 export function archiveUrl(repo: string, ref: string): string {
@@ -49,9 +47,19 @@ export function archiveUrl(repo: string, ref: string): string {
 	return `https://github.com/${repo}/archive/${path}.tar.gz`;
 }
 
-/** SHA-256 of the set's JSON, hex. */
-export async function documentsHash(set: DocumentSet): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(set.documents)));
+/** Downloads a repository's source archive and returns the files `wanted` accepts. */
+export async function fetchArchive(repo: string, ref: string, wanted: (path: string) => boolean, doFetch: FetchFn): Promise<Archive> {
+	const { body } = await boundedFetch(
+		archiveUrl(repo, ref),
+		{ headers: { "User-Agent": "superbenefit-governance-server" } },
+		{ timeoutMs: ARCHIVE_TIMEOUT_MS, maxBytes: ARCHIVE_MAX_BYTES, fetch: doFetch },
+	);
+	return readArchive(body, ref, wanted);
+}
+
+/** SHA-256 of the documents' JSON, hex. */
+export async function documentsHash(documents: readonly Document[]): Promise<string> {
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(documents)));
 	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -61,65 +69,47 @@ SELECT json_extract(value, '$.path'), json_extract(value, '$.title'), json_extra
 	json(json_extract(value, '$.frontmatter')), json_extract(value, '$.body')
 FROM json_each(?1)`;
 
-interface StateRow {
-	documents_hash: string | null;
-	site_build_pending: number;
-}
-
-export async function ingestDocuments(env: DocumentsEnv, options: IngestOptions = {}): Promise<DocumentsSummary> {
+export async function ingestDocuments(env: Pick<Env, "DB" | "GOVERNANCE_REPO" | "SITE_DEPLOY_HOOK">, options: IngestOptions = {}): Promise<DocumentsSummary> {
 	const started = Date.now();
 	const ref = options.ref ?? "main";
 	const now = options.now ?? (() => Math.floor(Date.now() / 1000));
 	const log = options.log ?? ((line: string) => console.log(line));
 	const doFetch: FetchFn = options.fetch ?? ((input, init) => fetch(input, init));
 	const db = env.DB;
+	const repo = env.GOVERNANCE_REPO;
 	const summary: DocumentsSummary = {
 		event: "documents",
 		outcome: "failed",
 		ref,
 		commit: null,
 		documents: null,
-		site_build: null,
 		duration_ms: 0,
 		error: null,
 	};
-	const emit = () => {
-		summary.duration_ms = Date.now() - started;
-		log(JSON.stringify(summary));
-		return summary;
-	};
 
-	let pending = false;
 	try {
-		const { body } = await boundedFetch(
-			archiveUrl(env.GOVERNANCE_REPO, ref),
-			{ headers: { "User-Agent": "superbenefit-governance-server" } },
-			{ timeoutMs: ARCHIVE_TIMEOUT_MS, maxBytes: ARCHIVE_MAX_BYTES, fetch: doFetch },
-		);
-		const set = await readArchive(body, ref);
-		const hash = await documentsHash(set);
-		summary.commit = set.commit;
-		summary.documents = set.documents.length;
-
-		const state = await db.prepare("SELECT documents_hash, site_build_pending FROM sync_state LIMIT 1").first<StateRow>();
+		const { commit, files } = await fetchArchive(repo, ref, isPublished, doFetch);
+		summary.commit = commit;
+		const documents = readDocuments(files, isPublished);
+		const hash = await documentsHash(documents);
+		summary.documents = documents.length;
+		const state = await db.prepare("SELECT documents_hash FROM sync_state LIMIT 1").first<{ documents_hash: string | null }>();
 		const checkedAt = now();
 		if (state?.documents_hash === hash) {
 			await db
 				.prepare("UPDATE sync_state SET documents_commit = ?1, documents_checked_at = ?2, documents_error = NULL")
-				.bind(set.commit, checkedAt)
+				.bind(commit, checkedAt)
 				.run();
 			summary.outcome = "unchanged";
-			pending = state.site_build_pending === 1;
 		} else {
 			await db.batch([
 				db.prepare("DELETE FROM documents"),
-				db.prepare(INSERT_DOCUMENTS).bind(JSON.stringify(set.documents)),
+				db.prepare(INSERT_DOCUMENTS).bind(JSON.stringify(documents)),
 				db
 					.prepare("UPDATE sync_state SET documents_commit = ?1, documents_hash = ?2, documents_checked_at = ?3, documents_error = NULL, site_build_pending = 1")
-					.bind(set.commit, hash, checkedAt),
+					.bind(commit, hash, checkedAt),
 			]);
 			summary.outcome = "updated";
-			pending = true;
 			// The site's build reads /api/v1/documents next, so drop the cached
 			// copies first. A failed purge only leaves them for their max-age.
 			await options.purge?.([DOCUMENTS_CACHE_TAG]).catch(() => {});
@@ -131,27 +121,9 @@ export async function ingestDocuments(env: DocumentsEnv, options: IngestOptions 
 			.bind(now(), summary.error)
 			.run()
 			.catch(() => {});
-		return emit();
 	}
-
-	if (pending) {
-		summary.site_build = await requestSiteBuild(env, doFetch);
-		if (summary.site_build === "requested") {
-			await db.prepare("UPDATE sync_state SET site_build_pending = 0").run();
-		} else {
-			summary.error = "the site's deploy hook did not accept the request; the next run asks again";
-			await db.prepare("UPDATE sync_state SET documents_error = ?1").bind(summary.error).run();
-		}
-	}
-	return emit();
-}
-
-/** POSTs the site's Workers Builds deploy hook. */
-async function requestSiteBuild(env: DocumentsEnv, doFetch: FetchFn): Promise<"requested" | "failed"> {
-	try {
-		await boundedFetch(env.SITE_DEPLOY_HOOK, { method: "POST" }, { timeoutMs: HOOK_TIMEOUT_MS, maxBytes: 100_000, fetch: doFetch });
-		return "requested";
-	} catch {
-		return "failed";
-	}
+	summary.duration_ms = Date.now() - started;
+	log(JSON.stringify(summary));
+	await requestSiteBuilds(env, { fetch: doFetch, log });
+	return summary;
 }
