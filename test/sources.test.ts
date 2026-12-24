@@ -47,6 +47,14 @@ test("a provider that refuses even one block doesn't stop the others from being 
 	expect((await chunk(world)).provider).toBe(TWO);
 });
 
+test("no logs from a provider that doesn't have the blocks yet is not taken for no events", async () => {
+	const world = await smallDao();
+	// MEV Blocker's answer to a range past its newest block, 2026-12-24.
+	world.rpc = (host, method) => (host === ONE ? { result: method === "eth_getLogs" ? [] : null } : undefined);
+	const { provider, logs } = await chunk(world);
+	expect([provider, logs.length > 0]).toEqual([TWO, true]);
+});
+
 test("logs from outside the range asked for, or from another chain history, are refused", async () => {
 	const world = await smallDao();
 	const stray = { ...world.logs[0], blockNumber: "0x1" };
