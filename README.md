@@ -42,7 +42,8 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | `src/cells/` | Cell files and each cell's members |
 | `abi/` | Trimmed Aragon ABIs and the mainnet address book |
 | `data/snapshot.json` | The retired Snapshot space (`superbenefit.eth`), served as the `1-L` … `16-L` proposals |
-| `scripts/` | OpenAPI generation, ABI vendoring and the one-off Snapshot export |
+| `.agents/skills/cell-setup/` | Agent skill for setting up cells |
+| `scripts/` | OpenAPI generation, the cell file check, ABI vendoring and the one-off Snapshot export |
 | `migrations/` | D1 migrations for `governance-db` |
 
 ## Development
@@ -54,6 +55,7 @@ npm ci
 npm run typecheck   # checks worker-configuration.d.ts is current, then tsc
 npm run build       # bundles the Worker without deploying
 npm run openapi     # regenerates openapi.json from the route schemas
+npm run -s check-cell -- ../governance/cells/<slug>.md  # checks a cell file
 npm run dev         # local Worker with a local D1
 npm run db:migrate:local
 ```

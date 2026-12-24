@@ -10,6 +10,7 @@
     "cf-typegen": "wrangler types --include-runtime=false --strict-vars=false",
     "db:migrate:local": "wrangler d1 migrations apply governance-db --local",
     "openapi": "node scripts/openapi.mjs",
+    "check-cell": "node scripts/check-cell.mjs",
     "export-snapshot": "node scripts/export-snapshot.ts"
   },
   "dependencies": {

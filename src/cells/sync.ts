@@ -63,7 +63,7 @@ interface AccountRow {
 }
 
 /** The name and description of a self-hosted cell's DAOIP-2 document. */
-async function readDocument(uri: string, doFetch: FetchFn): Promise<string> {
+export async function readDocument(uri: string, doFetch: FetchFn): Promise<string> {
 	const text = await boundedFetchText(uri, { headers: { Accept: "application/json" } }, { timeoutMs: DOCUMENT_TIMEOUT_MS, maxBytes: DOCUMENT_MAX_BYTES, fetch: doFetch });
 	let json: unknown;
 	try {
