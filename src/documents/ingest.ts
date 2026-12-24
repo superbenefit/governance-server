@@ -1,17 +1,17 @@
 // ingestDocuments() (docs/PLAN.md §4 Documents): loads the governance
-// repository's published documents into D1 and asks the site to rebuild when
-// they change. Run by the GitHub webhook (src/documents/webhook.ts) with the
-// pushed commit, and by the cron with `main` as the fallback.
+// repository's published documents and cell files into D1, and marks the site
+// for a rebuild when they change. Run by refresh() (src/cells/refresh.ts), with
+// the pushed commit after a webhook delivery and with `main` on the cron.
 //
 // One archive download per run. The set is replaced in one D1 batch, so the
 // API always serves one commit's documents. A run whose archive or documents
-// are invalid keeps the last good set and records the error. Like sync(), it
-// never throws, and it emits one log line, plus the one for the site's rebuild
-// when that was due (src/documents/builds.ts).
+// are invalid keeps the last good set and records the error. Cell files are
+// stored first and apart (src/cells/files.ts), so neither can hold up the
+// other. Like sync(), it never throws and emits exactly one log line.
 
+import { isCellFile, storeCellFiles } from "../cells/files";
 import { errorMessage, type FetchFn, boundedFetch } from "../sync/fetch";
 import { type Archive, type Document, isPublished, readArchive, readDocuments } from "./archive";
-import { requestSiteBuilds } from "./builds";
 
 /** Cache-Tag on /api/v1/documents, purged when the set changes. */
 export const DOCUMENTS_CACHE_TAG = "documents";
@@ -26,6 +26,9 @@ export interface DocumentsSummary {
 	ref: string;
 	commit: string | null;
 	documents: number | null;
+	/** Cell files in use, and the ones that were not accepted. */
+	cells: number | null;
+	cell_errors: string[];
 	duration_ms: number;
 	error: string | null;
 }
@@ -33,7 +36,7 @@ export interface DocumentsSummary {
 export interface IngestOptions {
 	/** Branch name or full commit SHA; defaults to `main`. */
 	ref?: string;
-	/** Purges the API's cached document responses; the caller passes ctx.cache. */
+	/** Purges the API's cached responses by tag; the caller passes ctx.cache. */
 	purge?: (tags: string[]) => Promise<unknown>;
 	fetch?: FetchFn;
 	now?: () => number;
@@ -69,7 +72,7 @@ SELECT json_extract(value, '$.path'), json_extract(value, '$.title'), json_extra
 	json(json_extract(value, '$.frontmatter')), json_extract(value, '$.body')
 FROM json_each(?1)`;
 
-export async function ingestDocuments(env: Pick<Env, "DB" | "GOVERNANCE_REPO" | "SITE_DEPLOY_HOOK">, options: IngestOptions = {}): Promise<DocumentsSummary> {
+export async function ingestDocuments(env: Pick<Env, "DB" | "GOVERNANCE_REPO">, options: IngestOptions = {}): Promise<DocumentsSummary> {
 	const started = Date.now();
 	const ref = options.ref ?? "main";
 	const now = options.now ?? (() => Math.floor(Date.now() / 1000));
@@ -83,13 +86,22 @@ export async function ingestDocuments(env: Pick<Env, "DB" | "GOVERNANCE_REPO" | 
 		ref,
 		commit: null,
 		documents: null,
+		cells: null,
+		cell_errors: [],
 		duration_ms: 0,
 		error: null,
 	};
 
 	try {
-		const { commit, files } = await fetchArchive(repo, ref, isPublished, doFetch);
+		const { commit, files } = await fetchArchive(repo, ref, (path) => isPublished(path) || isCellFile(path), doFetch);
 		summary.commit = commit;
+
+		const cells = await storeCellFiles(db, repo, files, repo);
+		summary.cells = cells.cells;
+		summary.cell_errors = cells.errors.map(({ error }) => error);
+		// The site's Cells page is cached until its next build.
+		if (cells.changed) await db.prepare("UPDATE sync_state SET site_build_pending = 1").run();
+
 		const documents = readDocuments(files, isPublished);
 		const hash = await documentsHash(documents);
 		summary.documents = documents.length;
@@ -124,6 +136,5 @@ export async function ingestDocuments(env: Pick<Env, "DB" | "GOVERNANCE_REPO" | 
 	}
 	summary.duration_ms = Date.now() - started;
 	log(JSON.stringify(summary));
-	await requestSiteBuilds(env, { fetch: doFetch, log });
 	return summary;
 }

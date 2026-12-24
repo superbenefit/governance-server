@@ -1,6 +1,6 @@
 # Governance Server
 
-SuperBenefit's governance server: a Cloudflare Worker that syncs the `sb.dao.eth` Aragon DAO from Ethereum into D1 every 12 hours, loads the governance repository's documents on every push, and serves both as a read-only, [DAOIP-2](https://github.com/metagov/daostar/blob/main/DAOIPs/daoip-2.md) compliant JSON API.
+SuperBenefit's governance server: a Cloudflare Worker that syncs the `sb.dao.eth` Aragon DAO from Ethereum into D1 every 12 hours, loads the governance repository's documents and cell files on every push, reads each cell's members from its Safe, and serves it all as a read-only, [DAOIP-2](https://github.com/metagov/daostar/blob/main/DAOIPs/daoip-2.md) compliant JSON API.
 
 The API is at `https://governance.superbenefit.org/api/v1`, and the daoURI is `https://governance.superbenefit.org/api/v1/dao`. The governance site ([governance-site](https://github.com/superbenefit/governance-site)) reads it through a service binding.
 
@@ -26,7 +26,7 @@ All routes are GET (HEAD is answered too) and read D1 only.
 
 Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if-error=86400`.
 
-`POST /api/v1/hooks/github` receives the governance repository's push webhook. On a push to `main` the Worker loads that commit's documents, and when they change it asks the governance site to rebuild through its deploy hook. The cron run loads `main` too, in case a delivery is missed.
+`POST /api/v1/hooks/github` receives the governance repository's push webhook. On a push to `main` the Worker loads that commit's documents and cell files and reads the cells' accounts, and when something changed it asks the governance site to rebuild through its deploy hook. The cron run loads `main` too, in case a delivery is missed.
 
 ## Layout
 
@@ -36,6 +36,7 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | `src/api/` | One module per route |
 | `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS |
 | `src/documents/` | Loading the governance documents, and the GitHub webhook |
+| `src/cells/` | Cell files and each cell's members |
 | `abi/` | Trimmed Aragon ABIs and the mainnet address book |
 | `data/snapshot.json` | The retired Snapshot space (`superbenefit.eth`), served as the `1-L` … `16-L` proposals |
 | `scripts/` | OpenAPI generation, ABI vendoring and the one-off Snapshot export |

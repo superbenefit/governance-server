@@ -26,6 +26,7 @@ The site reads the server through Astro **live collections**: one loader module 
 | R6 | **Documents:** the agreements, policies, proposal templates and guides of the governance repository, loaded into the server and served by the API; the site builds its pages from them. |
 | R7 | **Public API:** the same data as a read-only, **DAOIP-2 compliant** API (DAOstar's "DAO API"), for the site and for any other DAO tool. |
 | R8 | Pages render fully **without JavaScript**. |
+| R9 | **Cells:** every cell of the DAO, set up or not, with its account and members, read from Ethereum, and the description its file in the governance repository gives. |
 
 **Refresh:** the server collects data every 12 hours. There is no live data: nothing on the server or the site tries to be current between runs. Finished proposals are archived once and never change.
 
@@ -39,15 +40,15 @@ The site reads the server through Astro **live collections**: one loader module 
 
 ```
  Ethereum (keyless public RPCs) · IPFS gateways · ENS
-        │  cron every 12 h: sync()
+        │  cron every 12 h: sync(), then refresh()
         │
         │   GitHub superbenefit/governance: push webhook,
         │   source archive of the pushed commit
         ▼
  governance-server   Worker: Hono + D1 · read-only JSON API /api/v1
-        │            documents loaded on each push (cron as fallback)
+        │            documents and cell files loaded on each push (cron as fallback)
         │  service binding (fetch); Workers Cache, max-age 60 s + stale-if-error
-        │  deploy hook: rebuild the site when the documents change
+        │  deploy hook: rebuild the site when the documents or cells change
         ▼
  governance-site     Worker: plain Astro 7, own layouts (relaunch design)
                      live collections → governance pages rendered on request,
@@ -206,13 +207,28 @@ Admin proposals have no description and are always derived. Legacy Snapshot prop
 
 ### Documents
 
-`ingestDocuments()` loads the governance repository's published documents into D1 (R6).
+`ingestDocuments()` loads the governance repository's published documents into D1 (R6). It is the first step of `refresh()` (`src/cells/refresh.ts`), which then reads the cells (Cells, below) and asks the site to rebuild if something changed.
 
-- **Triggers:** the repository's webhook (`POST /api/v1/hooks/github`, `push` events) loads the pushed commit of `main`; the `ping` GitHub sends when the webhook is created loads `main`. Each cron tick also loads `main`, alongside `sync()`, as the fallback for a missed delivery. The webhook checks GitHub's `X-Hub-Signature-256` HMAC against `GITHUB_WEBHOOK_SECRET`, answers at once and loads after the response (`ctx.waitUntil`).
+- **Triggers:** the repository's webhook (`POST /api/v1/hooks/github`, `push` events) loads the pushed commit of `main`; the `ping` GitHub sends when the webhook is created loads `main`. Each cron tick also loads `main`, after `sync()`, as the fallback for a missed delivery. The webhook checks GitHub's `X-Hub-Signature-256` HMAC against `GITHUB_WEBHOOK_SECRET`, answers at once and loads after the response (`ctx.waitUntil`).
 - **Source:** one download of GitHub's documented source archive (`https://github.com/<repo>/archive/<sha>.tar.gz`, or `refs/heads/main.tar.gz`), keyless, with a timeout and a 10 MB cap. The commit comes from the archive's pax header.
 - **Published set:** `index.md`, `agreements/**`, `policies/**`, `proposals/templates/*.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` and `GOVERNANCE.md`, without `readme.md` files (maintainer notes). `GOVERNANCE.md` is served at `/api/v1/governance.md` (§6 Compliance rules, "Governance document") and left out of `/api/v1/documents`, so the site does not render it. Each needs YAML front matter with a `title`; one invalid document fails the load.
-- **Write:** when the set's SHA-256 differs from the stored one, all rows are replaced in one `batch()`, so the API always serves one commit. Then the `documents` cache tag is purged (`ctx.cache.purge`) and the site's build is marked as due. `requestSiteBuilds()` (`src/documents/builds.ts`) then calls the site's Workers Builds deploy hook (`SITE_DEPLOY_HOOK`) and clears the mark, so the site rebuilds from the new set. A hook call that fails stays pending and is retried by the next load.
+- **Write:** when the set's SHA-256 differs from the stored one, all rows are replaced in one `batch()`, so the API always serves one commit. Then the `documents` cache tag is purged (`ctx.cache.purge`) and the site's build is marked as due. `requestSiteBuilds()` (`src/documents/builds.ts`), the last step of `refresh()`, calls the site's Workers Builds deploy hook (`SITE_DEPLOY_HOOK`) and clears the mark, so the site rebuilds from the new set. A hook call that fails stays pending and is retried by the next run.
 - **Failure:** the last good set stays; the error is recorded in `sync_state.documents_error` and shown on `/api/v1/status`. One log line per load.
+
+### Cells
+
+A cell is a member of the DAO that is itself a group (R9). Cells come from two places, and one cell is one account:
+
+- **Detected:** the current signers of Operational Governance (the installed plugin whose slug is `CELL`), from the synced `members`. Nothing has to be done for a cell to be listed.
+- **Cell files:** `cells/<slug>.md` in the governance repository, whose front matter is defined once, in `src/cells/schema.ts`: `title`, `description`, `account` (CAIP-10, checksummed), `members.source`, `members.cells`, `hosting` (`hosted` or `self`), `daoURI` for a self-hosted cell, `website`, `avatar`, `issue`. The Markdown after it is a longer description. Unknown keys are refused.
+
+**Loading files.** The files are in the archive `ingestDocuments()` already downloads, and are stored before the documents and apart from them (`src/cells/files.ts`), so a wrong cell file can't hold up the documents and a wrong document can't hold up the cells. Files are read one by one. One that is not valid, or uses a slug or account another cell has, keeps its last good version, and its error is stored in `cell_repositories.file_errors`. A change to any cell marks the site's build as due, because its Cells page is cached until then.
+
+**Reading members.** `syncCells()` (`src/cells/sync.ts`) runs after the files are loaded, and after `sync()` on the cron. For every cell's account, at one finalized block, it calls `getOwners()` and `getThreshold()`: a Safe's owners are the cell's members. An account that does not answer as a Safe has no member list and still needs setting up. It also reads the `daoURI` text record of the account's ENS name (DAOIP-6), and the name and description in a self-hosted cell's own document. An account that can't be read keeps its last good read and records the error.
+
+**Cells in cells.** A cell's members can be cells: an owner whose address is another cell's account, or a slug the file lists under `members.cells` when the membership is not on chain. A cell can be a member of any number of cells. Only direct members are listed, so a loop does no harm.
+
+**Other member sources** (Splits, Hats, badges) are added as readers beside `src/cells/safe.ts`, each with its value of `members.source`, when a cell needs one.
 
 ### Snapshot
 
@@ -240,9 +256,13 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
 | `metadata` | `cid`, `json` (null when undecodable), `fetched_at` (verified IPFS content) |
 | `names` | `address`, `ens`, `resolved_at` |
+| `cells` | `slug`, `repo` (the repository the file is in), `account`, `frontmatter` (JSON), `body` (Markdown); one row per cell file |
+| `cell_repositories` | `repo`, `file_errors` (JSON: the cell files that were not accepted) |
+| `cell_accounts` | `account`, `is_safe`, `threshold`, `block`, `read_at`, `dao_uri` (the ENS text record), `document` (JSON: a self-hosted cell's name and description), `error`; one row per cell account |
+| `cell_members` | `account`, `address` (a Safe's owners) |
 | `documents` | `path` (in the governance repository), `title`, `description`, `frontmatter` (JSON), `body` (Markdown); replaced as one set (§4 Documents) |
 
-`dao`, `plugins`, `members`, `permissions` and the open rows of `proposals` are rebuilt from `events` and `metadata`, replaced in one `batch()`. Archived `proposals` rows and `activities` are written once and never rebuilt. Apart from `documents`, D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
+`dao`, `plugins`, `members`, `permissions` and the open rows of `proposals` are rebuilt from `events` and `metadata`, replaced in one `batch()`. Archived `proposals` rows and `activities` are written once and never rebuilt. Apart from `documents` and the cell files, D1 holds on-chain data only; legacy Snapshot records come from the bundled file.
 
 ---
 
@@ -322,7 +342,7 @@ The DAO contract implements `IERC4824`, and its `daoURI()` is currently empty. A
 
 **Security:** the API is `GET`/`HEAD` only; the only parameter is the proposal slug, pattern-matched; a request with a query string gets a 400, since no route takes one and each distinct query string would otherwise miss the cache and read D1; handlers read D1 only, so a request can never cause an upstream call; CORS `*` without credentials, from Hono's `cors()`, whose preflight answer allows GET and HEAD only; the standard security headers from Hono's `secureHeaders()`, with `Cross-Origin-Resource-Policy: cross-origin` since other sites may read the API; one JSON error shape with no upstream details. The one other route is the webhook, `POST /api/v1/hooks/github`, handled before the API: it acts only on a delivery signed with `GITHUB_WEBHOOK_SECRET` from `GOVERNANCE_REPO`, and its only upstream call is the archive download, after the response.
 
-**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
+**Code layout:** `src/index.ts` (fetch + scheduled), `src/api/` (one module per DAOIP-2 resource: `dao`, `members`, `proposals`, `activity`, `contracts`, `governance`, plus `bodies` and `status`; `daoip2.ts` holds the standard's schemas), `src/sync/` (`rpc`, `logs`, `discovery`, `apply`, `archive`, `ipfs`, `ens`, `sync`), `src/documents/` (`archive`, `ingest`, `builds`, `webhook`), `src/cells/` (`schema`, `files`, `safe`, `sync`, `refresh`), `src/db/`, `data/snapshot.json`, `abi/`, `migrations/`, `scripts/export-snapshot.ts`. Dependencies: `hono`, `@hono/zod-openapi`, `zod`, `viem`, `multiformats`, `@ipld/dag-pb`, `ipfs-unixfs`, `sanitize-html`, `nanotar` (the source archive) and `yaml` (front matter).
 
 ---
 
@@ -366,6 +386,8 @@ The site as built is described in `superbenefit/governance-site/.docs/ARCHITECTU
 | Unknown plugin or build | Listed on `/api/v1/status`; supported by adding its ABI and redeploying. |
 | Webhook delivery missed, or GitHub down | The documents stay as they are; the next cron tick loads `main`. The error is shown on `/api/v1/status`. |
 | Deploy hook fails | The documents are stored; the request stays pending and the next load (push or cron) asks again. |
+| A cell file is not valid | That cell keeps its last good version, or is not listed as set up if it has none. Other cells and the documents are not affected. |
+| A cell's account can't be read | That cell keeps the members last read, with the error beside them. |
 
 Failures are diagnosed from Workers Logs; each run logs one structured summary line.
 
@@ -417,6 +439,7 @@ Failures are diagnosed from Workers Logs; each run logs one structured summary l
 | Registration | on-chain `daoURI()` set by an admin; no ENS record |
 | Server ↔ site | the same API over a service binding (`fetch`), read by Astro live collections through one loader; documents read over HTTPS at build time |
 | Documents | loaded by the server from the governance repository on each push to `main` (webhook, cron fallback), served at `/api/v1/documents`; the site rebuilds through its deploy hook |
+| Cells | the signers of Operational Governance plus the cell files in the governance repository; members read from each cell's Safe |
 | Caching | Workers Cache on both Workers; the server's shared across versions; site pages up to 12 hours, archived and legacy proposal pages 30 days |
 | Site rendering | plain Astro, static output; governance routes on demand, cached with Astro route caching (`cacheCloudflare`) |
 | Snapshot | static: exported once to a committed JSON file and served from the bundle; slugs `1-L` … `16-L` |

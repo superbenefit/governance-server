@@ -14,3 +14,6 @@ export const PLUGIN_SETUP_PROCESSOR_ADDRESS = "0xe978942c691e43f65c1b7c7f8f1dc8c
 
 /** keccak256("EXECUTE_PROPOSAL_PERMISSION"): the permission an Admin plugin's admins hold on it. */
 export const EXECUTE_PROPOSAL_PERMISSION_ID: Hex = keccak256(toBytes("EXECUTE_PROPOSAL_PERMISSION"));
+
+/** The slug (process key) of the Operational Governance body, whose signers are the DAO's cells. */
+export const CELL_BODY_SLUG = "CELL";

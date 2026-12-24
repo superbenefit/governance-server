@@ -4,11 +4,11 @@
 //
 // GitHub signs each delivery with the shared secret (X-Hub-Signature-256,
 // HMAC-SHA256 of the raw body). A valid `push` to the repository's main
-// branch loads that commit's documents; a `ping`, sent when the webhook is
-// created, loads main. The load runs after the response (ctx.waitUntil), so
+// branch loads that commit's documents and cell files; a `ping`, sent when the
+// webhook is created, loads main. The load runs after the response (ctx.waitUntil), so
 // GitHub gets its answer at once. Everything else is acknowledged and ignored.
 
-import { ingestDocuments } from "./ingest";
+import { refresh } from "../cells/refresh";
 
 export const WEBHOOK_PATH = "/api/v1/hooks/github";
 
@@ -56,11 +56,11 @@ export async function handleWebhook(request: Request, env: Env, ctx: ExecutionCo
 	const purge = (tags: string[]) => ctx.cache?.purge({ tags }) ?? Promise.resolve();
 	const event = request.headers.get("x-github-event");
 	if (event === "ping") {
-		ctx.waitUntil(ingestDocuments(env, { ref: "main", purge }));
+		ctx.waitUntil(refresh(env, { ref: "main", purge }));
 		return reply(202);
 	}
 	if (event === "push" && payload.ref === "refs/heads/main" && !payload.deleted && /^[0-9a-f]{40}$/.test(payload.after ?? "")) {
-		ctx.waitUntil(ingestDocuments(env, { ref: payload.after, purge }));
+		ctx.waitUntil(refresh(env, { ref: payload.after, purge }));
 		return reply(202);
 	}
 	return reply(204);
