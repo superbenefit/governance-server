@@ -80,6 +80,15 @@ test("a gateway that serves other content than the CID names is not believed", a
 	expect(await fetchCid(cid, { gateways: gateways.slice(0, 1), fetch })).toMatchObject({ status: "pending", reason: "unavailable" });
 });
 
+// The local database doesn't enforce D1's limit of 2,000,000 bytes for a row, so this checks what is fetched.
+test("metadata too big for a database row is not stored", async () => {
+	const world = new World();
+	await world.publish({ description: "x".repeat(2_000_000) });
+	const [cid] = [...world.blocks.keys()] as [string];
+	const outcome = await fetchCid(cid, { gateways: ["https://ipfs-one.test"], fetch: world.fetch });
+	expect(outcome).toMatchObject({ status: "pending", failures: [{ error: expect.stringContaining("too_large") }] });
+});
+
 test("a proposal's HTML loses scripts, handlers, images and unsafe links", () => {
 	const html = '<h2 style="x">T</h2><img src=x onerror=alert(1)><a href="javascript:alert(1)" onclick="x">a</a><a href="//evil.test">b</a><a href="https://ok.test">c</a><iframe src="https://evil.test">d</iframe><style>p{}</style>';
 	const link = (href: string, text: string) => `<a${href} rel="noopener noreferrer nofollow" target="_blank">${text}</a>`;
