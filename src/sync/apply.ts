@@ -4,9 +4,9 @@
 //
 // Everything here is a pure function of the stored `events` (in block and log
 // order), the verified `metadata` and the archived proposals' slugs, so a
-// rebuild from the same rows always produces the same rows. rebuild()
+// rebuild from the same rows always produces the same rows. sync()
 // replaces the dao, plugins, members and permissions and the open proposals
-// in one D1 batch() through rebuildStatements(). Archived proposals and
+// in one D1 batch() with rebuildStatements(). Archived proposals and
 // activities are never touched. Permissions are derived in permissions.ts,
 // open proposals in proposals.ts.
 //
@@ -95,10 +95,6 @@ export interface Derived {
 	permissions: PermissionRow[];
 	/** The open proposals. */
 	proposals: ProposalRow[];
-	/** Slugs of open proposals without a type; loadUntyped() reads the list of all proposals back from the stored tables. */
-	untyped: string[];
-	/** Invalid `Proposal type:` declarations; loadInvalidTypes() reads the same list back from the stored tables. */
-	invalidTypes: InvalidTypeDeclaration[];
 }
 
 /** Verified metadata by CID: the `metadata.json` text of each row. */
@@ -348,14 +344,14 @@ export function derive(events: readonly TimedEvent[], metadata: MetadataByCid, a
 	members.sort((a, b) => (a.plugin < b.plugin ? -1 : a.plugin > b.plugin ? 1 : a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
 	const targets = actionTargets(discoveredTargets(discovery));
 	const permissions = derivePermissions(sorted, targets);
-	const { proposals, untyped, invalidTypes } = deriveProposals(sorted, {
+	const proposals = deriveProposals(sorted, {
 		plugins,
 		metadataCid,
 		metadataObject: (cid) => metadataObject(metadata, cid),
 		archived,
 		targets,
 	});
-	return { dao: deriveDao(sorted, metadata), plugins, members, permissions, proposals, untyped, invalidTypes };
+	return { dao: deriveDao(sorted, metadata), plugins, members, permissions, proposals };
 }
 
 /** Reads every stored event with its block time, in block and log order. */
@@ -407,8 +403,8 @@ export interface TypeReport {
 }
 
 /**
- * The rebuild's `untyped` and `invalidTypes` lists as the tables record them,
- * in plugin and proposal id order. §5 has no column for invalid declarations,
+ * The proposals without a type and the declarations that are not a type, in
+ * plugin and proposal id order. §5 has no column for invalid declarations,
  * and none is needed: a declaration depends only on the raw description in
  * the proposal's verified `metadata` row, which is stored and never
  * sanitized, so the same declaredType() the rebuild applies is applied to it
@@ -427,22 +423,6 @@ export function typeReport(rows: readonly TypeReportRow[]): TypeReport {
 		}
 	}
 	return { untyped, invalidTypes };
-}
-
-/** Reads typeReport() from the stored tables with one query. */
-export async function loadTypeReport(db: D1Database): Promise<TypeReport> {
-	const { results } = await db.prepare(TYPE_REPORT_QUERY).all<TypeReportRow>();
-	return typeReport(results);
-}
-
-/** Slugs of the stored proposals without a type: the rebuild's `untyped` list as the tables record it. */
-export async function loadUntyped(db: D1Database): Promise<string[]> {
-	return (await loadTypeReport(db)).untyped;
-}
-
-/** The invalid `Proposal type:` declarations of the stored proposals: the rebuild's `invalidTypes`. */
-export async function loadInvalidTypes(db: D1Database): Promise<InvalidTypeDeclaration[]> {
-	return (await loadTypeReport(db)).invalidTypes;
 }
 
 interface StoredProposal {
@@ -518,17 +498,6 @@ export function rebuildStatements(db: D1Database, derived: Derived): D1PreparedS
 				),
 		),
 	];
-}
-
-/**
- * Recomputes the derived tables from `events` and `metadata`, replacing them
- * in one batch(); archived proposals are only read.
- */
-export async function rebuild(db: D1Database): Promise<Derived> {
-	const [events, metadata, archived] = await Promise.all([loadEvents(db), loadMetadata(db), loadArchived(db)]);
-	const derived = derive(events, metadata, archived);
-	await db.batch(rebuildStatements(db, derived));
-	return derived;
 }
 
 // A process key becomes a proposal slug's prefix and a URL segment, so only

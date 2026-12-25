@@ -13,11 +13,6 @@ export interface ProviderCapabilities {
 	 */
 	logHistoryBlocks: number | null;
 	/**
-	 * Largest `eth_getLogs` block range the provider accepts; null when it is
-	 * not fixed (unknown or variable, so the caller's halving finds it).
-	 */
-	logRangeLimit: number | null;
-	/**
 	 * How far behind head the provider serves state, in blocks; null for an
 	 * archive node.
 	 */
@@ -37,19 +32,19 @@ export const BLOCKPI_HOST = "ethereum.public.blockpi.network";
 
 /** The §4 Providers table, keyed by hostname. */
 export const KNOWN_PROVIDERS: Readonly<Record<string, ProviderCapabilities>> = {
-	[PUBLICNODE_HOST]: { name: "PublicNode", logHistoryBlocks: 10_000, logRangeLimit: null, stateHistoryBlocks: 100 },
-	[POCKET_HOST]: { name: "Pocket", logHistoryBlocks: null, logRangeLimit: null, stateHistoryBlocks: null },
-	[MEV_BLOCKER_HOST]: { name: "MEV Blocker", logHistoryBlocks: null, logRangeLimit: 10_000, stateHistoryBlocks: null },
-	[BLOCKPI_HOST]: { name: "BlockPI", logHistoryBlocks: null, logRangeLimit: 5_000, stateHistoryBlocks: 128 },
+	[PUBLICNODE_HOST]: { name: "PublicNode", logHistoryBlocks: 10_000, stateHistoryBlocks: 100 },
+	[POCKET_HOST]: { name: "Pocket", logHistoryBlocks: null, stateHistoryBlocks: null },
+	[MEV_BLOCKER_HOST]: { name: "MEV Blocker", logHistoryBlocks: null, stateHistoryBlocks: null },
+	[BLOCKPI_HOST]: { name: "BlockPI", logHistoryBlocks: null, stateHistoryBlocks: 128 },
 };
 
 /**
- * A provider not in the table: assumed to have full log history, an
- * unknown range limit and archive state. A wrong assumption shows up as a
+ * A provider not in the table: assumed to have full log history and
+ * archive state. A wrong assumption shows up as a
  * failed call, which falls back to the next provider.
  */
 function unknownProvider(host: string): ProviderCapabilities {
-	return { name: host, logHistoryBlocks: null, logRangeLimit: null, stateHistoryBlocks: null };
+	return { name: host, logHistoryBlocks: null, stateHistoryBlocks: null };
 }
 
 export function capabilitiesFor(url: string): ProviderCapabilities {
@@ -81,15 +76,4 @@ export function parseRpcUrls(value: string): Provider[] {
 export function canServeLogs(provider: Provider, fromBlock: number, head: number): boolean {
 	const window = provider.capabilities.logHistoryBlocks;
 	return window === null || head - fromBlock <= window;
-}
-
-/** The provider's fixed `eth_getLogs` range limit, or null when it has none. */
-export function logRangeLimit(provider: Provider): number | null {
-	return provider.capabilities.logRangeLimit;
-}
-
-/** Whether the provider can serve state at `block`. */
-export function canServeState(provider: Provider, block: number, head: number): boolean {
-	const window = provider.capabilities.stateHistoryBlocks;
-	return window === null || head - block <= window;
 }

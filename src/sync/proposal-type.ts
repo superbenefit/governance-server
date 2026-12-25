@@ -139,8 +139,6 @@ export interface ResolvedType {
 	type: ProposalType | null;
 	/** declared or derived; null when there is no type (except Admin, always derived). */
 	source: ProposalTypeSource | null;
-	/** Invalid declared values (lowercased), for the status report. */
-	invalid: string[];
 }
 
 export interface TypeInput {
@@ -156,9 +154,9 @@ export interface TypeInput {
 /** Resolves a proposal's type: declared, else derived, else none (§4 "Proposal type"). */
 export function resolveProposalType(input: TypeInput): ResolvedType {
 	const derived = () => derivedType(input.actions, input.admins);
-	if (input.admin) return { type: derived(), source: "derived", invalid: [] };
+	if (input.admin) return { type: derived(), source: "derived" };
 	const declaration = declaredType(input.description);
-	if (declaration.type !== null) return { type: declaration.type, source: "declared", invalid: declaration.invalid };
+	if (declaration.type !== null) return { type: declaration.type, source: "declared" };
 	const type = derived();
-	return { type, source: type === null ? null : "derived", invalid: declaration.invalid };
+	return { type, source: type === null ? null : "derived" };
 }

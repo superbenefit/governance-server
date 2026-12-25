@@ -36,10 +36,9 @@
 //   event's startDate/endDate as Unix seconds.
 // - `proposal_type` and `proposal_type_source` come from
 //   resolveProposalType() (proposal-type.ts) over the raw metadata
-//   description and the decoded actions; untyped proposals and invalid
-//   declarations are returned alongside the rows, and apply.ts's
-//   typeReport() reads the same lists back from the stored `proposals` and
-//   `metadata` rows (§5 has no table for them).
+//   description and the decoded actions. The proposals without a type and the
+//   invalid declarations are listed by apply.ts's typeReport(), from the
+//   stored `proposals` and `metadata` rows (§5 has no table for them).
 // - Activities: `member` is the creator (created), voter (vote) or approver
 //   (approval), NULL for executed. `option` is VoteCast's voteOption as a
 //   decimal string (1 Abstain, 2 Yes, 3 No) and `weight` its votingPower as a
@@ -162,15 +161,6 @@ const seconds = (value: unknown): number | null => {
 	return Number.isSafeInteger(n) ? n : null;
 };
 
-export interface DerivedProposals {
-	/** The open proposals. */
-	proposals: ProposalRow[];
-	/** Slugs of the open proposals without a type, in creation order. */
-	untyped: string[];
-	/** Invalid type declarations, in creation order. */
-	invalidTypes: InvalidTypeDeclaration[];
-}
-
 /** A slug's prefix and number ("GCP-3" → ["GCP", 3]). */
 function slugParts(slug: string): [string, number] {
 	const dash = slug.lastIndexOf("-");
@@ -181,7 +171,7 @@ function slugParts(slug: string): [string, number] {
  * Derives the `proposals` rows of the open proposals (in creation order)
  * from the stored events. Pure; it sorts its input.
  */
-export function deriveProposals(events: readonly TimedEvent[], sources: ProposalSources): DerivedProposals {
+export function deriveProposals(events: readonly TimedEvent[], sources: ProposalSources): ProposalRow[] {
 	const sorted = [...events].sort(byPosition);
 	const targets = sources.targets ?? FIXED_TARGETS;
 	const prefixOf = new Map(sources.plugins.map((p) => [p.address.toLowerCase(), p.slug ?? p.address.toLowerCase()]));
@@ -191,8 +181,6 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 
 	const proposals = new Map<string, ProposalRow>();
 	const seen = new Set<string>();
-	const untyped: string[] = [];
-	const invalidTypes: InvalidTypeDeclaration[] = [];
 	const counters = new Map<string, number>();
 	for (const event of sorted) {
 		if (event.name !== "ProposalCreated") continue;
@@ -223,8 +211,6 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 		const slug = `${prefix}-${number}`;
 		const actions = decodeActions((args.actions ?? []) as RawAction[], targets);
 		const type = resolveProposalType({ description: typeof content?.description === "string" ? content.description : null, actions, admin, admins });
-		if (type.type === null) untyped.push(slug);
-		for (const value of type.invalid) invalidTypes.push({ slug, plugin: event.address, proposal_id: proposalId, value });
 		proposals.set(id, {
 			plugin: event.address,
 			proposal_id: proposalId,
@@ -246,7 +232,7 @@ export function deriveProposals(events: readonly TimedEvent[], sources: Proposal
 			metadata_cid: cid,
 		});
 	}
-	return { proposals: [...proposals.values()], untyped, invalidTypes };
+	return [...proposals.values()];
 }
 
 /**
