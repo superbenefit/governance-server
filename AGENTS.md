@@ -37,7 +37,7 @@ npm run db:migrate:local
 | `data/snapshot.json` | The retired Snapshot space, written by `scripts/export-snapshot.ts`; never edit by hand |
 | `data/snapshot-authors.json` | The authors two legacy proposals name in their text, keyed by Snapshot proposal id; entered by hand |
 | `migrations/` | D1 migrations for `governance-db` |
-| `test/` | Tests. `world.ts` is the stand-in for Ethereum and IPFS that they run against |
+| `test/` | Tests. `world.ts` is the stand-in for Ethereum, IPFS, GitHub and the deploy hooks that they run against |
 | `openapi.json` | Committed OpenAPI document, served at `/api/v1/openapi.json` |
 
 ## API
@@ -54,7 +54,7 @@ Routes are under `/api/v1`: `dao`, `members`, `proposals`, `proposals/{slug}`, `
 ## Tests
 
 - Vitest with `@cloudflare/vitest-plugin`, set up as [Cloudflare documents](https://developers.cloudflare.com/workers/testing/vitest-integration/). Run them before opening a pull request. There is no CI.
-- Test where a fault would hurt: chain events becoming proposals, votes, members and permissions; a failed run keeping the last good data; what is accepted from outside. Not wording, layout or what a type already guarantees.
+- Test where a fault would hurt: chain events becoming proposals, votes, members and permissions; a failed run keeping the last good data; what is accepted from outside, a cell's own repository included. Not wording, layout or what a type already guarantees.
 - A bug fix comes with a test that fails without it.
 - No test reaches the network or real data. `test/setup.ts` makes any unplanned request fail.
 

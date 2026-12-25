@@ -17,7 +17,11 @@ export default defineConfig({
 					// Stand-ins: no test may reach a real provider.
 					RPC_URLS: "https://rpc-one.test,https://rpc-two.test",
 					IPFS_GATEWAYS: "https://ipfs-one.test,https://ipfs-two.test",
+					CELL_WEBHOOK_SECRET: "cell-test-secret",
+					CELL_DEPLOY_HOOKS: JSON.stringify({ alpha: "https://alpha-hook.test" }),
 				},
+				// Only a Workflow with a binding can be followed by a test.
+				workflows: { FIRST_LOAD: { name: "governance-first-load", className: "FirstLoad" } },
 			},
 		})),
 	],

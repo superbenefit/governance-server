@@ -46,7 +46,7 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | `.agents/skills/cell-setup/` | Agent skill for setting up cells |
 | `scripts/` | OpenAPI generation, the cell file check, ABI vendoring and the one-off Snapshot export |
 | `migrations/` | D1 migrations for `governance-db` |
-| `test/` | Tests, and the stand-in for Ethereum and IPFS they run against |
+| `test/` | Tests, and the stand-in for Ethereum, IPFS and GitHub they run against |
 
 ## Development
 
