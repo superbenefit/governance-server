@@ -93,7 +93,7 @@ export function errorResponse(code: ErrorCode): Response {
  * produced. No route takes a query parameter, and Workers Cache keys on the
  * query string, so `?x=1`, `?x=2` … would each miss the cache and read D1;
  * refusing them keeps one cached copy per path. CORS and the security headers
- * come from Hono's own middleware, registered before this in src/index.ts.
+ * come from Hono's own middleware, registered before this in src/api/app.ts.
  */
 export const shared: MiddlewareHandler<ApiEnv> = async (c, next) => {
 	if (!(ALLOWED_METHODS as readonly string[]).includes(c.req.method)) {

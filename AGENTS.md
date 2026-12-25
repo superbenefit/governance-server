@@ -26,7 +26,7 @@ npm run db:migrate:local
 | Path | Contents |
 |---|---|
 | `src/index.ts` | Entry point: `fetch` (the webhook, then the API app) and `scheduled` (calls `sync()`, then `refresh()`) |
-| `src/api/` | One module per route; `http.ts` holds the shared middleware, headers and error shape |
+| `src/api/` | One module per route; `app.ts` registers them, and `http.ts` holds the shared middleware, headers and error shape |
 | `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS, sanitizing |
 | `src/documents/` | Governance documents: reading the repository's source archive, `ingestDocuments()`, the sites' deploy hooks, and the GitHub webhook |
 | `src/cells/` | Cells: the cell file's schema, loading the files and the cells' own repositories, reading each cell's Safe, and `refresh()`, which runs after a push and on the cron |
