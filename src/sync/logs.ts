@@ -39,19 +39,13 @@ export interface LogChunk {
 	size: number;
 }
 
-export type LogFetchFailure =
-	/** No provider can serve the range, or every capable provider failed. */
-	| "providers"
-	/** A range error persisted down to a single block. */
-	| "range";
-
+/** No provider can serve the range, or every capable provider failed. */
 export class LogFetchError extends Error {
 	override readonly name = "LogFetchError";
 
 	constructor(
-		readonly kind: LogFetchFailure,
 		message: string,
-		/** The provider failures behind a "providers" or "range" error. */
+		/** Each provider's failure, in order. */
 		readonly attempts: readonly RpcError[] = [],
 	) {
 		super(message);
@@ -149,14 +143,21 @@ function sortLogs<T extends RpcLog>(logs: readonly T[]): T[] {
 const BUDGET_ERROR = /\brate\b|rate[- ]?limit|quota|daily|monthly|per (second|minute|hour|day|month)|requests? limit|requests? per|too many requests|credits?\b|capacity|throttl/i;
 
 /**
+ * PublicNode's and Pocket's answer when the range ends after their newest
+ * block. Asking such a provider for less doesn't help; another one may have
+ * the blocks.
+ */
+const BEHIND_ERROR = /beyond (the )?(current )?head/i;
+
+/**
  * Whether an error means the range (or its result) is too large for the
- * provider, so a smaller range may succeed. Rate limits and request quotas
- * are not.
+ * provider, so a smaller range may succeed. Rate limits, request quotas and a
+ * provider that is behind are not.
  */
 export function isRangeError(error: RpcError): boolean {
 	if (error.kind === "too_large") return true;
 	if (error.kind !== "rpc") return false;
-	if (BUDGET_ERROR.test(error.message)) return false;
+	if (BUDGET_ERROR.test(error.message) || BEHIND_ERROR.test(error.message)) return false;
 	return error.code === -32005 || /range|limit|too many|too large|exceed|more than|max/i.test(error.message);
 }
 
@@ -182,8 +183,7 @@ export interface ChunkRequest {
 /**
  * Fetches the chunk starting at `fromBlock`, at most `size` blocks long,
  * halving the size on a range error. Throws LogFetchError when no provider
- * can serve the range, every capable provider fails, or the range cannot
- * shrink further.
+ * can serve the range or every capable provider fails.
  */
 export async function fetchChunk(client: RpcClient, request: ChunkRequest): Promise<LogChunk> {
 	const { fromBlock, toBlock, head } = request;
@@ -195,9 +195,6 @@ export async function fetchChunk(client: RpcClient, request: ChunkRequest): Prom
 		const end = Math.min(toBlock, fromBlock + size - 1);
 		const outcome = await rangeLogs(client, filters, fromBlock, end, head);
 		if (outcome.kind === "range") {
-			if (size === 1) {
-				throw new LogFetchError("range", `eth_getLogs: range error on a single block ${fromBlock}`, [outcome.error]);
-			}
 			size = Math.max(1, Math.floor(size / 2));
 			continue;
 		}
@@ -246,7 +243,7 @@ export async function refetchChunk(
 	return logs;
 }
 
-type RangeOutcome = { kind: "ok"; logs: RpcLog[]; provider: string } | { kind: "range"; error: RpcError };
+type RangeOutcome = { kind: "ok"; logs: RpcLog[]; provider: string } | { kind: "range" };
 
 /** The providers that can serve logs from `fromBlock`, in RPC_URLS order. */
 export function logProviders(providers: readonly Provider[], fromBlock: number, head: number): Provider[] {
@@ -261,7 +258,7 @@ export function logProviders(providers: readonly Provider[], fromBlock: number, 
 async function rangeLogs(client: RpcClient, filters: readonly LogFilter[], from: number, to: number, head: number): Promise<RangeOutcome> {
 	const candidates = logProviders(client.providers, from, head);
 	if (candidates.length === 0) {
-		throw new LogFetchError("providers", `eth_getLogs ${from}..${to}: no provider can serve this range`);
+		throw new LogFetchError(`eth_getLogs ${from}..${to}: no provider can serve this range`);
 	}
 	const failures: RpcError[] = [];
 	for (const provider of candidates) {
@@ -269,12 +266,13 @@ async function rangeLogs(client: RpcClient, filters: readonly LogFilter[], from:
 			return { kind: "ok", logs: await providerLogs(client, provider, filters, from, to), provider: provider.host };
 		} catch (error) {
 			if (!(error instanceof RpcError)) throw error;
-			if (isRangeError(error)) return { kind: "range", error };
+			// A single block can't be made smaller, so that is a failure like any other.
+			if (isRangeError(error) && from < to) return { kind: "range" };
 			failures.push(error);
 		}
 	}
 	const detail = failures.map((failure) => failure.message).join("; ");
-	throw new LogFetchError("providers", `eth_getLogs ${from}..${to}: every provider failed: ${detail}`, failures);
+	throw new LogFetchError(`eth_getLogs ${from}..${to}: every provider failed: ${detail}`, failures);
 }
 
 /**
