@@ -46,6 +46,7 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | `.agents/skills/cell-setup/` | Agent skill for setting up cells |
 | `scripts/` | OpenAPI generation, the cell file check, ABI vendoring and the one-off Snapshot export |
 | `migrations/` | D1 migrations for `governance-db` |
+| `test/` | Tests, and the stand-in for Ethereum and IPFS they run against |
 
 ## Development
 
@@ -54,6 +55,7 @@ Node 26 (`.node-version`).
 ```bash
 npm ci
 npm run typecheck   # checks worker-configuration.d.ts is current, then tsc
+npm test            # runs the tests, with no network and a local D1
 npm run build       # bundles the Worker without deploying
 npm run openapi     # regenerates openapi.json from the route schemas
 npm run -s check-cell -- ../governance/cells/<slug>.md  # checks a cell file

@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "wrangler dev",
     "build": "wrangler build",
-    "typecheck": "wrangler types --include-runtime=false --strict-vars=false --check && tsc --noEmit",
+    "typecheck": "wrangler types --include-runtime=false --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p test",
     "cf-typegen": "wrangler types --include-runtime=false --strict-vars=false",
     "db:migrate:local": "wrangler d1 migrations apply governance-db --local",
     "openapi": "node scripts/openapi.mjs",
     "check-cell": "node scripts/check-cell.mjs",
-    "export-snapshot": "node scripts/export-snapshot.ts"
+    "export-snapshot": "node scripts/export-snapshot.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.4",
@@ -27,11 +28,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20261210.1",
     "@types/node": "^26.6.12",
     "@types/sanitize-html": "^2.16.2",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.173.1"
   },
   "packageManager": "npm@11.21.3"

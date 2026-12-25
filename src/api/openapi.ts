@@ -2,8 +2,7 @@
 // the API. It is generated at build time by `npm run openapi`
 // (scripts/openapi.mjs), committed as openapi.json at the repository root,
 // and bundled into the Worker as a static module, so serving it reads no D1
-// and costs nothing. CI regenerates it and fails when the committed file
-// differs.
+// and costs nothing. `npm test` fails when the committed file differs.
 
 import { createRoute, type OpenAPIHono, type RouteHandler, z } from "@hono/zod-openapi";
 import committed from "../../openapi.json";
