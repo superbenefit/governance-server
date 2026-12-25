@@ -16,6 +16,14 @@ import { PUBLICNODE_HOST, type Provider, parseRpcUrls } from "./providers";
 export const RPC_TIMEOUT_MS = 10_000;
 /** Largest JSON-RPC response accepted (a 5,000-block log range is far smaller). */
 export const RPC_MAX_BYTES = 4 * 1024 * 1024;
+/**
+ * With `waitOutRateLimits`: the pause before a request that a provider refused
+ * with HTTP 429 is sent again, and how often that is done. Together they are
+ * longer than the one-minute window of Pocket's limit (60 requests a minute,
+ * by its `x-ratelimit-*` headers, 2026-12-25).
+ */
+export const RATE_LIMIT_WAIT_MS = 20_000;
+export const RATE_LIMIT_WAITS = 6;
 
 export type RpcFailure =
 	/** No complete response within the timeout. */
@@ -84,6 +92,8 @@ export interface RpcClientOptions {
 	maxBytes?: number;
 	/** Injected in tests; defaults to the global fetch. */
 	fetch?: FetchFn;
+	/** Wait and ask again when a provider limits requests, instead of moving on to the next one. For the first load, which has time. */
+	waitOutRateLimits?: boolean;
 }
 
 export interface CallOptions {
@@ -103,6 +113,7 @@ export class RpcClient {
 	private readonly timeoutMs: number;
 	private readonly maxBytes: number;
 	private readonly fetchFn: FetchFn | undefined;
+	private readonly rateLimitWaits: number;
 	private nextId = 1;
 
 	constructor(providers: readonly Provider[], options: RpcClientOptions = {}) {
@@ -111,6 +122,7 @@ export class RpcClient {
 		this.timeoutMs = options.timeoutMs ?? RPC_TIMEOUT_MS;
 		this.maxBytes = options.maxBytes ?? RPC_MAX_BYTES;
 		this.fetchFn = options.fetch;
+		this.rateLimitWaits = options.waitOutRateLimits ? RATE_LIMIT_WAITS : 0;
 	}
 
 	/** A client for the RPC_URLS var. */
@@ -163,16 +175,7 @@ export class RpcClient {
 
 		let text: string;
 		try {
-			const { body } = await boundedFetch(
-				provider.url,
-				{
-					method: "POST",
-					headers: { "content-type": "application/json", accept: "application/json" },
-					body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
-				},
-				{ timeoutMs: this.timeoutMs, maxBytes: this.maxBytes, fetch: this.fetchFn },
-			);
-			text = new TextDecoder().decode(body);
+			text = await this.post(provider, JSON.stringify({ jsonrpc: "2.0", id, method, params }));
 		} catch (error) {
 			if (error instanceof BoundedFetchError) {
 				const kind = error.kind === "network" ? "http" : error.kind;
@@ -206,6 +209,23 @@ export class RpcClient {
 			throw new RpcError("invalid", `${where}: result failed validation: ${parsed.error.message}`, provider.host);
 		}
 		return parsed.data;
+	}
+
+	/** One request's response text. A request refused with HTTP 429 is sent again after a pause, `rateLimitWaits` times. */
+	private async post(provider: Provider, body: string): Promise<string> {
+		for (let waits = 0; ; waits++) {
+			try {
+				const response = await boundedFetch(
+					provider.url,
+					{ method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body },
+					{ timeoutMs: this.timeoutMs, maxBytes: this.maxBytes, fetch: this.fetchFn },
+				);
+				return new TextDecoder().decode(response.body);
+			} catch (error) {
+				if (!(error instanceof BoundedFetchError) || error.status !== 429 || waits >= this.rateLimitWaits) throw error;
+				await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WAIT_MS));
+			}
+		}
 	}
 
 	/**
