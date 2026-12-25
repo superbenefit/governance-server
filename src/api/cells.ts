@@ -67,7 +67,7 @@ const cellFields = {
 		description:
 			"detected: known only as a signer of Operational Governance. set-up: it has a cell file. linked: its account's ENS name also has a daoURI record that points at its document here. self-hosted: it hosts its own document, which this server has read.",
 	}),
-	source: z.literal("safe").optional().openapi({ description: "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up." }),
+	source: z.literal("safe").optional().openapi({ description: "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up, and before the first read." }),
 	threshold: z.int().optional().openapi({ description: "How many of the Safe's owners must sign." }),
 	file: z.url().optional().openapi({ description: "The cell's file on GitHub; omitted when it has none." }),
 	website: z.url().optional(),
@@ -75,7 +75,7 @@ const cellFields = {
 	repository: z.url().optional().openapi({ description: "The cell's own governance repository on GitHub." }),
 	readAt: z.int().optional().openapi({ description: "When the account was last read, Unix seconds; omitted before the first read." }),
 	block: z.int().optional().openapi({ description: "The Ethereum block it was read at." }),
-	error: z.string().optional().openapi({ description: "The error from the last read; the rest is then from the last good one. Omitted when there is none." }),
+	error: z.string().optional().openapi({ description: "The error from the last read; the rest is then from the last good one. A cell whose account has never been read says so here, with the reason. Omitted when there is none." }),
 };
 
 export const cellEntrySchema = z
@@ -267,6 +267,14 @@ export function cellRowsOf(results: readonly D1Result<unknown>[]): CellRows {
 
 const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
+/** The `error` of a cell: the last read's, or that there has been no read yet, with the reason when one failed. */
+function errorOf(read: AccountRow | undefined): string | undefined {
+	const error = present(read?.error);
+	if (read !== undefined && read.read_at !== null) return error;
+	const never = "The account has not been read from Ethereum yet, so its members on chain are not known.";
+	return error === undefined ? never : `${never} The last try failed: ${error}`;
+}
+
 type CellsEnv = Pick<Env, "PUBLIC_URL" | "GOVERNANCE_REPO">;
 
 /** Every cell: the ones with a file by slug, then the detected ones by address. */
@@ -302,7 +310,7 @@ export function cellsOf(rows: CellRows, env: CellsEnv): CellEntry[] {
 			repository: data?.repo === undefined ? undefined : `https://github.com/${data.repo}`,
 			readAt: read?.read_at ?? undefined,
 			block: read?.block ?? undefined,
-			error: present(read?.error),
+			error: errorOf(read),
 			name: (selfHosted ? own.name : data?.title) ?? ensName ?? short(address),
 			description: present(selfHosted ? (own.description ?? data?.description) : data?.description),
 			about: present(body)?.trim(),

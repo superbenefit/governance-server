@@ -1161,7 +1161,7 @@
             "enum": [
               "safe"
             ],
-            "description": "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up."
+            "description": "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up, and before the first read."
           },
           "threshold": {
             "type": "integer",
@@ -1195,7 +1195,7 @@
           },
           "error": {
             "type": "string",
-            "description": "The error from the last read; the rest is then from the last good one. Omitted when there is none."
+            "description": "The error from the last read; the rest is then from the last good one. A cell whose account has never been read says so here, with the reason. Omitted when there is none."
           },
           "name": {
             "type": "string",
@@ -1379,7 +1379,7 @@
             "enum": [
               "safe"
             ],
-            "description": "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up."
+            "description": "Where the member list comes from. Omitted when the account is not a Safe, so the cell still needs setting up, and before the first read."
           },
           "threshold": {
             "type": "integer",
@@ -1413,7 +1413,7 @@
           },
           "error": {
             "type": "string",
-            "description": "The error from the last read; the rest is then from the last good one. Omitted when there is none."
+            "description": "The error from the last read; the rest is then from the last good one. A cell whose account has never been read says so here, with the reason. Omitted when there is none."
           }
         },
         "required": [
@@ -1660,7 +1660,34 @@
                 "file_errors"
               ]
             },
-            "description": "The repositories that cell files are read from. Errors reading a cell's account are in /api/v1/cells."
+            "description": "The repositories that cell files are read from. An account that has never been read is in `unread_cells`; other errors reading an account are in /api/v1/cells."
+          },
+          "unread_cells": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The cell's slug, as in /api/v1/cells.",
+                  "example": "aifs"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "CAIP-10 id of the cell's account."
+                },
+                "error": {
+                  "type": "string",
+                  "description": "That the account has not been read yet, and why when a read failed."
+                }
+              },
+              "required": [
+                "slug",
+                "id",
+                "error"
+              ]
+            },
+            "description": "Cells whose account has never been read from Ethereum, so their members on chain are not known."
           },
           "registration": {
             "type": "object",
@@ -1692,6 +1719,7 @@
           "invalid_type_declarations",
           "documents",
           "cell_repositories",
+          "unread_cells",
           "registration"
         ]
       }

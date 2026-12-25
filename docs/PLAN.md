@@ -224,7 +224,7 @@ A cell is a member of the DAO that is itself a group (R9). Cells come from two p
 
 **Loading files.** The files are in the archive `ingestDocuments()` already downloads, and are stored before the documents and apart from them (`src/cells/files.ts`), so a wrong cell file can't hold up the documents and a wrong document can't hold up the cells. Files are read one by one. One that is not valid, or uses a slug or account another cell has, keeps its last good version, and its error is stored in `cell_repositories.file_errors`. A change to any cell marks the site's build as due, because its Cells page is cached until then.
 
-**Reading members.** `syncCells()` (`src/cells/sync.ts`) runs after the files are loaded, and after `sync()` on the cron. For every cell's account, at one finalized block, it calls `getOwners()` and `getThreshold()`: a Safe's owners are the cell's members. An account that does not answer as a Safe has no member list and still needs setting up. It also reads the `daoURI` text record of the account's ENS name (DAOIP-6), and the name and description in a self-hosted cell's own document. An account that can't be read keeps its last good read and records the error.
+**Reading members.** `syncCells()` (`src/cells/sync.ts`) runs after the files are loaded, and after `sync()` on the cron. For every cell's account, at one finalized block, it calls `getOwners()` and `getThreshold()`: a Safe's owners are the cell's members. An account that does not answer as a Safe has no member list and still needs setting up. It also reads the `daoURI` text record of the account's ENS name (DAOIP-6), and the name and description in a self-hosted cell's own document. An account that can't be read keeps its last good read and records the error; when no block can be read at all, every account does. A cell whose account has never been read says so in its `error`, with the reason, and is listed under `unread_cells` on `/api/v1/status`, so an empty member list is never mistaken for a cell without members.
 
 **Cells in cells.** A cell's members can be cells: an owner whose address is another cell's account, or a slug the file lists under `members.cells` when the membership is not on chain. A cell can be a member of any number of cells. Only direct members are listed, so a loop does no harm.
 
@@ -289,7 +289,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
 | `GET /api/v1/contracts` | contractsURI | `contracts: [{ id, name, description }]` |
 | `GET /api/v1/governance.md` | governanceURI | Markdown (`text/markdown`) |
 | `GET /api/v1/bodies` | extension (`bodiesURI`) | `bodies: [...]`: each governance body with its settings and permissions |
-| `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration, the repositories cell files are read from |
+| `GET /api/v1/status` | extension (`statusURI`) | `status: {...}`: `last_run_at`, `last_error`, untyped proposals, invalid type declarations, unsupported plugins, daoURI registration, the repositories cell files are read from, the cells whose account has never been read |
 | `GET /api/v1/documents` | extension (`documentsURI`) | `documents: [{ path, title, description, frontmatter, body }]` with the `repository` and the loaded `commit` (§4 Documents) |
 | `GET /api/v1/proposals/{slug}` | extension | one proposal object with its full description, decoded actions and, once archived, its activities |
 | `GET /api/v1/cells` | extension (`cellsURI`) | `cells: [...]`: every cell with its account, state, members and what it is a member of (§4 Cells) |
@@ -407,7 +407,7 @@ The site as built is described in `superbenefit/governance-site/.docs/ARCHITECTU
 | Deploy hook fails | The documents are stored; the request stays pending and the next load (push or cron) asks again. |
 | A cell file is not valid | That cell keeps its last good version, or is not listed as set up if it has none. Other cells and the documents are not affected. |
 | A cell's own repository can't be loaded, or one of its documents is not valid | That repository's last good set stays, with the error on `/api/v1/status`. Nothing else is affected. |
-| A cell's account can't be read | That cell keeps the members last read, with the error beside them. |
+| A cell's account can't be read | That cell keeps the members last read, with the error beside them. If it has never been read, `/api/v1/cells` and `/api/v1/status` say so, with the reason. |
 
 Failures are diagnosed from Workers Logs; each run logs one structured summary line.
 
