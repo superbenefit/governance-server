@@ -25,6 +25,9 @@ import { type RpcClient, RpcError, blockNumber, hash32 } from "./rpc";
 /** The first range tried for each run's chunks, in blocks. */
 export const INITIAL_CHUNK_BLOCKS = 5_000;
 
+/** About a day. A provider is not expected to be further behind than this. */
+const RECENT_BLOCKS = 7_200;
+
 /** A log with its block's timestamp, ready for `events.time` (Unix seconds). */
 export type TimedLog = RpcLog & { time: number };
 
@@ -263,7 +266,7 @@ async function rangeLogs(client: RpcClient, filters: readonly LogFilter[], from:
 	const failures: RpcError[] = [];
 	for (const provider of candidates) {
 		try {
-			return { kind: "ok", logs: await providerLogs(client, provider, filters, from, to), provider: provider.host };
+			return { kind: "ok", logs: await providerLogs(client, provider, filters, from, to, head), provider: provider.host };
 		} catch (error) {
 			if (!(error instanceof RpcError)) throw error;
 			// A single block can't be made smaller, so that is a failure like any other.
@@ -278,12 +281,15 @@ async function rangeLogs(client: RpcClient, filters: readonly LogFilter[], from:
 /**
  * One provider's logs for the selection filters: one eth_getLogs request
  * with their union, then only the logs one of them matches, deduplicated and
- * sorted.
+ * sorted. Near `head` the provider must also have the range's last block: MEV Blocker, for
+ * one, answers a range it doesn't have yet with no logs instead of an error,
+ * and the sync would move past events it never saw.
  */
-async function providerLogs(client: RpcClient, provider: Provider, filters: readonly LogFilter[], from: number, to: number): Promise<RpcLog[]> {
+async function providerLogs(client: RpcClient, provider: Provider, filters: readonly LogFilter[], from: number, to: number, head: number): Promise<RpcLog[]> {
 	const request = requestFilter(filters);
 	const params = [{ fromBlock: hex(from), toBlock: hex(to), address: request.address, topics: request.topics }];
 	const logs = await client.callOn(provider, "eth_getLogs", params, logsResult);
+	if (head - to < RECENT_BLOCKS) await client.callOn(provider, "eth_getBlockByNumber", [hex(to), false], blockHeader);
 	const byPosition = new Map<string, RpcLog>();
 	for (const log of logs) {
 		if (log.blockNumber < from || log.blockNumber > to || log.removed === true) {
