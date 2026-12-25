@@ -24,8 +24,11 @@ import type { DecodedEvent } from "./events";
 
 /** Milliseconds per gateway request, body included. */
 export const IPFS_TIMEOUT_MS = 10_000;
-/** Largest block accepted. Gateways and bitswap cap a block at 1–2 MiB. */
-export const IPFS_MAX_BYTES = 2 * 1024 * 1024;
+/**
+ * Largest block accepted. The text is stored in one row, and D1 refuses a row over 2,000,000 bytes
+ * (https://developers.cloudflare.com/d1/platform/limits/), so this leaves room for the other columns.
+ */
+export const IPFS_MAX_BYTES = 1_900_000;
 
 /** Multicodec codes of the CIDs this fetcher verifies. */
 export const DAG_PB_CODE = dagPb.code; // 0x70
