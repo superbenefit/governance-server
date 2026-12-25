@@ -60,6 +60,8 @@ export interface SyncOptions {
 	maxChunks?: number;
 	/** Most ENS lookups; defaults to ENS_MAX_PER_RUN. */
 	nameLimit?: number;
+	/** Wait when an Ethereum provider limits requests, instead of moving on to the next one. */
+	waitOutRateLimits?: boolean;
 	/** Receives the run's one log line; defaults to console.log. */
 	log?: (line: string) => void;
 }
@@ -199,7 +201,7 @@ export async function sync(env: Pick<Env, "DB" | "RPC_URLS" | "IPFS_GATEWAYS">, 
 	let cursor = state.cursor_block;
 	summary.cursor_before = cursor;
 
-	const client = RpcClient.fromEnv(env, { fetch: countedFetch });
+	const client = RpcClient.fromEnv(env, { fetch: countedFetch, waitOutRateLimits: options.waitOutRateLimits });
 	let pin: Pin | null = null;
 
 	try {

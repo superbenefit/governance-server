@@ -1,10 +1,11 @@
 // The first load (docs/PLAN.md §4 First load): fills the tables once, on
 // demand, after a release that adds tables or sources. It runs the same code
-// as the cron, and differs from it in four ways: a source that does not
-// answer is tried again within minutes, not at the next cron tick; every ENS
-// name that is due is looked up, not 20 a run; the sites are asked to rebuild
-// only once every source has been read; and it ends with the row counts, or
-// with an error that names what is missing.
+// as the cron, and differs from it in five ways: a source that does not
+// answer is tried again within minutes, not at the next cron tick; an Ethereum
+// provider that limits requests is waited for; every ENS name that is due is
+// looked up, not 20 a run; the sites are asked to rebuild only once every
+// source has been read; and it ends with the row counts, or with an error that
+// names what is missing.
 //
 // It is a Workflow, so only someone signed in to the Cloudflare account can
 // start it, and the API stays read-only. Loading twice changes nothing.
@@ -38,8 +39,14 @@ export class FirstLoad extends WorkflowEntrypoint<Env> {
 	async run(_event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep) {
 		// A step that throws is run again, by default 5 times over about 5
 		// minutes. What a try did read is stored, so the next one adds to it.
-		const loaded = await step.do("load every source", async () => {
-			const chain = await sync(this.env, { nameLimit: ENS_ALL_DUE });
+		const loaded = await step.do("load every source", { timeout: "30 minutes" }, async () => {
+			// One sync() stops after 5 minutes, 100 log chunks or a provider's
+			// error, and the next goes on from there. From an empty database the
+			// chain's history takes several, so run it for as long as it gets
+			// further.
+			let chain: SyncSummary;
+			do chain = await sync(this.env, { nameLimit: ENS_ALL_DUE, waitOutRateLimits: true });
+			while (chain.outcome !== "synced" && chain.cursor !== chain.cursor_before);
 			const sources = await load(this.env, { nameLimit: ENS_ALL_DUE });
 			const problems = missing(chain, sources);
 			if (problems.length > 0) throw new Error(problems.join("\n"));

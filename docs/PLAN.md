@@ -64,7 +64,7 @@ The **API is the contract** between the two. The site never reads D1 or the chai
 
 **The server is a DAO API.** It is structured the way DAOIP-2 / ERC-4824 describes a DAO: one entry document, the **daoURI**, that links to five resources: **members**, **proposals**, **activity log**, **contracts** and **governance**. The tables (§5), the API routes (§6) and the site's collections (§7) all follow those five resources. Everything SuperBenefit needs beyond the standard (bodies, voting power, outcomes, evidence) is carried as extra fields on the standard documents, which DAOIP-2 allows.
 
-**Why a plain cron and not Workflows:** a normal run is a handful of outbound calls and the full backfill is under 60. The per-chunk cursor in D1 makes a run resumable and the next run is the retry, so durable steps would add a primitive without removing any code. The first load is a Workflow for another reason: a cron can't be run on demand, and a Workflow can, by someone signed in to the Cloudflare account, with no route added to the public API.
+**Why a plain cron and not Workflows:** a normal run is a handful of outbound calls. The per-chunk cursor in D1 makes a run resumable and the next run is the retry, so durable steps would add a primitive without removing any code. The first load is a Workflow for another reason: a cron can't be run on demand, and a Workflow can, by someone signed in to the Cloudflare account, with no route added to the public API.
 
 **Wrangler settings (server):** D1 binding, cron `0 */12 * * *`, `"cache": { "enabled": true, "cross_version_cache": true }` (Wrangler ≥ 4.107; without `cross_version_cache` every deploy empties the cache and with it the stale copies §8 relies on), `nodejs_compat`, `"observability": { "enabled": true }`, the Workflow `governance-first-load` under `exports`, `"workers_dev": false` with `"preview_urls": true` (the API is reached only through its route, whose zone rules don't cover a workers.dev address; preview versions keep their URLs), plain `vars`: `RPC_URLS`, `IPFS_GATEWAYS`, `PUBLIC_URL` (the server's own origin, for the absolute URIs in the daoURI document), `SITE_URL` and `GOVERNANCE_REPO` (`superbenefit/governance`), and `"secrets": { "required": ["GITHUB_WEBHOOK_SECRET", "SITE_DEPLOY_HOOK"] }`, so a deploy fails while either secret is missing (`CELL_WEBHOOK_SECRET` and `CELL_DEPLOY_HOOKS` are optional, so they are typed in `src/env.d.ts` instead). The service binding must use `fetch`, not RPC methods: Workers Cache only covers `fetch`.
 
@@ -194,7 +194,7 @@ Admin proposals have no description and are always derived. Legacy Snapshot prop
 | Provider | Logs | State |
 |---|---|---|
 | PublicNode (`ethereum-rpc.publicnode.com`) | last ~10,000 blocks only | ~100 blocks behind head |
-| Pocket (`eth.api.pocket.network`) | full history; range limit varies | archive |
+| Pocket (`eth.api.pocket.network`) | full history; range limit varies; 60 requests a minute (2026-12-25) | archive |
 | MEV Blocker | full history; 10,000-block ranges | archive |
 | BlockPI | full history; 5,000-block ranges | 128 blocks behind head |
 
@@ -245,6 +245,7 @@ New tables are empty until something fills them, and the scheduled check is a po
 
 - **It runs the server's own load:** `sync()`, then the documents, the cells' repositories and the cells' accounts, as on the cron.
 - **It retries by itself:** a run in which any source could not be read is tried again, up to 5 times over about 5 minutes. Each try keeps what it read. If something is still missing, the Workflow ends with an error that names it, and it can be started again.
+- **It reads the chain's whole history when it has to.** From an empty database that takes about 1,000 requests, because Pocket's smallest range limit is 1,000 blocks, and Pocket allows 60 a minute (measured 2026-12-25). So the first load waits when a provider limits requests, where the cron moves on to the next provider, and it runs `sync()` again for as long as the cursor moves. On a database that is up to date it asks for no more than the cron does.
 - **It looks up every ENS name that is due**, not 20 a run, so every member has a name from the start.
 - **The sites come last:** once everything is loaded it waits a minute, so that the API's cached answers (`max-age=60`) are gone, then asks the sites that are due to rebuild.
 - **It ends with the row counts** of what is stored and any cell file that was refused.
