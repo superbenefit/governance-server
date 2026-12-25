@@ -36,6 +36,7 @@ Every response carries CORS `*` and `Cache-Control: public, max-age=60, stale-if
 | Path | Contents |
 |---|---|
 | `src/index.ts` | Worker entry point: `fetch` (API) and `scheduled` (sync) |
+| `src/first-load.ts` | The Workflow that fills the tables once, on demand |
 | `src/api/` | One module per route |
 | `src/sync/` | `sync()` and its parts: RPC, logs, discovery, apply, archive, IPFS, ENS |
 | `src/documents/` | Loading the governance documents, and the GitHub webhook |
@@ -70,6 +71,19 @@ It needs two Worker secrets, and a deploy fails without them: `GITHUB_WEBHOOK_SE
 
 A cell with its own governance repository needs two more, both optional: `CELL_WEBHOOK_SECRET`, the secret of the webhook on that repository (same URL, content type and event), and `CELL_DEPLOY_HOOKS`, a JSON object of cell slug to the Workers Builds deploy hook of that cell's site, such as `{"aifs": "https://…"}`. Without them the cron still loads the repository every 12 hours.
 
-A deploy doesn't apply D1 migrations. Apply a new one to `governance-db` before the change that needs it is merged: `npx wrangler d1 migrations apply governance-db --remote`.
+A deploy doesn't apply D1 migrations and doesn't fill new tables. See the next section.
 
 Workers Builds deploys the `main` branch and uploads a preview version for every other branch. Domains and routes are set in the Cloudflare dashboard: the API is reached through the Worker route `governance.superbenefit.org/api/*`, and the governance site's Worker serves every other path on that hostname.
+
+## Releasing new tables or sources
+
+When a change adds tables, or a new place to read data from, release it in this order. Put the code that loads the data in a pull request below the ones that serve it, so that the data can be checked before anything depends on it.
+
+1. Note where the database is now, so it can be restored: `npx wrangler d1 time-travel info governance-db`.
+2. Apply the migrations: `npx wrangler d1 migrations apply governance-db --remote`.
+3. Merge the pull request that loads the data, and wait for its deploy.
+4. Start the first load: `npx wrangler workflows trigger governance-first-load`. Its state and result are in `npx wrangler workflows instances describe governance-first-load latest`.
+5. When it is complete, compare the row counts in its result with what you expect, and check that `/api/v1/status` shows no errors.
+6. Merge the pull requests that serve the data, then the sites that read it.
+
+The first load can also be started and followed on the Cloudflare dashboard's [Workflows page](https://dash.cloudflare.com/?to=/:account/workers/workflows), or through Cloudflare's API with `POST /accounts/{account_id}/workflows/governance-first-load/instances`. It takes a few minutes at most when every source answers: it ends with a one-minute wait before it asks the sites to rebuild. If a source doesn't answer, it tries again for about 5 minutes and then ends with an error that names what is missing. Start it again once the source is back. Running it on full tables changes nothing.

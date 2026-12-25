@@ -32,6 +32,8 @@ export interface CellsSummary {
 	safes: number;
 	/** `<account>: <error>` for each account that could not be read. */
 	errors: string[];
+	/** The name lookup that got no answer and stopped the lookups, if any. */
+	names_failed: string | null;
 	duration_ms: number;
 	error: string | null;
 }
@@ -87,12 +89,16 @@ export async function syncCells(env: Pick<Env, "DB" | "RPC_URLS">, options: Sync
 	const log = options.log ?? ((line: string) => console.log(line));
 	const doFetch: FetchFn = options.fetch ?? ((input, init) => fetch(input, init));
 	const db = env.DB;
-	const summary: CellsSummary = { event: "cells", outcome: "failed", block: null, accounts: 0, safes: 0, errors: [], duration_ms: 0, error: null };
+	const summary: CellsSummary = { event: "cells", outcome: "failed", block: null, accounts: 0, safes: 0, errors: [], names_failed: null, duration_ms: 0, error: null };
 	const recordError = (accounts: readonly string[], message: string) => db.prepare(RECORD_ERROR).bind(JSON.stringify(accounts), message).run();
 
 	try {
 		const rpc = RpcClient.fromEnv(env, { fetch: doFetch });
-		await resolveNames(rpc, db, { now: now() });
+		const lookUpNames = async () => {
+			const { failed } = await resolveNames(rpc, db, { now: now() });
+			summary.names_failed = failed && `${failed.address}: ${failed.error}`;
+		};
+		await lookUpNames();
 		const { results: rows } = await db.prepare(ACCOUNTS_QUERY).bind(CELL_BODY_SLUG).all<AccountRow>();
 		summary.accounts = rows.length;
 		const gone = db.prepare("DELETE FROM cell_accounts WHERE account NOT IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(rows.map((row) => row.account)));
@@ -121,7 +127,7 @@ export async function syncCells(env: Pick<Env, "DB" | "RPC_URLS">, options: Sync
 				}
 			}
 			// The names of members read for the first time.
-			await resolveNames(rpc, db, { now: now() });
+			await lookUpNames();
 		}
 		summary.outcome = "read";
 	} catch (error) {
