@@ -42,6 +42,8 @@ export interface SyncCellsOptions {
 	fetch?: FetchFn;
 	now?: () => number;
 	log?: (line: string) => void;
+	/** Most ENS lookups each time names are looked up; defaults to ENS_MAX_PER_RUN. */
+	nameLimit?: number;
 }
 
 /** Every cell account with its file's front matter, if it has one, and its ENS name. */
@@ -95,7 +97,7 @@ export async function syncCells(env: Pick<Env, "DB" | "RPC_URLS">, options: Sync
 	try {
 		const rpc = RpcClient.fromEnv(env, { fetch: doFetch });
 		const lookUpNames = async () => {
-			const { failed } = await resolveNames(rpc, db, { now: now() });
+			const { failed } = await resolveNames(rpc, db, { now: now(), limit: options.nameLimit });
 			summary.names_failed = failed && `${failed.address}: ${failed.error}`;
 		};
 		await lookUpNames();

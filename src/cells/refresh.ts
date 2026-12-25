@@ -15,6 +15,8 @@ import { type CellsSummary, syncCells } from "./sync";
 export interface RefreshOptions extends IngestOptions {
 	/** The cell repository a webhook delivery came from: the DAO's own repository and the other cells' are then left alone. */
 	cellRepo?: string;
+	/** Most ENS lookups each time names are looked up; defaults to ENS_MAX_PER_RUN. */
+	nameLimit?: number;
 }
 
 /**

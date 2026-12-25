@@ -113,7 +113,7 @@ One function, `sync()`, run by the cron every 12 hours.
 3. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. A file that is not a single block is recorded as undecodable and not fetched again. The verified content is stored as fetched in `metadata`. Proposal descriptions (the Aragon app writes HTML) are **sanitized when the proposal row is built**, against a tag allow-list, so only sanitized HTML ever reaches `proposals` and the API.
 4. **Rebuild**, only if this run stored events or new metadata (or the stored `rebuild_version` is older than the code's): recompute the DAO row, plugins, members, permissions and **open** proposals from all stored events. Archived proposals and activities are not touched.
 5. **Archive** (see "Archiving"), once the cursor has reached `F`. A run that is still backfilling skips it, so no proposal is archived before all its events are stored.
-6. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Names older than 7 days are refreshed, at most 20 names per run.
+6. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Names older than 7 days are refreshed, at most 20 names per run. The first load looks up every name that is due.
 7. **Record** `last_run_at` and `last_error` (empty after a run without errors), and log one structured summary line.
 
 ### Events decoded
@@ -245,6 +245,7 @@ New tables are empty until something fills them, and the scheduled check is a po
 
 - **It runs the server's own load:** `sync()`, then the documents, the cells' repositories and the cells' accounts, as on the cron.
 - **It retries by itself:** a run in which any source could not be read is tried again, up to 5 times over about 5 minutes. Each try keeps what it read. If something is still missing, the Workflow ends with an error that names it, and it can be started again.
+- **It looks up every ENS name that is due**, not 20 a run, so every member has a name from the start.
 - **The sites come last:** once everything is loaded it waits a minute, so that the API's cached answers (`max-age=60`) are gone, then asks the sites that are due to rebuild.
 - **It ends with the row counts** of what is stored and any cell file that was refused.
 

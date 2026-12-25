@@ -9,7 +9,8 @@
 // contract chose. Such a revert, like any other revert, counts as "no
 // primary name".
 //
-// Each run looks up at most ENS_MAX_PER_RUN addresses: addresses with no
+// Each run looks up at most ENS_MAX_PER_RUN addresses, and the first load
+// (src/first-load.ts) every address that is due: addresses with no
 // `names` row first (in address order), then those whose row is at least
 // ENS_REFRESH_SECONDS old (oldest first). Every lookup that answers is
 // stored, including "no name" (`ens` NULL), with `resolved_at` set, so it is
@@ -27,6 +28,8 @@ import { RpcError, type RpcClient } from "./rpc";
 export const ENS_REFRESH_SECONDS = 7 * 24 * 60 * 60;
 /** Most lookups made in one run. */
 export const ENS_MAX_PER_RUN = 20;
+/** As a run's limit: every address that is due. SQLite takes a negative LIMIT as none. */
+export const ENS_ALL_DUE = -1;
 
 /** A JSON-RPC error that is a contract revert: a deterministic answer, not a provider failure. */
 export function isRevert(error: RpcError): boolean {
@@ -83,12 +86,12 @@ export interface NamesReport {
 export interface ResolveNamesOptions {
 	/** Unix seconds; defaults to the clock. */
 	now?: number;
-	/** Most lookups in this run; defaults to ENS_MAX_PER_RUN. */
+	/** Most lookups in this run; defaults to ENS_MAX_PER_RUN. ENS_ALL_DUE looks up every address that is due. */
 	limit?: number;
 }
 
 /**
- * The addresses due for a lookup at `now`, at most `limit`: those
+ * The addresses due for a lookup at `now`, at most `limit` (ENS_ALL_DUE for all): those
  * with no `names` row first, in address order, then those resolved at least
  * ENS_REFRESH_SECONDS ago, oldest first.
  */

@@ -1,9 +1,10 @@
 // The first load (docs/PLAN.md §4 First load): fills the tables once, on
 // demand, after a release that adds tables or sources. It runs the same code
-// as the cron, and differs from it in three ways: a source that does not
-// answer is tried again within minutes, not at the next cron tick; the sites
-// are asked to rebuild only once every source has been read; and it ends with
-// the row counts, or with an error that names what is missing.
+// as the cron, and differs from it in four ways: a source that does not
+// answer is tried again within minutes, not at the next cron tick; every ENS
+// name that is due is looked up, not 20 a run; the sites are asked to rebuild
+// only once every source has been read; and it ends with the row counts, or
+// with an error that names what is missing.
 //
 // It is a Workflow, so only someone signed in to the Cloudflare account can
 // start it, and the API stays read-only. Loading twice changes nothing.
@@ -11,6 +12,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { type LoadSummary, load } from "./cells/refresh";
 import { requestSiteBuilds } from "./documents/builds";
+import { ENS_ALL_DUE } from "./sync/ens";
 import { type SyncSummary, sync } from "./sync/sync";
 
 const COUNTS = `SELECT (SELECT count(*) FROM members) AS members, (SELECT count(*) FROM proposals) AS proposals,
@@ -37,8 +39,8 @@ export class FirstLoad extends WorkflowEntrypoint<Env> {
 		// A step that throws is run again, by default 5 times over about 5
 		// minutes. What a try did read is stored, so the next one adds to it.
 		const loaded = await step.do("load every source", async () => {
-			const chain = await sync(this.env);
-			const sources = await load(this.env);
+			const chain = await sync(this.env, { nameLimit: ENS_ALL_DUE });
+			const sources = await load(this.env, { nameLimit: ENS_ALL_DUE });
 			const problems = missing(chain, sources);
 			if (problems.length > 0) throw new Error(problems.join("\n"));
 			return {
