@@ -19,9 +19,9 @@ function isNotSafe(error: unknown): boolean {
 	return error instanceof BaseError && error.walk((cause) => cause instanceof ContractFunctionZeroDataError || cause instanceof ContractFunctionRevertedError) !== null;
 }
 
-/** The Safe at `account`, or null when the account is not one. Throws when no provider answered. */
-export async function readSafe(client: EnsClient, account: string, block: number): Promise<Safe | null> {
-	const contract = { address: getAddress(account), abi: safeAbi, blockNumber: BigInt(block) } as const;
+/** The Safe at `account` at a block, by default the latest, or null when the account is not one. Throws when no provider answered. */
+export async function readSafe(client: EnsClient, account: string, block?: number): Promise<Safe | null> {
+	const contract = { address: getAddress(account), abi: safeAbi, blockNumber: block === undefined ? undefined : BigInt(block) } as const;
 	try {
 		const [owners, threshold] = await Promise.all([
 			readContract(client, { ...contract, functionName: "getOwners" }),

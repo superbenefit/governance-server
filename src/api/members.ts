@@ -38,6 +38,13 @@ export const memberSchema = z
 		id: z.string().openapi({ description: "CAIP-10 id, checksummed.", example: "eip155:1:0x0000000000000000000000000000000000000000" }),
 		address: z.string().openapi({ description: "Extension: the checksummed address." }),
 		ensName: z.string().optional().openapi({ description: "Extension: the primary ENS name; omitted when there is none." }),
+		safe: z
+			.object({
+				owners: z.int().openapi({ description: "How many owners the Safe has.", example: 7 }),
+				threshold: z.int().openapi({ description: "How many of them must sign.", example: 4 }),
+			})
+			.optional()
+			.openapi({ description: "Extension: set when the address is a Safe, an account its owners share; omitted for any other account, and until the server has checked." }),
 		memberships: z.array(membershipSchema).openapi({ description: "Extension: one entry for each body the address belongs to." }),
 		cell: cellRefSchema.optional().openapi({ description: "Extension: the cell this address is the account of, as in /api/v1/cells; omitted when it is not a cell." }),
 	})
@@ -85,16 +92,23 @@ export interface MembershipRow {
 	since_tx: string;
 	since_log_index: number;
 	ens: string | null;
+	safe_owners: number | null;
+	safe_threshold: number | null;
 }
 
 export const MEMBERS_HEAD_QUERY = "SELECT name FROM dao LIMIT 1";
 
-/** Memberships in installed plugins, by address then prepare order, each with the address's ENS name. */
-export const MEMBERSHIPS_QUERY = `SELECT m.address, m.plugin, m.role, m.weight, m.balance, m.delegate, m.since_tx, m.since_log_index, n.ens
+/** Memberships in installed plugins, by address then prepare order, each with the address's ENS name and, for a Safe, its owners and threshold. */
+export const MEMBERSHIPS_QUERY = `SELECT m.address, m.plugin, m.role, m.weight, m.balance, m.delegate, m.since_tx, m.since_log_index, n.ens, n.safe_owners, n.safe_threshold
 FROM members m
 JOIN plugins p ON p.address = m.plugin AND p.installed_block IS NOT NULL AND p.uninstalled_block IS NULL
 LEFT JOIN names n ON n.address = lower(m.address)
 ORDER BY lower(m.address), p.rowid`;
+
+/** The owners and threshold of a member that is a Safe. */
+function safeOf({ safe_owners: owners, safe_threshold: threshold }: MembershipRow): Member["safe"] {
+	return owners !== null && threshold !== null ? { owners, threshold } : undefined;
+}
 
 /** One membership as served. weight, balance and delegate are omitted when null (admins and signers). */
 export function membershipOf(row: MembershipRow): Membership {
@@ -119,7 +133,7 @@ export function membersOf(head: MembersHeadRow | null, rows: readonly Membership
 		let member = byAddress.get(key);
 		if (member === undefined) {
 			const address = getAddress(key);
-			member = { id: caip10(address), address, ensName: present(row.ens), memberships: [], cell: cellByAddress.get(address) };
+			member = { id: caip10(address), address, ensName: present(row.ens), safe: safeOf(row), memberships: [], cell: cellByAddress.get(address) };
 			byAddress.set(key, member);
 			members.push(member);
 		}

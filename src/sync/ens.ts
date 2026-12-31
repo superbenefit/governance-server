@@ -1,5 +1,6 @@
-// ENS primary names for the addresses of members, cells and cells' members
-// (docs/PLAN.md §4 Sync step 6 and Cells, §5 `names`).
+// ENS primary names for the addresses of members, cells and cells' members, and
+// whether each address is a Safe (docs/PLAN.md §4 Sync step 6 and Cells, §5
+// `names`).
 //
 // Names are read with viem's `getEnsName`, which calls the ENS Universal
 // Resolver with `eth_call`. Every request goes through the RpcClient (the
@@ -11,16 +12,18 @@
 //
 // Each run looks up at most ENS_MAX_PER_RUN addresses, and the first load
 // (src/first-load.ts) every address that is due: addresses with no
-// `names` row first (in address order), then those whose row is at least
-// ENS_REFRESH_SECONDS old (oldest first). Every lookup that answers is
-// stored, including "no name" (`ens` NULL), with `resolved_at` set, so it is
-// not looked up again for 7 days. A lookup that fails without an answer (no
-// provider reachable) stops the run and leaves that address's row as it was.
+// `names` row first (in address order), then those not yet checked for a Safe,
+// then those whose row is at least ENS_REFRESH_SECONDS old (oldest first).
+// Every lookup that answers is stored, including "no name" (`ens` NULL), with
+// `resolved_at` set, so it is not looked up again for 7 days. A lookup that
+// fails without an answer (no provider reachable) stops the run and leaves that
+// address's row as it was.
 
 import { BaseError, ContractFunctionRevertedError, type Hex, createPublicClient, custom } from "viem";
 import { mainnet } from "viem/chains";
 import { getEnsName, getEnsText, normalize } from "viem/ens";
 import { z } from "zod";
+import { type Safe, readSafe } from "../cells/safe";
 import { errorMessage } from "./fetch";
 import { RpcError, type RpcClient } from "./rpc";
 
@@ -70,10 +73,11 @@ export function ensClient(rpc: RpcClient) {
 
 export type EnsClient = ReturnType<typeof ensClient>;
 
-/** One answered lookup: the primary name, or null when the address has none. */
+/** One answered lookup: the primary name, or null when the address has none, and the Safe at the address, or null when it is not one. */
 export interface ResolvedName {
 	address: Hex;
 	ens: string | null;
+	safe: Safe | null;
 }
 
 export interface NamesReport {
@@ -92,8 +96,8 @@ export interface ResolveNamesOptions {
 
 /**
  * The addresses due for a lookup at `now`, at most `limit` (ENS_ALL_DUE for all): those
- * with no `names` row first, in address order, then those resolved at least
- * ENS_REFRESH_SECONDS ago, oldest first.
+ * with no `names` row first, in address order, then those not yet checked for
+ * a Safe, then those resolved at least ENS_REFRESH_SECONDS ago, oldest first.
  */
 export async function dueAddresses(db: D1Database, now: number, limit: number): Promise<Hex[]> {
 	const { results } = await db
@@ -101,8 +105,8 @@ export async function dueAddresses(db: D1Database, now: number, limit: number): 
 			`SELECT m.address AS address
 			FROM (SELECT address FROM members UNION SELECT account FROM cells UNION SELECT address FROM cell_members) AS m
 			LEFT JOIN names AS n ON n.address = m.address
-			WHERE n.address IS NULL OR n.resolved_at <= ?1
-			ORDER BY n.resolved_at IS NOT NULL, n.resolved_at, m.address
+			WHERE n.address IS NULL OR n.safe_owners IS NULL OR n.resolved_at <= ?1
+			ORDER BY n.address IS NOT NULL, n.safe_owners IS NOT NULL, n.resolved_at, m.address
 			LIMIT ?2`,
 		)
 		.bind(now - ENS_REFRESH_SECONDS, limit)
@@ -151,7 +155,7 @@ export async function resolveNames(rpc: RpcClient, db: D1Database, options: Reso
 	const client = ensClient(rpc);
 	for (const address of due) {
 		try {
-			report.resolved.push({ address, ens: await lookupName(client, address) });
+			report.resolved.push({ address, ens: await lookupName(client, address), safe: await readSafe(client, address) });
 		} catch (error) {
 			// viem's message also holds the whole call; its details are the provider's answer.
 			report.failed = { address, error: (error instanceof BaseError && error.details) || errorMessage(error) };
@@ -160,10 +164,11 @@ export async function resolveNames(rpc: RpcClient, db: D1Database, options: Reso
 	}
 	if (report.resolved.length > 0) {
 		const upsert = db.prepare(
-			`INSERT INTO names (address, ens, resolved_at) VALUES (?1, ?2, ?3)
-			ON CONFLICT(address) DO UPDATE SET ens = excluded.ens, resolved_at = excluded.resolved_at`,
+			`INSERT INTO names (address, ens, safe_owners, safe_threshold, resolved_at) VALUES (?1, ?2, ?3, ?4, ?5)
+			ON CONFLICT(address) DO UPDATE SET ens = excluded.ens, safe_owners = excluded.safe_owners,
+				safe_threshold = excluded.safe_threshold, resolved_at = excluded.resolved_at`,
 		);
-		await db.batch(report.resolved.map((row) => upsert.bind(row.address, row.ens, now)));
+		await db.batch(report.resolved.map((row) => upsert.bind(row.address, row.ens, row.safe?.owners.length ?? 0, row.safe?.threshold ?? null, now)));
 	}
 	return report;
 }
