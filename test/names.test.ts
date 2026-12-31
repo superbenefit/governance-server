@@ -33,6 +33,19 @@ test("a name is kept for a week, then looked up again, and a run picks up where 
 	expect(await stored()).toEqual({ [ONE]: "new.eth", [TWO]: "two.eth", [THREE]: "three.eth" });
 });
 
+test("a Safe is told from a person, also for a name stored before accounts were checked", async () => {
+	const world = await people();
+	world.safes.set(TWO, { owners: [ONE, THREE], threshold: 2 });
+	await env.DB.prepare("INSERT INTO names (address, ens, resolved_at) VALUES (?1, 'two.eth', ?2)").bind(TWO, NOW).run();
+	await lookUp(world);
+	const { results } = await env.DB.prepare("SELECT address, safe_owners, safe_threshold FROM names ORDER BY address").all();
+	expect(results).toEqual([
+		{ address: ONE, safe_owners: 0, safe_threshold: null },
+		{ address: TWO, safe_owners: 2, safe_threshold: 2 },
+		{ address: THREE, safe_owners: 0, safe_threshold: null },
+	]);
+});
+
 test("a lookup that gets no answer is not stored as having no name, and keeps the name it had", async () => {
 	const world = await people();
 	await lookUp(world, NOW, 1);
@@ -50,5 +63,5 @@ test("an address whose resolver sends the server to another web address has no n
 	world.rpc = (_host, method) => (method === "eth_call" ? { error: { code: 3, message: "execution reverted", data } } : undefined);
 	await lookUp(world, NOW, 1);
 	expect(await stored()).toEqual({ [ONE]: null });
-	expect(world.requests).toEqual(["rpc-one.test"]);
+	expect(new Set(world.requests)).toEqual(new Set(["rpc-one.test"]));
 });

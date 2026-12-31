@@ -176,6 +176,26 @@
             "type": "string",
             "description": "Extension: the primary ENS name; omitted when there is none."
           },
+          "safe": {
+            "type": "object",
+            "properties": {
+              "owners": {
+                "type": "integer",
+                "description": "How many owners the Safe has.",
+                "example": 7
+              },
+              "threshold": {
+                "type": "integer",
+                "description": "How many of them must sign.",
+                "example": 4
+              }
+            },
+            "required": [
+              "owners",
+              "threshold"
+            ],
+            "description": "Extension: set when the address is a Safe, an account its owners share; omitted for any other account, and until the server has checked."
+          },
           "memberships": {
             "type": "array",
             "items": {

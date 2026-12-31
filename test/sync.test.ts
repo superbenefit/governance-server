@@ -16,6 +16,7 @@ const statuses = async () => Object.fromEntries((await chainProposals()).map(({ 
 
 test("a run turns chain logs into the DAO's documents, in the shape DAOIP-2 asks for", async () => {
 	const world = await smallDao();
+	world.safes.set(bob, { owners: [alice, carol], threshold: 2 });
 	world.propose(START + 5, COUNCIL, 7n, { metadata: await world.publish({ title: "Pay <b>Ana</b>", summary: "One payment", description: '<p onclick="x()">Hi</p><script>bad()</script>' }) });
 	world.emit(START + 6, COUNCIL, "Approved", { proposalId: 7n, approver: alice });
 	world.emit(START + 7, COUNCIL, "Approved", { proposalId: 7n, approver: bob });
@@ -36,6 +37,7 @@ test("a run turns chain logs into the DAO's documents, in the shape DAOIP-2 asks
 		[bob, ["signer", "40"]],
 		[carol, ["signer"]],
 	]);
+	expect(members.map(({ safe }) => safe)).toEqual([undefined, { owners: 2, threshold: 2 }, undefined]);
 
 	const proposal = await get<ProposalDetailResponse>("proposals/GCP-1");
 	expect(proposal).toMatchObject({ status: "EXECUTED", tally: { approvals: "2", minApprovals: "2" }, description: "<p>Hi</p>", evidence: { executed: { tx: executedTx } } });

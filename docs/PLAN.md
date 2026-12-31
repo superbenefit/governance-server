@@ -113,7 +113,7 @@ One function, `sync()`, run by the cron every 12 hours.
 3. **Metadata:** fetch new IPFS CIDs (proposal, plugin and DAO metadata) once. The raw block is fetched (`?format=raw`), its SHA-256 is checked against the CID's multihash, and the dag-pb/UnixFS block is decoded. A file that is not a single block is recorded as undecodable and not fetched again. The verified content is stored as fetched in `metadata`. Proposal descriptions (the Aragon app writes HTML) are **sanitized when the proposal row is built**, against a tag allow-list, so only sanitized HTML ever reaches `proposals` and the API.
 4. **Rebuild**, only if this run stored events or new metadata (or the stored `rebuild_version` is older than the code's): recompute the DAO row, plugins, members, permissions and **open** proposals from all stored events. Archived proposals and activities are not touched.
 5. **Archive** (see "Archiving"), once the cursor has reached `F`. A run that is still backfilling skips it, so no proposal is archived before all its events are stored.
-6. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Names older than 7 days are refreshed, at most 20 names per run. The first load looks up every name that is due.
+6. **Names:** resolve ENS names for new addresses with viem `getEnsName`, with `ccipRead: false` (`.eth` primary names do not need it, and it would let contracts choose URLs the Worker fetches). Names older than 7 days are refreshed, at most 20 names per run. The first load looks up every name that is due. The same lookup reads whether the address is a Safe, so that a member that is a shared account can be told from a person.
 7. **Record** `last_run_at` and `last_error` (empty after a run without errors), and log one structured summary line.
 
 ### Events decoded
@@ -279,7 +279,7 @@ The retired space (16 proposals, 101 votes) is static data and is served as such
 | `members` | `plugin`, `address`, `role`, `weight`, `balance`, `delegate`, `since_tx`, `since_log_index` (the event that made them a member) |
 | `permissions` | `where_addr`, `who_addr`, `permission_id`, `condition_addr` (null when none), `condition_state` (JSON), `granted_tx`, `granted_log_index` |
 | `metadata` | `cid`, `json` (null when undecodable), `fetched_at` (verified IPFS content) |
-| `names` | `address`, `ens`, `resolved_at` |
+| `names` | `address`, `ens`, `safe_owners` (0 when the address is not a Safe, null before the first check), `safe_threshold`, `resolved_at` |
 | `cells` | `slug`, `repo` (the repository the file is in), `account`, `frontmatter` (JSON), `body` (Markdown); one row per cell file |
 | `cell_repositories` | `repo`, `file_errors` (JSON: the cell files that were not accepted); for a cell's own repository also `cell`, `commit_sha`, `documents_hash`, `checked_at`, `error`, `site_build_pending` |
 | `cell_documents` | `repo`, then the columns of `documents`; replaced as one set per repository |
@@ -336,7 +336,7 @@ The public surface is the DAOIP-2 document set. The newer of the two texts is fo
   - no extension uses a name the DAOIPs define: `members`, `proposals`, `activityLog`, `governance`, `contracts` on the daoURI document (those would mean an embedded standard document), `attestationIssuersURI`, `grantPoolsURI`, `legalURI`, `taxURI`.
 - **Extension fields:**
   - daoURI: `homepage` (the site);
-  - member: `address`, `ensName`, `memberships: [{ body, role, weight, balance, delegate, evidence }]`, and `cell: { slug, name, daoURI }` when the address is a cell's account;
+  - member: `address`, `ensName`, `safe: { owners, threshold }` when the address is a Safe, `memberships: [{ body, role, weight, balance, delegate, evidence }]`, and `cell: { slug, name, daoURI }` when the address is a cell's account;
   - body (in the bodies document): `settings`, `permissions`, each permission with its `evidence` (the grant's tx and log index);
   - cell: `slug` (a cell without a file goes by its account's lowercase address), `state` (`detected`: a signer of Operational Governance with no file; `set-up`: it has a file; `linked`: the `daoURI` record of its account's ENS name points at its document here; `self-hosted`: it hosts its own document), `source`, `threshold`, `file` (its cell file on GitHub), `repository`, `readAt`, `block`, `error`, and a member's `source` and `cell`;
   - proposal: `slug`, `body`, `source`, `proposalTypeSource`, `summary`, `proposer`, `startDate`, `endDate`, `evidence` (tx and log index for creation, and for execution once archived), `links` (Aragon app or Snapshot), `snapshotBlock` (legacy only), and once archived `tally`; on the detail route also `description` (on-chain proposals only), `actions` (decoded with the vendored ABIs; raw when unknown), once archived `activities`, and for a legacy proposal `markdown` and `authors`;
