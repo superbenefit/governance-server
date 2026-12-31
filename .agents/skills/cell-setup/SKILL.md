@@ -20,7 +20,7 @@ Have a clone of `superbenefit/governance-server` with `npm ci` done, and a clone
 
 This writes nothing.
 
-1. Ask for the cell's name and the account that signs for it. The rest is optional: a one or two sentence description, a website, a logo, cells that are its members, its own governance repository.
+1. Ask for the cell's name, a one or two sentence description and the account that signs for it. The rest is optional: a website, a logo, cells that are its members, its own governance repository.
 2. Look at the account:
 
    ```bash
